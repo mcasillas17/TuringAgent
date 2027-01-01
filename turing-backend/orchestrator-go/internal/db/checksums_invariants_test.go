@@ -380,6 +380,7 @@ func TestShippedMigrationChecksumsArePinned(t *testing.T) {
 		"0060_provider_capabilities_summaries_and_reminders.sql": "5c31d1f59683d364e289005bad05a7c033cada8ccdc6077f1aab70da8b30c112",
 		"0061_xtools.sql":                                        "abb84849c180a8a16f48cb9ec7795dcdea79a718e71957c97c8922e082d38ecf",
 		"0062_skill_proposals.sql":                               "c5ef495f2de443d8482419bbcbf73fa856a9beba54da5732b6348137130b3c1c",
+		"0063_whatsapp_and_teams_channel_platforms.sql":          "2c7a657a4527405f96a348116ab8ee37475bed0e099916802717253d6d9a9b33",
 		"0064_xtool_sandbox_tests_and_revisions.sql":             "8e3b1f4580b84a2b49b43acb2027995ac87afa9c9bd4e0464bf3d2a9a38d25f6",
 		"0065_mcp_url_elicitation.sql":                           "d29e45b1b733621f75c42a569f11203efd1420c5ff6729f0224520648aa35b3c",
 	}

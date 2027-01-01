@@ -15,6 +15,8 @@ import (
 const (
 	ChannelPlatformSlack     = "slack"
 	ChannelPlatformTelegram  = "telegram"
+	ChannelPlatformWhatsApp  = "whatsapp"
+	ChannelPlatformTeams     = "teams"
 	ChannelWorkspaceTelegram = "telegram"
 
 	ChannelBindingStatusActive  = "active"
@@ -69,12 +71,18 @@ var (
 	ErrUnattendedWorkFenced          = errors.New("unattended outward work is paused by the owner quiet switch")
 )
 
-const telegramMaxUTF16Units = 4096
+const (
+	telegramMaxUTF16Units = 4096
+	whatsAppMaxRunes      = 4096
+	teamsMaxRunes         = 4000
+)
 
 // ExceedsChannelPlatformPayloadLimit checks whether text exceeds the target
 // channel platform's message size ceiling (F14.4). Telegram measures UTF-16
-// code units up to 4096 (applying maxPayloadBytes only when explicitly
-// overridden); Slack measures mrkdwn-escaped byte length against maxPayloadBytes.
+// code units up to 4096, WhatsApp Cloud caps plain text at 4096 characters,
+// Microsoft Teams caps plain DM text at 4000 characters (each applying
+// maxPayloadBytes only when explicitly overridden), and Slack measures
+// mrkdwn-escaped byte length against maxPayloadBytes.
 func ExceedsChannelPlatformPayloadLimit(platform, text string, maxPayloadBytes int, explicitLimit bool) bool {
 	if maxPayloadBytes <= 0 {
 		maxPayloadBytes = 3000
@@ -96,6 +104,22 @@ func ExceedsChannelPlatformPayloadLimit(platform, text string, maxPayloadBytes i
 			return true
 		}
 		return false
+	case ChannelPlatformWhatsApp:
+		if len([]rune(text)) > whatsAppMaxRunes {
+			return true
+		}
+		if explicitLimit && len(text) > maxPayloadBytes {
+			return true
+		}
+		return false
+	case ChannelPlatformTeams:
+		if len([]rune(text)) > teamsMaxRunes {
+			return true
+		}
+		if explicitLimit && len(text) > maxPayloadBytes {
+			return true
+		}
+		return false
 	default:
 		escaped := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(text)
 		return len(escaped) > maxPayloadBytes
@@ -103,7 +127,10 @@ func ExceedsChannelPlatformPayloadLimit(platform, text string, maxPayloadBytes i
 }
 
 func ValidChannelPlatform(platform string) bool {
-	return platform == ChannelPlatformSlack || platform == ChannelPlatformTelegram
+	return platform == ChannelPlatformSlack ||
+		platform == ChannelPlatformTelegram ||
+		platform == ChannelPlatformWhatsApp ||
+		platform == ChannelPlatformTeams
 }
 
 func ValidChannelDeliveryReason(reason string) bool {
@@ -314,6 +341,14 @@ func (r *Repository) CreateChannelBinding(ctx context.Context, input NewChannelB
 		if len(input.AppTokenCiphertext) > 0 || len(input.SigningSecretCiphertext) > 0 {
 			return ChannelBinding{}, ErrChannelBindingInvalid
 		}
+	case ChannelPlatformWhatsApp:
+		if len(input.AppTokenCiphertext) > 0 || len(input.SigningSecretCiphertext) == 0 {
+			return ChannelBinding{}, ErrChannelBindingInvalid
+		}
+	case ChannelPlatformTeams:
+		if len(input.AppTokenCiphertext) == 0 || len(input.SigningSecretCiphertext) > 0 {
+			return ChannelBinding{}, ErrChannelBindingInvalid
+		}
 	}
 
 	tx, err := r.db.BeginTx(ctx, nil)
@@ -472,7 +507,9 @@ func (r *Repository) GetSealedChannelBindingTokens(ctx context.Context, bindingI
 		return SealedChannelBindingTokens{}, err
 	}
 	if result.Status != ChannelBindingStatusActive || len(botCipher) == 0 ||
-		(result.Platform == ChannelPlatformSlack && len(appCipher) == 0) {
+		(result.Platform == ChannelPlatformSlack && len(appCipher) == 0) ||
+		(result.Platform == ChannelPlatformWhatsApp && len(signCipher) == 0) ||
+		(result.Platform == ChannelPlatformTeams && len(appCipher) == 0) {
 		return SealedChannelBindingTokens{}, ErrChannelBindingRevoked
 	}
 	if len(appCipher) > 0 {
@@ -520,8 +557,19 @@ func (r *Repository) RotateChannelBindingTokens(
 	if status != ChannelBindingStatusActive {
 		return ChannelBinding{}, ErrChannelBindingRevoked
 	}
-	if platform == ChannelPlatformTelegram && (len(appCipher) > 0 || updateSigning) {
-		return ChannelBinding{}, ErrChannelBindingInvalid
+	switch platform {
+	case ChannelPlatformTelegram:
+		if len(appCipher) > 0 || updateSigning {
+			return ChannelBinding{}, ErrChannelBindingInvalid
+		}
+	case ChannelPlatformWhatsApp:
+		if len(appCipher) > 0 || (updateSigning && len(signCipher) == 0) {
+			return ChannelBinding{}, ErrChannelBindingInvalid
+		}
+	case ChannelPlatformTeams:
+		if updateSigning {
+			return ChannelBinding{}, ErrChannelBindingInvalid
+		}
 	}
 	var nextApp any
 	nextAppHint := curAppHint
@@ -1029,6 +1077,146 @@ func (r *Repository) GetChannelInboundEvent(ctx context.Context, bindingID, plat
 		return ChannelInboundEvent{}, false, err
 	}
 	return event, true, nil
+}
+
+// LatestChannelInboundEventTime returns the timestamp of the most recent
+// accepted inbound owner message for bindingID (used for WhatsApp's 24-hour
+// customer service messaging window check).
+func (r *Repository) LatestChannelInboundEventTime(ctx context.Context, bindingID string) (time.Time, bool, error) {
+	var raw sql.NullString
+	err := r.db.QueryRowContext(ctx, `
+		SELECT MAX(created_at)
+		FROM channel_inbound_events
+		WHERE binding_id = ?
+	`, bindingID).Scan(&raw)
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	if !raw.Valid || strings.TrimSpace(raw.String) == "" {
+		return time.Time{}, false, nil
+	}
+	parsed, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(raw.String))
+	if err != nil {
+		return time.Time{}, false, nil
+	}
+	return parsed.UTC(), true, nil
+}
+
+// WakeDeferredChannelDeliveries moves any deferred deliveries for bindingID
+// whose next_attempt_at is still in the future back to nowTime so reopening a
+// platform window (e.g. WhatsApp 24-hour window or Teams serviceUrl pinning)
+// drains queued replies immediately instead of stalling behind backoff.
+func (r *Repository) WakeDeferredChannelDeliveries(ctx context.Context, bindingID string, nowTime time.Time) (int64, error) {
+	if strings.TrimSpace(bindingID) == "" {
+		return 0, nil
+	}
+	if nowTime.IsZero() {
+		nowTime = time.Now().UTC()
+	} else {
+		nowTime = nowTime.UTC()
+	}
+	ts := FormatTimestamp(nowTime)
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE channel_deliveries
+		SET next_attempt_at = ?, updated_at = ?
+		WHERE binding_id = ? AND status = ? AND next_attempt_at > ?
+	`, ts, ts, bindingID, ChannelDeliveryStatusDeferred, ts)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// MarkSentChannelDeliveryFailed reconciles an asynchronous platform failure
+// callback (e.g. Meta WhatsApp Cloud statuses[].status == "failed") against a
+// previously accepted `sent` delivery row, clearing its payload into a
+// content-free `dropped` ledger entry and surfacing any linked due_reminder
+// back to Needs-you inside one transaction.
+func (r *Repository) MarkSentChannelDeliveryFailed(
+	ctx context.Context,
+	bindingID, platformMessageID, reasonCode string,
+	nowTime time.Time,
+) (ChannelDelivery, bool, bool, error) {
+	bindingID = strings.TrimSpace(bindingID)
+	platformMessageID = strings.TrimSpace(platformMessageID)
+	reasonCode = strings.TrimSpace(reasonCode)
+	if bindingID == "" || platformMessageID == "" {
+		return ChannelDelivery{}, false, false, nil
+	}
+	if reasonCode == "" {
+		reasonCode = "platform_delivery_failed"
+	}
+	if nowTime.IsZero() {
+		nowTime = time.Now().UTC()
+	} else {
+		nowTime = nowTime.UTC()
+	}
+	ts := FormatTimestamp(nowTime)
+
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return ChannelDelivery{}, false, false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var deliveryID string
+	err = tx.QueryRowContext(ctx, `
+		SELECT id
+		FROM channel_deliveries
+		WHERE binding_id = ? AND platform_message_id = ? AND status = ?
+		LIMIT 1
+	`, bindingID, platformMessageID, ChannelDeliveryStatusSent).Scan(&deliveryID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ChannelDelivery{}, false, false, tx.Commit()
+	}
+	if err != nil {
+		return ChannelDelivery{}, false, false, err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE channel_deliveries
+		SET status = ?, payload_text = '', terminal_reason_code = ?,
+		    claim_token = NULL, claim_expires_at = NULL, updated_at = ?
+		WHERE id = ? AND status = ?
+	`, ChannelDeliveryStatusDropped, reasonCode, ts, deliveryID, ChannelDeliveryStatusSent); err != nil {
+		return ChannelDelivery{}, false, false, err
+	}
+	updated, err := getChannelDeliveryTx(ctx, tx, deliveryID)
+	if err != nil {
+		return ChannelDelivery{}, false, false, err
+	}
+	attentionChanged, err := syncReminderDeliveryOutcomeTx(ctx, tx, updated, ts)
+	if err != nil {
+		return ChannelDelivery{}, false, false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return ChannelDelivery{}, false, false, err
+	}
+	return updated, true, attentionChanged, nil
+}
+
+// UpdateChannelBindingScopeSnapshot persists updated validated scope metadata
+// (such as a pinned Microsoft Teams Bot Framework serviceUrl) on an active
+// binding without altering its credentials or target identity.
+func (r *Repository) UpdateChannelBindingScopeSnapshot(ctx context.Context, bindingID, scopeSnapshotJSON string) error {
+	if strings.TrimSpace(bindingID) == "" || strings.TrimSpace(scopeSnapshotJSON) == "" {
+		return ErrChannelBindingInvalid
+	}
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE channel_bindings
+		SET scope_snapshot_json = ?, updated_at = ?
+		WHERE id = ? AND status = ?
+	`, scopeSnapshotJSON, now(), bindingID, ChannelBindingStatusActive)
+	if err != nil {
+		return err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrChannelBindingNotFound
+	}
+	return nil
 }
 
 // RecordChannelInboundEvent persists the dedup record for an accepted bound

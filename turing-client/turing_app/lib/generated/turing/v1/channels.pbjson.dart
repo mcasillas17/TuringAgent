@@ -22,13 +22,17 @@ const ChannelPlatform$json = {
     {'1': 'CHANNEL_PLATFORM_UNSPECIFIED', '2': 0},
     {'1': 'CHANNEL_PLATFORM_SLACK', '2': 1},
     {'1': 'CHANNEL_PLATFORM_TELEGRAM', '2': 2},
+    {'1': 'CHANNEL_PLATFORM_WHATSAPP', '2': 3},
+    {'1': 'CHANNEL_PLATFORM_TEAMS', '2': 4},
   ],
 };
 
 /// Descriptor for `ChannelPlatform`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List channelPlatformDescriptor = $convert.base64Decode(
     'Cg9DaGFubmVsUGxhdGZvcm0SIAocQ0hBTk5FTF9QTEFURk9STV9VTlNQRUNJRklFRBAAEhoKFk'
-    'NIQU5ORUxfUExBVEZPUk1fU0xBQ0sQARIdChlDSEFOTkVMX1BMQVRGT1JNX1RFTEVHUkFNEAI=');
+    'NIQU5ORUxfUExBVEZPUk1fU0xBQ0sQARIdChlDSEFOTkVMX1BMQVRGT1JNX1RFTEVHUkFNEAIS'
+    'HQoZQ0hBTk5FTF9QTEFURk9STV9XSEFUU0FQUBADEhoKFkNIQU5ORUxfUExBVEZPUk1fVEVBTV'
+    'MQBA==');
 
 @$core.Deprecated('Use channelBindingStatusDescriptor instead')
 const ChannelBindingStatus$json = {

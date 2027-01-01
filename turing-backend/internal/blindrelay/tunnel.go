@@ -21,9 +21,10 @@ const (
 	TunnelKindRequest  = "request"
 	TunnelKindResponse = "response"
 
-	TunnelTargetMCP  = "mcp"
-	TunnelTargetA2A  = "a2a"
-	TunnelTargetGRPC = "grpc"
+	TunnelTargetMCP     = "mcp"
+	TunnelTargetA2A     = "a2a"
+	TunnelTargetGRPC    = "grpc"
+	TunnelTargetWebhook = "webhook"
 
 	EdgeTargetBoth = "both"
 
@@ -161,7 +162,7 @@ func MaxTunnelBodyBytes(maxRelayPayloadBytes int) int {
 // ValidTunnelTarget reports whether target is one of the closed tunnel targets.
 func ValidTunnelTarget(target string) bool {
 	switch target {
-	case TunnelTargetMCP, TunnelTargetA2A, TunnelTargetGRPC:
+	case TunnelTargetMCP, TunnelTargetA2A, TunnelTargetGRPC, TunnelTargetWebhook:
 		return true
 	default:
 		return false
@@ -400,6 +401,8 @@ func ValidateTunnelRequest(req *TunnelRequest, maxBodyBytes int) error {
 			return fmt.Errorf("%w: grpc request must not specify path", ErrTunnelRouteForbidden)
 		}
 		return ValidateGRPCMethod(req.Method)
+	case TunnelTargetWebhook:
+		return ValidateWebhookRoute(req.Method, req.Path)
 	default:
 		return ErrTunnelRouteForbidden
 	}
@@ -422,7 +425,7 @@ func ValidateTunnelResponse(resp *TunnelResponse, maxBodyBytes int) error {
 	if len(resp.GRPCMessage) > maxTunnelGRPCMessageBytes || hasControlChars(resp.GRPCMessage) {
 		return fmt.Errorf("%w: invalid grpc_message", ErrInvalidTunnelMessage)
 	}
-	if resp.Target == TunnelTargetMCP || resp.Target == TunnelTargetA2A {
+	if resp.Target == TunnelTargetMCP || resp.Target == TunnelTargetA2A || resp.Target == TunnelTargetWebhook {
 		if resp.StatusCode < 100 || resp.StatusCode > 599 {
 			return fmt.Errorf("%w: invalid HTTP status code %d", ErrInvalidTunnelMessage, resp.StatusCode)
 		}
@@ -609,6 +612,24 @@ func isValidTaskPathSegment(seg string) bool {
 	return true
 }
 
+// ValidateWebhookRoute enforces the closed allowlist of blind webhook-ingress
+// routes (CHN-RELAY-001, CHN-WA-001, CHN-TEAMS-001) forwarded to the home hub.
+func ValidateWebhookRoute(method, rawPath string) error {
+	pathOnly, rawQuery, err := parseSafeRequestPath(rawPath)
+	if err != nil {
+		return err
+	}
+	if rawQuery != "" || method != http.MethodPost {
+		return fmt.Errorf("%w: %s %s is not permitted for webhook", ErrTunnelRouteForbidden, method, pathOnly)
+	}
+	switch pathOnly {
+	case "/webhooks/whatsapp", "/webhooks/teams":
+		return nil
+	default:
+		return fmt.Errorf("%w: path %q is not an allowed webhook route", ErrTunnelRouteForbidden, pathOnly)
+	}
+}
+
 // ValidateGRPCMethod enforces strict `/turing.v1.<Service>/<Method>` syntax
 // for unary public gRPC calls tunneled by SEC-001 paired devices.
 func ValidateGRPCMethod(fullMethod string) error {
@@ -693,6 +714,14 @@ var (
 		"X-Request-Id":  {},
 		"User-Agent":    {},
 	}
+	webhookAllowedRequestHeaders = map[string]struct{}{
+		"Authorization":             {},
+		"Content-Type":              {},
+		"X-Hub-Signature-256":       {},
+		"X-Turing-Webhook-Platform": {},
+		"X-Turing-Webhook-Event-Id": {},
+		"X-Turing-Webhook-Verified": {},
+	}
 	mcpAllowedResponseHeaders = map[string]struct{}{
 		"Content-Type":           {},
 		"Cache-Control":          {},
@@ -727,6 +756,8 @@ func FilterTunnelRequestHeaders(target string, src http.Header) map[string][]str
 		allowed = a2aAllowedRequestHeaders
 	case TunnelTargetGRPC:
 		allowed = grpcAllowedRequestHeaders
+	case TunnelTargetWebhook:
+		allowed = webhookAllowedRequestHeaders
 	default:
 		return nil
 	}

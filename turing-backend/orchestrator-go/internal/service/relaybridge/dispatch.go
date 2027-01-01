@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/blindrelay"
@@ -129,7 +131,9 @@ func (b *Bridge) handleReceivedMessage(ctx context.Context, msg blindrelay.Recei
 			"status": "rejected",
 			"reason": "peer_target_not_allowed",
 		})
-		b.sendErrorResponse(ctx, peer.Public, req.RequestID, req.Target, http.StatusForbidden, codes.PermissionDenied, "peer_target_not_allowed")
+		if req.Target != blindrelay.TunnelTargetWebhook {
+			b.sendErrorResponse(ctx, peer.Public, req.RequestID, req.Target, http.StatusForbidden, codes.PermissionDenied, "peer_target_not_allowed")
+		}
 		return
 	}
 
@@ -144,6 +148,13 @@ func (b *Bridge) handleReceivedMessage(ctx context.Context, msg blindrelay.Recei
 		resp = b.dispatchHTTP(reqCtx, peer.Public.ID, req, b.a2aHandler)
 	case blindrelay.TunnelTargetGRPC:
 		resp = b.dispatchGRPC(reqCtx, peer.Public.ID, req)
+	case blindrelay.TunnelTargetWebhook:
+		// CHN-RELAY-001 webhook-ingress envelopes are one-way fire-and-forget
+		// deliveries; process in-process through ChannelService without
+		// enqueuing a response envelope back onto the relay. Retry transient
+		// 503 responses (e.g., locked/migrating DB) until envelope expiry.
+		b.dispatchWebhook(ctx, peer.Public.ID, req, msg.ExpiresAtUnix)
+		return
 	default:
 		b.recordAudit(ctx, "blind_relay.envelope.rejected", peer.Public.ID, map[string]any{
 			"method": "unknown",
@@ -169,6 +180,82 @@ func (b *Bridge) handleReceivedMessage(ctx context.Context, msg blindrelay.Recei
 	defer sendCancel()
 	if _, err := b.client.Send(sendCtx, peer.Public, encoded, b.envelopeTTL); err != nil {
 		b.handleRelayError(ctx, err, peer.Public.ID)
+	}
+}
+
+func isWebhookRequestEnvelope(plaintext []byte) bool {
+	var peek struct {
+		Kind    string `json:"kind"`
+		Request *struct {
+			Target string `json:"target"`
+		} `json:"request"`
+	}
+	if err := json.Unmarshal(plaintext, &peek); err != nil {
+		return false
+	}
+	return peek.Kind == blindrelay.TunnelKindRequest &&
+		peek.Request != nil &&
+		peek.Request.Target == blindrelay.TunnelTargetWebhook
+}
+
+func (b *Bridge) dispatchWebhook(ctx context.Context, senderID string, req *blindrelay.TunnelRequest, expiresAtUnix int64) {
+	if b.webhookHandler == nil {
+		b.recordAudit(ctx, "blind_relay.envelope.rejected", senderID, map[string]any{
+			"method": req.Target,
+			"status": "rejected",
+			"reason": "target_disabled",
+		})
+		return
+	}
+
+	delay := b.webhookRetryDelay
+	if delay <= 0 {
+		delay = defaultWebhookRetryDelay
+	}
+	for {
+		attemptCtx, cancel := context.WithTimeout(ctx, b.requestTimeout)
+		resp := b.dispatchHTTP(attemptCtx, senderID, req, b.webhookHandler)
+		cancel()
+
+		if resp.StatusCode != http.StatusServiceUnavailable {
+			if resp.StatusCode >= 400 && resp.ErrorCode == "" {
+				b.recordAudit(ctx, "blind_relay.envelope.rejected", senderID, map[string]any{
+					"method": req.Target,
+					"status": "rejected",
+					"reason": fmt.Sprintf("webhook_http_%d", resp.StatusCode),
+				})
+			}
+			return
+		}
+
+		now := b.now().UTC()
+		if expiresAtUnix > 0 && now.Unix() >= expiresAtUnix {
+			b.recordAudit(ctx, "blind_relay.envelope.rejected", senderID, map[string]any{
+				"method": req.Target,
+				"status": "rejected",
+				"reason": "webhook_retry_expired",
+			})
+			return
+		}
+		wait := delay
+		if expiresAtUnix > 0 {
+			if rem := time.Unix(expiresAtUnix, 0).UTC().Sub(now); rem > 0 && rem < wait {
+				wait = rem
+			}
+		}
+		timer := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return
+		case <-timer.C:
+		}
+		if delay < maxWebhookRetryDelay {
+			delay *= 2
+			if delay > maxWebhookRetryDelay {
+				delay = maxWebhookRetryDelay
+			}
+		}
 	}
 }
 

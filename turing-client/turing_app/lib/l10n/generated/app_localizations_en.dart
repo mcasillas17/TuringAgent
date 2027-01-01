@@ -3367,11 +3367,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get channelsSectionTitle => 'Channels (Slack & Telegram)';
+  String get channelsSectionTitle =>
+      'Channels (Slack, Telegram, WhatsApp & Teams)';
 
   @override
   String get channelsSectionSubtitle =>
-      'Owner-only direct-message bindings over Slack Socket Mode (outbound WebSocket) or Telegram Bot API long-polling (outbound HTTPS) — no inbound port required. Group chats and unbound senders are refused before any model run or message storage.';
+      'Owner-only direct-message bindings over Slack Socket Mode, Telegram Bot API long-polling, or blind-relay webhook ingress for WhatsApp Cloud and Microsoft Teams — zero public ports on Turing. Group chats, channels, and unbound senders are refused before any model run or message storage.';
 
   @override
   String get channelsRefreshTooltip =>
@@ -3386,7 +3387,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get channelsCustodyNoticeBody =>
-      'Slack and Telegram receive and hold direct-message traffic under each platform\'s third-party custody; Turing never claims end-to-end encryption over Slack or Telegram. Channel turns exclude local_only memory with cross-session recall off by default, and all mutating tool approvals remain strictly in Turing\'s native app.';
+      'Slack, Telegram, WhatsApp Business Cloud API (Meta), and Microsoft Teams receive and process direct-message traffic under each platform\'s third-party custody; Turing never claims consumer end-to-end encryption over any third-party messaging platform. Channel turns exclude local_only memory with cross-session recall off by default, and all mutating tool approvals remain strictly in Turing\'s native app.';
 
   @override
   String get channelsStorageUnconfiguredTitle =>
@@ -3404,13 +3405,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get channelsEmptyBody =>
-      'Bind your exact Slack DM (workspace, user ID, and D… channel) or Telegram private DM (positive numeric user/chat ID) to talk to Turing using write-only sealed tokens.';
+      'Bind your exact Slack DM, Telegram private DM, WhatsApp Cloud business number + phone number, or Microsoft Teams 1:1 personal chat to talk to Turing using write-only sealed credentials.';
 
   @override
   String get channelsPlatformSlack => 'Slack Socket Mode DM';
 
   @override
   String get channelsPlatformTelegram => 'Telegram long-polling DM';
+
+  @override
+  String get channelsPlatformWhatsApp => 'WhatsApp Cloud DM';
+
+  @override
+  String get channelsPlatformTeams => 'Microsoft Teams 1:1 DM';
 
   @override
   String get channelsPlatformUnknown => 'Unknown platform';
@@ -3442,6 +3449,31 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String channelsTelegramChatLabel(String id) {
     return 'Private chat: $id';
+  }
+
+  @override
+  String channelsWhatsAppPhoneNumberIdLabel(String id) {
+    return 'Phone Number ID: $id';
+  }
+
+  @override
+  String channelsWhatsAppOwnerPhoneLabel(String id) {
+    return 'Owner WhatsApp ID: $id';
+  }
+
+  @override
+  String channelsTeamsTenantLabel(String id) {
+    return 'Entra tenant: $id';
+  }
+
+  @override
+  String channelsTeamsOwnerAadLabel(String id) {
+    return 'Owner AAD ID: $id';
+  }
+
+  @override
+  String channelsTeamsConversationLabel(String id) {
+    return '1:1 conversation: $id';
   }
 
   @override
@@ -3515,11 +3547,34 @@ class AppLocalizationsEn extends AppLocalizations {
       'Human-friendly label (up to 120 characters), e.g. \"Personal Telegram DM\"';
 
   @override
+  String get channelsWhatsAppDisplayNameHelper =>
+      'Human-friendly label (up to 120 characters), e.g. \"Personal WhatsApp DM\"';
+
+  @override
+  String get channelsTeamsDisplayNameHelper =>
+      'Human-friendly label (up to 120 characters), e.g. \"Personal Teams DM\"';
+
+  @override
   String get channelsWorkspaceIdLabel => 'Slack workspace ID';
 
   @override
   String get channelsWorkspaceIdHelper =>
       'Exact Slack team or enterprise ID starting with T or E (e.g. T01234567)';
+
+  @override
+  String get channelsWhatsAppPhoneNumberIdInputLabel =>
+      'WhatsApp Phone Number ID';
+
+  @override
+  String get channelsWhatsAppPhoneNumberIdInputHelper =>
+      'Exact Meta WhatsApp Cloud Phone Number ID (5–32 digits from Meta Developer Portal).';
+
+  @override
+  String get channelsTeamsTenantIdInputLabel => 'Entra ID tenant UUID';
+
+  @override
+  String get channelsTeamsTenantIdInputHelper =>
+      'Exact Microsoft Entra ID tenant UUID (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx). Tenant install alone grants nothing.';
 
   @override
   String get channelsOwnerUserIdLabel => 'Owner Slack user ID';
@@ -3536,6 +3591,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'Exact positive numeric Telegram user ID (from.id, e.g. 123456789).';
 
   @override
+  String get channelsWhatsAppOwnerWaIdInputLabel =>
+      'Owner WhatsApp ID (E.164 digits)';
+
+  @override
+  String get channelsWhatsAppOwnerWaIdInputHelper =>
+      'Exact owner phone number in E.164 digits without \'+\' (7–15 digits, e.g. 15551234567). Unknown numbers run no model.';
+
+  @override
+  String get channelsTeamsOwnerAadInputLabel =>
+      'Owner Entra/AAD user object ID';
+
+  @override
+  String get channelsTeamsOwnerAadInputHelper =>
+      'Exact Microsoft Entra user object ID UUID (from.aadObjectId). Unknown users in the tenant run no model.';
+
+  @override
   String get channelsDmChannelIdLabel => 'Direct-message channel ID';
 
   @override
@@ -3548,6 +3619,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get channelsTelegramDmChannelIdHelper =>
       'Exact positive numeric private chat ID (chat.id) matching your owner Telegram user ID. Group chats and channels are refused.';
+
+  @override
+  String get channelsTeamsConversationIdInputLabel =>
+      'Teams 1:1 personal conversation ID';
+
+  @override
+  String get channelsTeamsConversationIdInputHelper =>
+      'Exact 1:1 personal conversation ID (e.g. a:1…). Team channels (@thread.tacv2) and group chats (@thread.v2) are refused.';
 
   @override
   String get channelsSessionIdLabel => 'Chat session ID (optional)';
@@ -3578,6 +3657,35 @@ class AppLocalizationsEn extends AppLocalizations {
       'Write-only token from BotFather in <bot_id>:<secret> format. Sealed on the backend and never shown again. Only one active poller per bot is allowed; requires TURING_TELEGRAM_POLLING_ENABLED=true on the backend to poll.';
 
   @override
+  String get channelsWhatsAppAccessTokenLabel =>
+      'WhatsApp Cloud API access token';
+
+  @override
+  String get channelsWhatsAppAccessTokenHelper =>
+      'Write-only Meta Cloud API access token (20+ chars). Sealed on the backend and never shown again. Requires TURING_WHATSAPP_ENABLED=true and a paired blind webhook ingress (CHN-RELAY-001).';
+
+  @override
+  String get channelsWhatsAppAppSecretLabel => 'Meta App Secret (required)';
+
+  @override
+  String get channelsWhatsAppAppSecretHelper =>
+      'Write-only Meta App Secret used to verify X-Hub-Signature-256 on every inbound WhatsApp webhook inside Turing. Sealed on the backend and never shown again.';
+
+  @override
+  String get channelsTeamsAppIdLabel => 'Bot Entra App/Client ID (UUID)';
+
+  @override
+  String get channelsTeamsAppIdHelper =>
+      'Write-only Microsoft Entra Application/Client ID UUID for the Teams bot. Sealed on the backend and used for single-tenant Entra OAuth and Bot Framework JWT audience checks.';
+
+  @override
+  String get channelsTeamsClientSecretLabel => 'Entra client secret';
+
+  @override
+  String get channelsTeamsClientSecretHelper =>
+      'Write-only Microsoft Entra client secret for single-tenant OAuth token acquisition. Sealed on the backend and never shown again. Requires TURING_TEAMS_ENABLED=true and a paired blind webhook ingress.';
+
+  @override
   String get channelsSigningSecretLabel => 'Signing secret (optional)';
 
   @override
@@ -3593,6 +3701,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Send a short pointer to the Turing app when replies exceed Telegram size limits';
 
   @override
+  String get channelsWhatsAppPointerFallbackCheckboxTitle =>
+      'Send a short pointer to the Turing app when replies exceed WhatsApp size limits';
+
+  @override
+  String get channelsTeamsPointerFallbackCheckboxTitle =>
+      'Send a short pointer to the Turing app when replies exceed Microsoft Teams size limits';
+
+  @override
   String get channelsPointerFallbackCheckboxSubtitle =>
       'When unchecked, oversize deliverables are refused and recorded as content-free drops (never silently truncated or split).';
 
@@ -3603,6 +3719,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get channelsTelegramConsentCheckboxTitle =>
       'I acknowledge Telegram Bot API holds DM traffic under Telegram\'s third-party platform custody (Bot API DMs are not end-to-end encrypted; Turing does not claim end-to-end encryption over Telegram), group chats and channels are refused, only one active binding per bot is allowed, and the bot token is write-only.';
+
+  @override
+  String get channelsWhatsAppConsentCheckboxTitle =>
+      'I acknowledge WhatsApp Business Cloud API traffic is processed by Meta under Meta\'s third-party custody (Turing does NOT claim consumer end-to-end encryption to Turing), outbound free-form replies are subject to Meta\'s 24-hour customer service window, unknown numbers run no model, and revoking in Turing does not erase messages already retained by WhatsApp/Meta.';
+
+  @override
+  String get channelsTeamsConsentCheckboxTitle =>
+      'I acknowledge Microsoft Teams traffic is processed by Microsoft 365 / Bot Framework under Microsoft\'s custody (Turing does not claim end-to-end encryption over Teams), tenant installation alone grants no access, channels/group chats and unknown users run no model, and revoking in Turing does not remove the Entra app registration or messages retained in Microsoft 365.';
 
   @override
   String get channelsCreateSubmit => 'Create binding';
@@ -3643,6 +3767,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'New signing secret (optional)';
 
   @override
+  String get channelsRotateWhatsAppAccessTokenLabel =>
+      'New WhatsApp Cloud API access token (optional)';
+
+  @override
+  String get channelsRotateWhatsAppAppSecretLabel =>
+      'New Meta App Secret (optional)';
+
+  @override
+  String get channelsRotateTeamsAppIdLabel =>
+      'New Bot Entra App/Client ID UUID (optional)';
+
+  @override
+  String get channelsRotateTeamsClientSecretLabel =>
+      'New Entra client secret (optional)';
+
+  @override
   String get channelsRotateSubmit => 'Save tokens';
 
   @override
@@ -3663,6 +3803,42 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get channelsTelegramOwnerUserIdInvalidError =>
       'Owner user ID must be a positive numeric Telegram user ID.';
+
+  @override
+  String get channelsWhatsAppPhoneNumberIdInvalidError =>
+      'Phone Number ID must be 5–32 digits from Meta WhatsApp Cloud.';
+
+  @override
+  String get channelsWhatsAppOwnerWaIdInvalidError =>
+      'Owner WhatsApp ID must be 7–15 E.164 digits without \'+\'.';
+
+  @override
+  String get channelsWhatsAppAccessTokenInvalidError =>
+      'WhatsApp Cloud API access token must be 20–4096 characters with no spaces or control characters.';
+
+  @override
+  String get channelsWhatsAppAppSecretInvalidError =>
+      'Meta App Secret must be 16–512 characters with no spaces or control characters.';
+
+  @override
+  String get channelsTeamsTenantIdInvalidError =>
+      'Entra tenant ID must be a canonical UUID (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx).';
+
+  @override
+  String get channelsTeamsOwnerAadInvalidError =>
+      'Owner AAD user object ID must be a canonical UUID.';
+
+  @override
+  String get channelsTeamsConversationIdInvalidError =>
+      'Only Teams 1:1 personal conversation IDs are supported; team channels (@thread.tacv2) and group chats (@thread.v2) are refused.';
+
+  @override
+  String get channelsTeamsAppIdInvalidError =>
+      'Bot Entra App/Client ID must be a canonical UUID.';
+
+  @override
+  String get channelsTeamsClientSecretInvalidError =>
+      'Entra client secret must be 8–4096 characters with no spaces or control characters.';
 
   @override
   String get channelsDmChannelIdInvalidError =>
@@ -3712,6 +3888,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get channelsRevokeConfirmBodyTelegram =>
       'Revoking immediately destroys the sealed Telegram bot token and stops long-polling ingestion and delivery for this binding. Revoking here does not revoke the bot token in BotFather.';
+
+  @override
+  String get channelsRevokeConfirmBodyWhatsApp =>
+      'Revoking immediately destroys the sealed WhatsApp Cloud API access token and Meta App Secret and stops ingestion and delivery for this binding. Revoking here does not revoke the token in Meta Business Manager or erase messages already retained by WhatsApp/Meta.';
+
+  @override
+  String get channelsRevokeConfirmBodyTeams =>
+      'Revoking immediately destroys the sealed Entra credentials and stops Microsoft Teams ingestion and delivery for this binding. Revoking here does not remove the bot app or client secret in Microsoft Entra / Teams admin.';
 
   @override
   String get channelsRevokeConfirmBodyGeneric =>
@@ -3830,6 +4014,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String channelsDeliveryTelegramMsgLabel(String id) {
     return 'Telegram message ID: $id';
+  }
+
+  @override
+  String channelsDeliveryWhatsAppMsgLabel(String id) {
+    return 'WhatsApp message ID: $id';
+  }
+
+  @override
+  String channelsDeliveryTeamsMsgLabel(String id) {
+    return 'Teams activity ID: $id';
   }
 
   @override

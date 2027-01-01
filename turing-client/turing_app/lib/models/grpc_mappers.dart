@@ -1820,6 +1820,10 @@ class GrpcMappers {
         return model_channel.ChannelPlatform.slack;
       case channelpb.ChannelPlatform.CHANNEL_PLATFORM_TELEGRAM:
         return model_channel.ChannelPlatform.telegram;
+      case channelpb.ChannelPlatform.CHANNEL_PLATFORM_WHATSAPP:
+        return model_channel.ChannelPlatform.whatsapp;
+      case channelpb.ChannelPlatform.CHANNEL_PLATFORM_TEAMS:
+        return model_channel.ChannelPlatform.teams;
       case channelpb.ChannelPlatform.CHANNEL_PLATFORM_UNSPECIFIED:
       default:
         return model_channel.ChannelPlatform.unknown;
@@ -1834,6 +1838,10 @@ class GrpcMappers {
         return channelpb.ChannelPlatform.CHANNEL_PLATFORM_SLACK;
       case model_channel.ChannelPlatform.telegram:
         return channelpb.ChannelPlatform.CHANNEL_PLATFORM_TELEGRAM;
+      case model_channel.ChannelPlatform.whatsapp:
+        return channelpb.ChannelPlatform.CHANNEL_PLATFORM_WHATSAPP;
+      case model_channel.ChannelPlatform.teams:
+        return channelpb.ChannelPlatform.CHANNEL_PLATFORM_TEAMS;
       case model_channel.ChannelPlatform.unknown:
         return channelpb.ChannelPlatform.CHANNEL_PLATFORM_UNSPECIFIED;
     }

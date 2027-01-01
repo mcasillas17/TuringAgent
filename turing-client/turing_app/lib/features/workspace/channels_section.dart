@@ -33,6 +33,43 @@ final RegExp _slackDmChannelIdPattern = RegExp(r'^D[A-Za-z0-9]{1,63}$');
 final RegExp _positiveTelegramIdPattern = RegExp(r'^[1-9][0-9]{0,18}$');
 final BigInt _maxSignedInt64 = BigInt.parse('9223372036854775807');
 final RegExp _telegramTokenSecretPattern = RegExp(r'^[A-Za-z0-9_-]{20,256}$');
+final RegExp _whatsAppPhoneNumberIdPattern = RegExp(r'^[0-9]{5,32}$');
+final RegExp _whatsAppWaIdPattern = RegExp(r'^[1-9][0-9]{6,14}$');
+final RegExp _uuidPattern = RegExp(
+  r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+);
+
+bool _isValidWhatsAppAccessToken(String value) {
+  final len = utf8.encode(value).length;
+  return len >= 20 &&
+      len <= _maxChannelTokenBytes &&
+      !hasForbiddenControlOrSpace(value);
+}
+
+bool _isValidWhatsAppAppSecret(String value) {
+  final len = utf8.encode(value).length;
+  return len >= 16 &&
+      len <= _maxSigningSecretBytes &&
+      !hasForbiddenControlOrSpace(value);
+}
+
+bool _isValidTeamsConversationId(String value) {
+  final len = utf8.encode(value).length;
+  if (len < 3 || len > 128 || hasForbiddenControlOrSpace(value)) {
+    return false;
+  }
+  final lower = value.toLowerCase();
+  return !lower.contains('@thread.tacv2') &&
+      !lower.contains('@thread.v2') &&
+      !lower.contains(';messageid=');
+}
+
+bool _isValidTeamsClientSecret(String value) {
+  final len = utf8.encode(value).length;
+  return len >= 8 &&
+      len <= _maxChannelTokenBytes &&
+      !hasForbiddenControlOrSpace(value);
+}
 
 bool _isValidSlackToken(String value, String prefix) {
   if (value.isEmpty || !value.startsWith(prefix) || value.length <= prefix.length) {
@@ -234,6 +271,8 @@ class _ChannelsSectionState extends State<ChannelsSection> {
     final confirmBody = switch (binding.platform) {
       ChannelPlatform.slack => l10n.channelsRevokeConfirmBody,
       ChannelPlatform.telegram => l10n.channelsRevokeConfirmBodyTelegram,
+      ChannelPlatform.whatsapp => l10n.channelsRevokeConfirmBodyWhatsApp,
+      ChannelPlatform.teams => l10n.channelsRevokeConfirmBodyTeams,
       ChannelPlatform.unknown => l10n.channelsRevokeConfirmBodyGeneric,
     };
     final confirmed = await showDialog<bool>(
@@ -601,9 +640,13 @@ class _ChannelBindingCard extends StatelessWidget {
           Row(
             children: [
               Icon(
-                binding.platform == ChannelPlatform.telegram
-                    ? Icons.send_outlined
-                    : Icons.forum_outlined,
+                switch (binding.platform) {
+                  ChannelPlatform.telegram => Icons.send_outlined,
+                  ChannelPlatform.whatsapp => Icons.chat_outlined,
+                  ChannelPlatform.teams => Icons.groups_outlined,
+                  ChannelPlatform.slack ||
+                  ChannelPlatform.unknown => Icons.forum_outlined,
+                },
                 size: 17,
                 color: palette.brand,
               ),
@@ -674,23 +717,49 @@ class _ChannelBindingCard extends StatelessWidget {
             spacing: 12,
             runSpacing: 4,
             children: [
-              if (binding.platform != ChannelPlatform.telegram ||
-                  (binding.workspaceId.isNotEmpty &&
-                      binding.workspaceId != _telegramWorkspaceId))
+              if (binding.platform == ChannelPlatform.whatsapp) ...[
                 Text(
-                  l10n.channelsWorkspaceLabel(binding.workspaceId),
+                  l10n.channelsWhatsAppPhoneNumberIdLabel(binding.workspaceId),
                   style: workspaceMonoStyle.copyWith(color: palette.textMuted),
                 ),
-              Text(
-                l10n.channelsOwnerUserLabel(binding.ownerUserId),
-                style: workspaceMonoStyle.copyWith(color: palette.textMuted),
-              ),
-              Text(
-                binding.platform == ChannelPlatform.telegram
-                    ? l10n.channelsTelegramChatLabel(binding.dmChannelId)
-                    : l10n.channelsDmChannelLabel(binding.dmChannelId),
-                style: workspaceMonoStyle.copyWith(color: palette.textMuted),
-              ),
+                Text(
+                  l10n.channelsWhatsAppOwnerPhoneLabel(binding.ownerUserId),
+                  style: workspaceMonoStyle.copyWith(color: palette.textMuted),
+                ),
+              ] else if (binding.platform == ChannelPlatform.teams) ...[
+                Text(
+                  l10n.channelsTeamsTenantLabel(binding.workspaceId),
+                  style: workspaceMonoStyle.copyWith(color: palette.textMuted),
+                ),
+                Text(
+                  l10n.channelsTeamsOwnerAadLabel(binding.ownerUserId),
+                  style: workspaceMonoStyle.copyWith(color: palette.textMuted),
+                ),
+                Text(
+                  l10n.channelsTeamsConversationLabel(binding.dmChannelId),
+                  style: workspaceMonoStyle.copyWith(color: palette.textMuted),
+                ),
+              ] else ...[
+                if (binding.platform != ChannelPlatform.telegram ||
+                    (binding.workspaceId.isNotEmpty &&
+                        binding.workspaceId != _telegramWorkspaceId))
+                  Text(
+                    l10n.channelsWorkspaceLabel(binding.workspaceId),
+                    style: workspaceMonoStyle.copyWith(
+                      color: palette.textMuted,
+                    ),
+                  ),
+                Text(
+                  l10n.channelsOwnerUserLabel(binding.ownerUserId),
+                  style: workspaceMonoStyle.copyWith(color: palette.textMuted),
+                ),
+                Text(
+                  binding.platform == ChannelPlatform.telegram
+                      ? l10n.channelsTelegramChatLabel(binding.dmChannelId)
+                      : l10n.channelsDmChannelLabel(binding.dmChannelId),
+                  style: workspaceMonoStyle.copyWith(color: palette.textMuted),
+                ),
+              ],
             ],
           ),
           if (binding.sessionId.isNotEmpty) ...[
@@ -925,6 +994,13 @@ class _ChannelDeliveryCard extends StatelessWidget {
                   l10n.channelsDeliveryTelegramMsgLabel(
                     delivery.platformMessageId,
                   ),
+                ChannelPlatform.whatsapp =>
+                  l10n.channelsDeliveryWhatsAppMsgLabel(
+                    delivery.platformMessageId,
+                  ),
+                ChannelPlatform.teams => l10n.channelsDeliveryTeamsMsgLabel(
+                  delivery.platformMessageId,
+                ),
                 ChannelPlatform.unknown || null =>
                   l10n.channelsDeliveryGenericMsgLabel(
                     delivery.platformMessageId,
@@ -1014,6 +1090,9 @@ class _CreateChannelBindingDialogState
   String? _error;
 
   bool get _isTelegram => _platform == ChannelPlatform.telegram;
+  bool get _isWhatsApp => _platform == ChannelPlatform.whatsapp;
+  bool get _isTeams => _platform == ChannelPlatform.teams;
+  bool get _isSlack => _platform == ChannelPlatform.slack;
 
   void _clearSecrets() {
     _appToken.clear();
@@ -1052,15 +1131,17 @@ class _CreateChannelBindingDialogState
     if (_saving || !_consented) return;
     final l10n = AppLocalizations.of(context);
     final displayName = _displayName.text.trim();
-    final workspaceId = _isTelegram
+    var workspaceId = _isTelegram
         ? _telegramWorkspaceId
         : _workspaceId.text.trim();
-    final ownerUserId = _ownerUserId.text.trim();
-    final dmChannelId = _dmChannelId.text.trim();
+    var ownerUserId = _ownerUserId.text.trim();
+    var dmChannelId = _isWhatsApp ? ownerUserId : _dmChannelId.text.trim();
     final sessionId = _sessionId.text.trim();
-    final appToken = _isTelegram ? '' : _appToken.text.trim();
+    var appToken = (_isTelegram || _isWhatsApp) ? '' : _appToken.text.trim();
     final botToken = _botToken.text.trim();
-    final signingSecret = _isTelegram ? '' : _signingSecret.text.trim();
+    final signingSecret = (_isTelegram || _isTeams)
+        ? ''
+        : _signingSecret.text.trim();
 
     if (displayName.isEmpty ||
         displayName.runes.length > _maxBindingNameRunes) {
@@ -1083,6 +1164,47 @@ class _CreateChannelBindingDialogState
       }
       if (!_isValidTelegramBotToken(botToken)) {
         setState(() => _error = l10n.channelsTelegramBotTokenInvalidError);
+        return;
+      }
+    } else if (_isWhatsApp) {
+      if (!_whatsAppPhoneNumberIdPattern.hasMatch(workspaceId)) {
+        setState(() => _error = l10n.channelsWhatsAppPhoneNumberIdInvalidError);
+        return;
+      }
+      if (!_whatsAppWaIdPattern.hasMatch(ownerUserId)) {
+        setState(() => _error = l10n.channelsWhatsAppOwnerWaIdInvalidError);
+        return;
+      }
+      if (!_isValidWhatsAppAccessToken(botToken)) {
+        setState(() => _error = l10n.channelsWhatsAppAccessTokenInvalidError);
+        return;
+      }
+      if (!_isValidWhatsAppAppSecret(signingSecret)) {
+        setState(() => _error = l10n.channelsWhatsAppAppSecretInvalidError);
+        return;
+      }
+    } else if (_isTeams) {
+      workspaceId = workspaceId.toLowerCase();
+      ownerUserId = ownerUserId.toLowerCase();
+      appToken = appToken.toLowerCase();
+      if (!_uuidPattern.hasMatch(workspaceId)) {
+        setState(() => _error = l10n.channelsTeamsTenantIdInvalidError);
+        return;
+      }
+      if (!_uuidPattern.hasMatch(ownerUserId)) {
+        setState(() => _error = l10n.channelsTeamsOwnerAadInvalidError);
+        return;
+      }
+      if (!_isValidTeamsConversationId(dmChannelId)) {
+        setState(() => _error = l10n.channelsTeamsConversationIdInvalidError);
+        return;
+      }
+      if (!_uuidPattern.hasMatch(appToken)) {
+        setState(() => _error = l10n.channelsTeamsAppIdInvalidError);
+        return;
+      }
+      if (!_isValidTeamsClientSecret(botToken)) {
+        setState(() => _error = l10n.channelsTeamsClientSecretInvalidError);
         return;
       }
     } else {
@@ -1178,7 +1300,7 @@ class _CreateChannelBindingDialogState
                         l10n,
                         ChannelPlatform.slack,
                       ),
-                      selected: _platform == ChannelPlatform.slack,
+                      selected: _isSlack,
                       palette: palette,
                       onTap: _saving
                           ? null
@@ -1190,11 +1312,35 @@ class _CreateChannelBindingDialogState
                         l10n,
                         ChannelPlatform.telegram,
                       ),
-                      selected: _platform == ChannelPlatform.telegram,
+                      selected: _isTelegram,
                       palette: palette,
                       onTap: _saving
                           ? null
                           : () => _selectPlatform(ChannelPlatform.telegram),
+                    ),
+                    WorkspaceChoicePill(
+                      key: const Key('channelsCreatePlatform-whatsapp'),
+                      label: localizedChannelPlatformLabel(
+                        l10n,
+                        ChannelPlatform.whatsapp,
+                      ),
+                      selected: _isWhatsApp,
+                      palette: palette,
+                      onTap: _saving
+                          ? null
+                          : () => _selectPlatform(ChannelPlatform.whatsapp),
+                    ),
+                    WorkspaceChoicePill(
+                      key: const Key('channelsCreatePlatform-teams'),
+                      label: localizedChannelPlatformLabel(
+                        l10n,
+                        ChannelPlatform.teams,
+                      ),
+                      selected: _isTeams,
+                      palette: palette,
+                      onTap: _saving
+                          ? null
+                          : () => _selectPlatform(ChannelPlatform.teams),
                     ),
                   ],
                 ),
@@ -1206,9 +1352,16 @@ class _CreateChannelBindingDialogState
                   enabled: !_saving,
                   decoration: InputDecoration(
                     labelText: l10n.channelsDisplayNameLabel,
-                    helperText: _isTelegram
-                        ? l10n.channelsTelegramDisplayNameHelper
-                        : l10n.channelsDisplayNameHelper,
+                    helperText: switch (_platform) {
+                      ChannelPlatform.telegram =>
+                        l10n.channelsTelegramDisplayNameHelper,
+                      ChannelPlatform.whatsapp =>
+                        l10n.channelsWhatsAppDisplayNameHelper,
+                      ChannelPlatform.teams =>
+                        l10n.channelsTeamsDisplayNameHelper,
+                      ChannelPlatform.slack ||
+                      ChannelPlatform.unknown => l10n.channelsDisplayNameHelper,
+                    },
                   ),
                 ),
                 if (!_isTelegram) ...[
@@ -1221,8 +1374,21 @@ class _CreateChannelBindingDialogState
                     enableSuggestions: false,
                     style: workspaceMonoStyle.copyWith(color: palette.text),
                     decoration: InputDecoration(
-                      labelText: l10n.channelsWorkspaceIdLabel,
-                      helperText: l10n.channelsWorkspaceIdHelper,
+                      labelText: switch (_platform) {
+                        ChannelPlatform.whatsapp =>
+                          l10n.channelsWhatsAppPhoneNumberIdInputLabel,
+                        ChannelPlatform.teams =>
+                          l10n.channelsTeamsTenantIdInputLabel,
+                        _ => l10n.channelsWorkspaceIdLabel,
+                      },
+                      helperText: switch (_platform) {
+                        ChannelPlatform.whatsapp =>
+                          l10n.channelsWhatsAppPhoneNumberIdInputHelper,
+                        ChannelPlatform.teams =>
+                          l10n.channelsTeamsTenantIdInputHelper,
+                        _ => l10n.channelsWorkspaceIdHelper,
+                      },
+                      helperMaxLines: 2,
                     ),
                   ),
                 ],
@@ -1235,33 +1401,55 @@ class _CreateChannelBindingDialogState
                   enableSuggestions: false,
                   style: workspaceMonoStyle.copyWith(color: palette.text),
                   decoration: InputDecoration(
-                    labelText: _isTelegram
-                        ? l10n.channelsTelegramOwnerUserIdLabel
-                        : l10n.channelsOwnerUserIdLabel,
-                    helperText: _isTelegram
-                        ? l10n.channelsTelegramOwnerUserIdHelper
-                        : l10n.channelsOwnerUserIdHelper,
+                    labelText: switch (_platform) {
+                      ChannelPlatform.telegram =>
+                        l10n.channelsTelegramOwnerUserIdLabel,
+                      ChannelPlatform.whatsapp =>
+                        l10n.channelsWhatsAppOwnerWaIdInputLabel,
+                      ChannelPlatform.teams =>
+                        l10n.channelsTeamsOwnerAadInputLabel,
+                      _ => l10n.channelsOwnerUserIdLabel,
+                    },
+                    helperText: switch (_platform) {
+                      ChannelPlatform.telegram =>
+                        l10n.channelsTelegramOwnerUserIdHelper,
+                      ChannelPlatform.whatsapp =>
+                        l10n.channelsWhatsAppOwnerWaIdInputHelper,
+                      ChannelPlatform.teams =>
+                        l10n.channelsTeamsOwnerAadInputHelper,
+                      _ => l10n.channelsOwnerUserIdHelper,
+                    },
                     helperMaxLines: 2,
                   ),
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  key: const Key('channelsCreateDmChannelId'),
-                  controller: _dmChannelId,
-                  enabled: !_saving,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  style: workspaceMonoStyle.copyWith(color: palette.text),
-                  decoration: InputDecoration(
-                    labelText: _isTelegram
-                        ? l10n.channelsTelegramDmChannelIdLabel
-                        : l10n.channelsDmChannelIdLabel,
-                    helperText: _isTelegram
-                        ? l10n.channelsTelegramDmChannelIdHelper
-                        : l10n.channelsDmChannelIdHelper,
-                    helperMaxLines: 2,
+                if (!_isWhatsApp) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('channelsCreateDmChannelId'),
+                    controller: _dmChannelId,
+                    enabled: !_saving,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    style: workspaceMonoStyle.copyWith(color: palette.text),
+                    decoration: InputDecoration(
+                      labelText: switch (_platform) {
+                        ChannelPlatform.telegram =>
+                          l10n.channelsTelegramDmChannelIdLabel,
+                        ChannelPlatform.teams =>
+                          l10n.channelsTeamsConversationIdInputLabel,
+                        _ => l10n.channelsDmChannelIdLabel,
+                      },
+                      helperText: switch (_platform) {
+                        ChannelPlatform.telegram =>
+                          l10n.channelsTelegramDmChannelIdHelper,
+                        ChannelPlatform.teams =>
+                          l10n.channelsTeamsConversationIdInputHelper,
+                        _ => l10n.channelsDmChannelIdHelper,
+                      },
+                      helperMaxLines: 2,
+                    ),
                   ),
-                ),
+                ],
                 const SizedBox(height: 12),
                 TextField(
                   key: const Key('channelsCreateSessionId'),
@@ -1275,7 +1463,7 @@ class _CreateChannelBindingDialogState
                     helperText: l10n.channelsSessionIdHelper,
                   ),
                 ),
-                if (!_isTelegram) ...[
+                if (_isSlack || _isTeams) ...[
                   const SizedBox(height: 12),
                   TextField(
                     key: const Key('channelsCreateAppToken'),
@@ -1285,9 +1473,13 @@ class _CreateChannelBindingDialogState
                     enableSuggestions: false,
                     enabled: !_saving,
                     decoration: InputDecoration(
-                      labelText: l10n.channelsAppTokenLabel,
-                      helperText: l10n.channelsAppTokenHelper,
-                      helperMaxLines: 2,
+                      labelText: _isTeams
+                          ? l10n.channelsTeamsAppIdLabel
+                          : l10n.channelsAppTokenLabel,
+                      helperText: _isTeams
+                          ? l10n.channelsTeamsAppIdHelper
+                          : l10n.channelsAppTokenHelper,
+                      helperMaxLines: 3,
                     ),
                   ),
                 ],
@@ -1300,16 +1492,28 @@ class _CreateChannelBindingDialogState
                   enableSuggestions: false,
                   enabled: !_saving,
                   decoration: InputDecoration(
-                    labelText: _isTelegram
-                        ? l10n.channelsTelegramBotTokenLabel
-                        : l10n.channelsBotTokenLabel,
-                    helperText: _isTelegram
-                        ? l10n.channelsTelegramBotTokenHelper
-                        : l10n.channelsBotTokenHelper,
+                    labelText: switch (_platform) {
+                      ChannelPlatform.telegram =>
+                        l10n.channelsTelegramBotTokenLabel,
+                      ChannelPlatform.whatsapp =>
+                        l10n.channelsWhatsAppAccessTokenLabel,
+                      ChannelPlatform.teams =>
+                        l10n.channelsTeamsClientSecretLabel,
+                      _ => l10n.channelsBotTokenLabel,
+                    },
+                    helperText: switch (_platform) {
+                      ChannelPlatform.telegram =>
+                        l10n.channelsTelegramBotTokenHelper,
+                      ChannelPlatform.whatsapp =>
+                        l10n.channelsWhatsAppAccessTokenHelper,
+                      ChannelPlatform.teams =>
+                        l10n.channelsTeamsClientSecretHelper,
+                      _ => l10n.channelsBotTokenHelper,
+                    },
                     helperMaxLines: 3,
                   ),
                 ),
-                if (!_isTelegram) ...[
+                if (_isSlack || _isWhatsApp) ...[
                   const SizedBox(height: 12),
                   TextField(
                     key: const Key('channelsCreateSigningSecret'),
@@ -1319,9 +1523,13 @@ class _CreateChannelBindingDialogState
                     enableSuggestions: false,
                     enabled: !_saving,
                     decoration: InputDecoration(
-                      labelText: l10n.channelsSigningSecretLabel,
-                      helperText: l10n.channelsSigningSecretHelper,
-                      helperMaxLines: 2,
+                      labelText: _isWhatsApp
+                          ? l10n.channelsWhatsAppAppSecretLabel
+                          : l10n.channelsSigningSecretLabel,
+                      helperText: _isWhatsApp
+                          ? l10n.channelsWhatsAppAppSecretHelper
+                          : l10n.channelsSigningSecretHelper,
+                      helperMaxLines: 3,
                     ),
                   ),
                 ],
@@ -1338,9 +1546,15 @@ class _CreateChannelBindingDialogState
                   contentPadding: EdgeInsets.zero,
                   dense: true,
                   title: Text(
-                    _isTelegram
-                        ? l10n.channelsTelegramPointerFallbackCheckboxTitle
-                        : l10n.channelsPointerFallbackCheckboxTitle,
+                    switch (_platform) {
+                      ChannelPlatform.telegram =>
+                        l10n.channelsTelegramPointerFallbackCheckboxTitle,
+                      ChannelPlatform.whatsapp =>
+                        l10n.channelsWhatsAppPointerFallbackCheckboxTitle,
+                      ChannelPlatform.teams =>
+                        l10n.channelsTeamsPointerFallbackCheckboxTitle,
+                      _ => l10n.channelsPointerFallbackCheckboxTitle,
+                    },
                     style: TextStyle(fontSize: 12.5, color: palette.text),
                   ),
                   subtitle: Text(
@@ -1358,9 +1572,15 @@ class _CreateChannelBindingDialogState
                   controlAffinity: ListTileControlAffinity.leading,
                   contentPadding: EdgeInsets.zero,
                   title: Text(
-                    _isTelegram
-                        ? l10n.channelsTelegramConsentCheckboxTitle
-                        : l10n.channelsConsentCheckboxTitle,
+                    switch (_platform) {
+                      ChannelPlatform.telegram =>
+                        l10n.channelsTelegramConsentCheckboxTitle,
+                      ChannelPlatform.whatsapp =>
+                        l10n.channelsWhatsAppConsentCheckboxTitle,
+                      ChannelPlatform.teams =>
+                        l10n.channelsTeamsConsentCheckboxTitle,
+                      _ => l10n.channelsConsentCheckboxTitle,
+                    },
                     style: TextStyle(fontSize: 12.5, color: palette.text),
                   ),
                 ),
@@ -1430,6 +1650,9 @@ class _RotateChannelBindingTokensDialogState
   String? _error;
 
   bool get _isTelegram => widget.binding.platform == ChannelPlatform.telegram;
+  bool get _isWhatsApp => widget.binding.platform == ChannelPlatform.whatsapp;
+  bool get _isTeams => widget.binding.platform == ChannelPlatform.teams;
+  bool get _isSlack => widget.binding.platform == ChannelPlatform.slack;
 
   void _clearSecrets() {
     _appToken.clear();
@@ -1449,9 +1672,11 @@ class _RotateChannelBindingTokensDialogState
   Future<void> _submit() async {
     if (_saving) return;
     final l10n = AppLocalizations.of(context);
-    final appToken = _isTelegram ? '' : _appToken.text.trim();
+    var appToken = (_isTelegram || _isWhatsApp) ? '' : _appToken.text.trim();
     final botToken = _botToken.text.trim();
-    final signingSecret = _isTelegram ? '' : _signingSecret.text.trim();
+    final signingSecret = (_isTelegram || _isTeams)
+        ? ''
+        : _signingSecret.text.trim();
 
     if (_isTelegram) {
       if (botToken.isEmpty) {
@@ -1460,6 +1685,36 @@ class _RotateChannelBindingTokensDialogState
       }
       if (!_isValidTelegramBotToken(botToken)) {
         setState(() => _error = l10n.channelsTelegramBotTokenInvalidError);
+        return;
+      }
+    } else if (_isWhatsApp) {
+      if (botToken.isEmpty && signingSecret.isEmpty) {
+        setState(() => _error = l10n.channelsRotateRequiresTokenError);
+        return;
+      }
+      if (botToken.isNotEmpty && !_isValidWhatsAppAccessToken(botToken)) {
+        setState(() => _error = l10n.channelsWhatsAppAccessTokenInvalidError);
+        return;
+      }
+      if (signingSecret.isNotEmpty &&
+          !_isValidWhatsAppAppSecret(signingSecret)) {
+        setState(() => _error = l10n.channelsWhatsAppAppSecretInvalidError);
+        return;
+      }
+    } else if (_isTeams) {
+      if (appToken.isEmpty && botToken.isEmpty) {
+        setState(() => _error = l10n.channelsRotateRequiresTokenError);
+        return;
+      }
+      if (appToken.isNotEmpty) {
+        appToken = appToken.toLowerCase();
+        if (!_uuidPattern.hasMatch(appToken)) {
+          setState(() => _error = l10n.channelsTeamsAppIdInvalidError);
+          return;
+        }
+      }
+      if (botToken.isNotEmpty && !_isValidTeamsClientSecret(botToken)) {
+        setState(() => _error = l10n.channelsTeamsClientSecretInvalidError);
         return;
       }
     } else {
@@ -1535,7 +1790,7 @@ class _RotateChannelBindingTokensDialogState
                     color: palette.textMuted,
                   ),
                 ),
-                if (!_isTelegram) ...[
+                if (_isSlack || _isTeams) ...[
                   const SizedBox(height: 12),
                   TextField(
                     key: const Key('channelsRotateAppToken'),
@@ -1545,7 +1800,9 @@ class _RotateChannelBindingTokensDialogState
                     enableSuggestions: false,
                     enabled: !_saving,
                     decoration: InputDecoration(
-                      labelText: l10n.channelsRotateAppTokenLabel,
+                      labelText: _isTeams
+                          ? l10n.channelsRotateTeamsAppIdLabel
+                          : l10n.channelsRotateAppTokenLabel,
                     ),
                   ),
                 ],
@@ -1558,12 +1815,18 @@ class _RotateChannelBindingTokensDialogState
                   enableSuggestions: false,
                   enabled: !_saving,
                   decoration: InputDecoration(
-                    labelText: _isTelegram
-                        ? l10n.channelsRotateTelegramBotTokenLabel
-                        : l10n.channelsRotateBotTokenLabel,
+                    labelText: switch (widget.binding.platform) {
+                      ChannelPlatform.telegram =>
+                        l10n.channelsRotateTelegramBotTokenLabel,
+                      ChannelPlatform.whatsapp =>
+                        l10n.channelsRotateWhatsAppAccessTokenLabel,
+                      ChannelPlatform.teams =>
+                        l10n.channelsRotateTeamsClientSecretLabel,
+                      _ => l10n.channelsRotateBotTokenLabel,
+                    },
                   ),
                 ),
-                if (!_isTelegram) ...[
+                if (_isSlack || _isWhatsApp) ...[
                   const SizedBox(height: 12),
                   TextField(
                     key: const Key('channelsRotateSigningSecret'),
@@ -1573,7 +1836,9 @@ class _RotateChannelBindingTokensDialogState
                     enableSuggestions: false,
                     enabled: !_saving,
                     decoration: InputDecoration(
-                      labelText: l10n.channelsRotateSigningSecretLabel,
+                      labelText: _isWhatsApp
+                          ? l10n.channelsRotateWhatsAppAppSecretLabel
+                          : l10n.channelsRotateSigningSecretLabel,
                     ),
                   ),
                 ],

@@ -164,11 +164,14 @@ services:
       TURING_MCP_ELICITATION_ENABLED: ${TURING_MCP_ELICITATION_ENABLED:-false}
       TURING_MCP_URL_ELICITATION_ENABLED: ${TURING_MCP_URL_ELICITATION_ENABLED:-false}
       # Service-scoped channel gateway identity and opt-in outbound-only Slack
-      # Socket Mode / Telegram long-polling DM adapters (CHN-001, CHN-SL-001,
-      # CHN-TG-001; orchestrator only).
+      # Socket Mode / Telegram long-polling / WhatsApp Cloud / Microsoft Teams
+      # DM adapters (CHN-001, CHN-SL-001, CHN-TG-001, CHN-WA-001, CHN-TEAMS-001;
+      # orchestrator only; zero public webhook ports).
       TURING_CHANNEL_GATEWAY_TOKEN: ${TURING_CHANNEL_GATEWAY_TOKEN:-}
       TURING_SLACK_SOCKET_MODE_ENABLED: ${TURING_SLACK_SOCKET_MODE_ENABLED:-false}
       TURING_TELEGRAM_POLLING_ENABLED: ${TURING_TELEGRAM_POLLING_ENABLED:-false}
+      TURING_WHATSAPP_ENABLED: ${TURING_WHATSAPP_ENABLED:-false}
+      TURING_TEAMS_ENABLED: ${TURING_TEAMS_ENABLED:-false}
       # Local-first voice STT/TTS (MOD-003; orchestrator only; disabled when URLs are empty).
       TURING_VOICE_STT_URL: ${TURING_VOICE_STT_URL:-}
       TURING_VOICE_STT_MODEL: ${TURING_VOICE_STT_MODEL:-whisper-1}

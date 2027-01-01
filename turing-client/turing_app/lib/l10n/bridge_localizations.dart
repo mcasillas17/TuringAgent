@@ -232,6 +232,10 @@ String localizedChannelPlatformLabel(
       return l10n.channelsPlatformSlack;
     case ChannelPlatform.telegram:
       return l10n.channelsPlatformTelegram;
+    case ChannelPlatform.whatsapp:
+      return l10n.channelsPlatformWhatsApp;
+    case ChannelPlatform.teams:
+      return l10n.channelsPlatformTeams;
     case ChannelPlatform.unknown:
       return l10n.channelsPlatformUnknown;
   }

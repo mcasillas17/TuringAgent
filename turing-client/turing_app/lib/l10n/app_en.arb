@@ -1660,19 +1660,21 @@
       }
     }
   },
-  "channelsSectionTitle": "Channels (Slack & Telegram)",
-  "channelsSectionSubtitle": "Owner-only direct-message bindings over Slack Socket Mode (outbound WebSocket) or Telegram Bot API long-polling (outbound HTTPS) — no inbound port required. Group chats and unbound senders are refused before any model run or message storage.",
+  "channelsSectionTitle": "Channels (Slack, Telegram, WhatsApp & Teams)",
+  "channelsSectionSubtitle": "Owner-only direct-message bindings over Slack Socket Mode, Telegram Bot API long-polling, or blind-relay webhook ingress for WhatsApp Cloud and Microsoft Teams — zero public ports on Turing. Group chats, channels, and unbound senders are refused before any model run or message storage.",
   "channelsRefreshTooltip": "Refresh channel bindings and deliveries",
   "channelsLoadErrorTitle": "Could not load channel bindings",
   "channelsCustodyNoticeTitle": "Third-party platform custody — not end-to-end encrypted",
-  "channelsCustodyNoticeBody": "Slack and Telegram receive and hold direct-message traffic under each platform's third-party custody; Turing never claims end-to-end encryption over Slack or Telegram. Channel turns exclude local_only memory with cross-session recall off by default, and all mutating tool approvals remain strictly in Turing's native app.",
+  "channelsCustodyNoticeBody": "Slack, Telegram, WhatsApp Business Cloud API (Meta), and Microsoft Teams receive and process direct-message traffic under each platform's third-party custody; Turing never claims consumer end-to-end encryption over any third-party messaging platform. Channel turns exclude local_only memory with cross-session recall off by default, and all mutating tool approvals remain strictly in Turing's native app.",
   "channelsStorageUnconfiguredTitle": "Channel token storage is not configured",
   "channelsStorageUnconfiguredFallback": "Set TURING_INTEGRATION_KEY on the backend so write-only channel tokens can be stored sealed.",
   "channelsAddBindingAction": "Bind channel DM",
   "channelsEmptyTitle": "No channel bindings configured",
-  "channelsEmptyBody": "Bind your exact Slack DM (workspace, user ID, and D… channel) or Telegram private DM (positive numeric user/chat ID) to talk to Turing using write-only sealed tokens.",
+  "channelsEmptyBody": "Bind your exact Slack DM, Telegram private DM, WhatsApp Cloud business number + phone number, or Microsoft Teams 1:1 personal chat to talk to Turing using write-only sealed credentials.",
   "channelsPlatformSlack": "Slack Socket Mode DM",
   "channelsPlatformTelegram": "Telegram long-polling DM",
+  "channelsPlatformWhatsApp": "WhatsApp Cloud DM",
+  "channelsPlatformTeams": "Microsoft Teams 1:1 DM",
   "channelsPlatformUnknown": "Unknown platform",
   "channelsBindingStatusActive": "Active",
   "channelsBindingStatusRevoked": "Revoked",
@@ -1703,6 +1705,46 @@
   },
   "channelsTelegramChatLabel": "Private chat: {id}",
   "@channelsTelegramChatLabel": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsWhatsAppPhoneNumberIdLabel": "Phone Number ID: {id}",
+  "@channelsWhatsAppPhoneNumberIdLabel": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsWhatsAppOwnerPhoneLabel": "Owner WhatsApp ID: {id}",
+  "@channelsWhatsAppOwnerPhoneLabel": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsTeamsTenantLabel": "Entra tenant: {id}",
+  "@channelsTeamsTenantLabel": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsTeamsOwnerAadLabel": "Owner AAD ID: {id}",
+  "@channelsTeamsOwnerAadLabel": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsTeamsConversationLabel": "1:1 conversation: {id}",
+  "@channelsTeamsConversationLabel": {
     "placeholders": {
       "id": {
         "type": "String"
@@ -1769,16 +1811,28 @@
   "channelsDisplayNameLabel": "Binding name",
   "channelsDisplayNameHelper": "Human-friendly label (up to 120 characters), e.g. \"Personal Slack DM\"",
   "channelsTelegramDisplayNameHelper": "Human-friendly label (up to 120 characters), e.g. \"Personal Telegram DM\"",
+  "channelsWhatsAppDisplayNameHelper": "Human-friendly label (up to 120 characters), e.g. \"Personal WhatsApp DM\"",
+  "channelsTeamsDisplayNameHelper": "Human-friendly label (up to 120 characters), e.g. \"Personal Teams DM\"",
   "channelsWorkspaceIdLabel": "Slack workspace ID",
   "channelsWorkspaceIdHelper": "Exact Slack team or enterprise ID starting with T or E (e.g. T01234567)",
+  "channelsWhatsAppPhoneNumberIdInputLabel": "WhatsApp Phone Number ID",
+  "channelsWhatsAppPhoneNumberIdInputHelper": "Exact Meta WhatsApp Cloud Phone Number ID (5–32 digits from Meta Developer Portal).",
+  "channelsTeamsTenantIdInputLabel": "Entra ID tenant UUID",
+  "channelsTeamsTenantIdInputHelper": "Exact Microsoft Entra ID tenant UUID (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx). Tenant install alone grants nothing.",
   "channelsOwnerUserIdLabel": "Owner Slack user ID",
   "channelsOwnerUserIdHelper": "Exact Slack member ID starting with U or W (e.g. U01234567)",
   "channelsTelegramOwnerUserIdLabel": "Owner Telegram user ID",
   "channelsTelegramOwnerUserIdHelper": "Exact positive numeric Telegram user ID (from.id, e.g. 123456789).",
+  "channelsWhatsAppOwnerWaIdInputLabel": "Owner WhatsApp ID (E.164 digits)",
+  "channelsWhatsAppOwnerWaIdInputHelper": "Exact owner phone number in E.164 digits without '+' (7–15 digits, e.g. 15551234567). Unknown numbers run no model.",
+  "channelsTeamsOwnerAadInputLabel": "Owner Entra/AAD user object ID",
+  "channelsTeamsOwnerAadInputHelper": "Exact Microsoft Entra user object ID UUID (from.aadObjectId). Unknown users in the tenant run no model.",
   "channelsDmChannelIdLabel": "Direct-message channel ID",
   "channelsDmChannelIdHelper": "Exact 1:1 DM channel ID starting with D (e.g. D01234567). Group channels are refused.",
   "channelsTelegramDmChannelIdLabel": "Private DM chat ID",
   "channelsTelegramDmChannelIdHelper": "Exact positive numeric private chat ID (chat.id) matching your owner Telegram user ID. Group chats and channels are refused.",
+  "channelsTeamsConversationIdInputLabel": "Teams 1:1 personal conversation ID",
+  "channelsTeamsConversationIdInputHelper": "Exact 1:1 personal conversation ID (e.g. a:1…). Team channels (@thread.tacv2) and group chats (@thread.v2) are refused.",
   "channelsSessionIdLabel": "Chat session ID (optional)",
   "channelsSessionIdHelper": "Leave empty to create a dedicated chat session with minimal-context defaults",
   "channelsAppTokenLabel": "Socket Mode app token (xapp-…)",
@@ -1787,13 +1841,25 @@
   "channelsBotTokenHelper": "Write-only Slack bot token starting with xoxb-. Sealed on the backend and never shown again.",
   "channelsTelegramBotTokenLabel": "Telegram Bot API token",
   "channelsTelegramBotTokenHelper": "Write-only token from BotFather in <bot_id>:<secret> format. Sealed on the backend and never shown again. Only one active poller per bot is allowed; requires TURING_TELEGRAM_POLLING_ENABLED=true on the backend to poll.",
+  "channelsWhatsAppAccessTokenLabel": "WhatsApp Cloud API access token",
+  "channelsWhatsAppAccessTokenHelper": "Write-only Meta Cloud API access token (20+ chars). Sealed on the backend and never shown again. Requires TURING_WHATSAPP_ENABLED=true and a paired blind webhook ingress (CHN-RELAY-001).",
+  "channelsWhatsAppAppSecretLabel": "Meta App Secret (required)",
+  "channelsWhatsAppAppSecretHelper": "Write-only Meta App Secret used to verify X-Hub-Signature-256 on every inbound WhatsApp webhook inside Turing. Sealed on the backend and never shown again.",
+  "channelsTeamsAppIdLabel": "Bot Entra App/Client ID (UUID)",
+  "channelsTeamsAppIdHelper": "Write-only Microsoft Entra Application/Client ID UUID for the Teams bot. Sealed on the backend and used for single-tenant Entra OAuth and Bot Framework JWT audience checks.",
+  "channelsTeamsClientSecretLabel": "Entra client secret",
+  "channelsTeamsClientSecretHelper": "Write-only Microsoft Entra client secret for single-tenant OAuth token acquisition. Sealed on the backend and never shown again. Requires TURING_TEAMS_ENABLED=true and a paired blind webhook ingress.",
   "channelsSigningSecretLabel": "Signing secret (optional)",
   "channelsSigningSecretHelper": "Optional write-only Slack signing secret. Sealed on the backend and never shown again.",
   "channelsPointerFallbackCheckboxTitle": "Send a short pointer to the Turing app when replies exceed Slack size limits",
   "channelsTelegramPointerFallbackCheckboxTitle": "Send a short pointer to the Turing app when replies exceed Telegram size limits",
+  "channelsWhatsAppPointerFallbackCheckboxTitle": "Send a short pointer to the Turing app when replies exceed WhatsApp size limits",
+  "channelsTeamsPointerFallbackCheckboxTitle": "Send a short pointer to the Turing app when replies exceed Microsoft Teams size limits",
   "channelsPointerFallbackCheckboxSubtitle": "When unchecked, oversize deliverables are refused and recorded as content-free drops (never silently truncated or split).",
   "channelsConsentCheckboxTitle": "I acknowledge Slack holds DM traffic under third-party platform custody (Turing does not claim end-to-end encryption over Slack), group chats are refused, and all tokens are write-only.",
   "channelsTelegramConsentCheckboxTitle": "I acknowledge Telegram Bot API holds DM traffic under Telegram's third-party platform custody (Bot API DMs are not end-to-end encrypted; Turing does not claim end-to-end encryption over Telegram), group chats and channels are refused, only one active binding per bot is allowed, and the bot token is write-only.",
+  "channelsWhatsAppConsentCheckboxTitle": "I acknowledge WhatsApp Business Cloud API traffic is processed by Meta under Meta's third-party custody (Turing does NOT claim consumer end-to-end encryption to Turing), outbound free-form replies are subject to Meta's 24-hour customer service window, unknown numbers run no model, and revoking in Turing does not erase messages already retained by WhatsApp/Meta.",
+  "channelsTeamsConsentCheckboxTitle": "I acknowledge Microsoft Teams traffic is processed by Microsoft 365 / Bot Framework under Microsoft's custody (Turing does not claim end-to-end encryption over Teams), tenant installation alone grants no access, channels/group chats and unknown users run no model, and revoking in Turing does not remove the Entra app registration or messages retained in Microsoft 365.",
   "channelsCreateSubmit": "Create binding",
   "channelsCreatingSubmit": "Binding…",
   "channelsRotateDialogTitle": "Rotate tokens for \"{name}\"",
@@ -1818,12 +1884,25 @@
   "channelsRotateBotTokenLabel": "New bot token (xoxb-…, optional)",
   "channelsRotateTelegramBotTokenLabel": "New Telegram bot token (<bot_id>:<secret>)",
   "channelsRotateSigningSecretLabel": "New signing secret (optional)",
+  "channelsRotateWhatsAppAccessTokenLabel": "New WhatsApp Cloud API access token (optional)",
+  "channelsRotateWhatsAppAppSecretLabel": "New Meta App Secret (optional)",
+  "channelsRotateTeamsAppIdLabel": "New Bot Entra App/Client ID UUID (optional)",
+  "channelsRotateTeamsClientSecretLabel": "New Entra client secret (optional)",
   "channelsRotateSubmit": "Save tokens",
   "channelsRotatingSubmit": "Saving…",
   "channelsDisplayNameInvalidError": "Binding name must be 1–120 characters.",
   "channelsWorkspaceIdInvalidError": "Workspace ID must be a Slack ID starting with T or E followed by letters or digits.",
   "channelsOwnerUserIdInvalidError": "Owner user ID must be a Slack ID starting with U or W followed by letters or digits.",
   "channelsTelegramOwnerUserIdInvalidError": "Owner user ID must be a positive numeric Telegram user ID.",
+  "channelsWhatsAppPhoneNumberIdInvalidError": "Phone Number ID must be 5–32 digits from Meta WhatsApp Cloud.",
+  "channelsWhatsAppOwnerWaIdInvalidError": "Owner WhatsApp ID must be 7–15 E.164 digits without '+'.",
+  "channelsWhatsAppAccessTokenInvalidError": "WhatsApp Cloud API access token must be 20–4096 characters with no spaces or control characters.",
+  "channelsWhatsAppAppSecretInvalidError": "Meta App Secret must be 16–512 characters with no spaces or control characters.",
+  "channelsTeamsTenantIdInvalidError": "Entra tenant ID must be a canonical UUID (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx).",
+  "channelsTeamsOwnerAadInvalidError": "Owner AAD user object ID must be a canonical UUID.",
+  "channelsTeamsConversationIdInvalidError": "Only Teams 1:1 personal conversation IDs are supported; team channels (@thread.tacv2) and group chats (@thread.v2) are refused.",
+  "channelsTeamsAppIdInvalidError": "Bot Entra App/Client ID must be a canonical UUID.",
+  "channelsTeamsClientSecretInvalidError": "Entra client secret must be 8–4096 characters with no spaces or control characters.",
   "channelsDmChannelIdInvalidError": "Only direct-message channel IDs starting with D are supported; group chats are refused.",
   "channelsTelegramDmChannelIdInvalidError": "Only positive numeric Telegram private chat IDs are supported; group chats and channels are refused.",
   "channelsTelegramIdMismatchError": "For Telegram private direct messages, owner user ID and private DM chat ID must match.",
@@ -1843,6 +1922,8 @@
   },
   "channelsRevokeConfirmBody": "Revoking immediately destroys the sealed Slack tokens and stops Socket Mode ingestion and delivery for this binding. Revoking here does not delete the app or tokens inside Slack.",
   "channelsRevokeConfirmBodyTelegram": "Revoking immediately destroys the sealed Telegram bot token and stops long-polling ingestion and delivery for this binding. Revoking here does not revoke the bot token in BotFather.",
+  "channelsRevokeConfirmBodyWhatsApp": "Revoking immediately destroys the sealed WhatsApp Cloud API access token and Meta App Secret and stops ingestion and delivery for this binding. Revoking here does not revoke the token in Meta Business Manager or erase messages already retained by WhatsApp/Meta.",
+  "channelsRevokeConfirmBodyTeams": "Revoking immediately destroys the sealed Entra credentials and stops Microsoft Teams ingestion and delivery for this binding. Revoking here does not remove the bot app or client secret in Microsoft Entra / Teams admin.",
   "channelsRevokeConfirmBodyGeneric": "Revoking immediately destroys the sealed tokens and stops channel ingestion and delivery for this binding.",
   "channelsDeleteConfirmTitle": "Delete \"{name}\"?",
   "@channelsDeleteConfirmTitle": {
@@ -1929,6 +2010,22 @@
   },
   "channelsDeliveryTelegramMsgLabel": "Telegram message ID: {id}",
   "@channelsDeliveryTelegramMsgLabel": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsDeliveryWhatsAppMsgLabel": "WhatsApp message ID: {id}",
+  "@channelsDeliveryWhatsAppMsgLabel": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsDeliveryTeamsMsgLabel": "Teams activity ID: {id}",
+  "@channelsDeliveryTeamsMsgLabel": {
     "placeholders": {
       "id": {
         "type": "String"

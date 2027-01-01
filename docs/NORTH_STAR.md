@@ -1820,6 +1820,15 @@ separate lifecycle, visibility and evaluation gates.
 
 #### CHN-RELAY-001 - Blind webhook ingress
 
+- **Status:** Shipped on `main` (`turing-backend/internal/blindrelay/webhook_auth.go`,
+  `webhook_ingress.go`, `turing-relay webhook-ingress`, and
+  `relaybridge` `TunnelTargetWebhook` dispatch: edge vendor signature
+  termination for WhatsApp `X-Hub-Signature-256` / Meta `hub.verify_token`
+  challenge and Microsoft Teams Bot Framework RS256 JWKS JWTs, bounded payload
+  size, edge replay deduplication, zero-plaintext AEAD re-envelope to the home
+  hub's public key, TTL expiry/purge, explicit deletion, and peer target
+  confinement so the relay and ingress never call Turing, never decrypt
+  envelopes, and never broaden scope).
 - **Outcome:** Webhook-only vendors can reach a home hub without a public
   Turing endpoint or relay plaintext custody.
 - **Scope:** Vendor signature termination, encrypted re-envelope to a paired
@@ -1830,6 +1839,19 @@ separate lifecycle, visibility and evaluation gates.
 
 #### CHN-WA-001 - WhatsApp Cloud adapter
 
+- **Status:** Shipped on `main` (migration `0063`, `CHANNEL_PLATFORM_WHATSAPP`,
+  opt-in `TURING_WHATSAPP_ENABLED=false` default requiring
+  `TURING_INTEGRATION_KEY`, zero public port on the orchestrator; hub-side
+  `X-Hub-Signature-256` verification against sealed Meta App Secret, exact
+  `phone_number_id` + owner `wa_id` 1:1 DM binding, unknown numbers / groups /
+  media running zero model and storing zero content, asynchronous failed-status
+  ledger reconciliation, fail-closed 24-hour customer service window deferral
+  with immediate wake when the owner messages again (plus explicit
+  `SendTemplateMessage` helper without misrepresenting a template ping as the
+  real reply), SSRF-pinned HTTPS `graph.facebook.com` `NoRedirectClient`
+  delivery drain with token redaction, F14/F21 delivery ledger, native-app
+  approvals only, and Flutter UI with honest Meta custody / no-consumer-E2E
+  disclaimer).
 - **Outcome:** An explicitly connected business number can reach a scoped
   Turing channel.
 - **Scope:** Webhook verification, message/status handling, templates and
@@ -1840,6 +1862,18 @@ separate lifecycle, visibility and evaluation gates.
 
 #### CHN-TEAMS-001 - Microsoft Teams adapter
 
+- **Status:** Shipped on `main` (migration `0063`, `CHANNEL_PLATFORM_TEAMS`,
+  opt-in `TURING_TEAMS_ENABLED=false` default requiring
+  `TURING_INTEGRATION_KEY`, zero public port on the orchestrator; exact Entra
+  tenant UUID + owner AAD object ID + 1:1 personal conversation ID binding,
+  tenant installation / channels / group chats / unknown users running zero
+  model and storing zero content, hub-side Bot Framework RS256 JWT verification
+  hook, single-tenant Entra OAuth `client_credentials` token acquisition +
+  caching + redaction, Microsoft Bot Framework HTTPS `serviceUrl` pinning with
+  SSRF-pinned `NoRedirectClient`, bounded text & 28 KiB Adaptive Card
+  validation forbidding interactive approval actions, F14/F21 delivery ledger,
+  native-app approvals only, and Flutter UI with honest Entra/Microsoft custody
+  and revocation disclaimers).
 - **Outcome:** An explicitly installed Teams app can reach a scoped Turing
   channel.
 - **Scope:** Bot endpoint identity, tenant/user binding, activity idempotency,

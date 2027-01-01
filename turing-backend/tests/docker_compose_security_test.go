@@ -380,6 +380,8 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 			"TURING_CHANNEL_GATEWAY_TOKEN",
 			"TURING_SLACK_SOCKET_MODE_ENABLED",
 			"TURING_TELEGRAM_POLLING_ENABLED",
+			"TURING_WHATSAPP_ENABLED",
+			"TURING_TEAMS_ENABLED",
 			// Local-first voice STT/TTS endpoints and audio retention (MOD-003)
 			// stay strictly in the orchestrator.
 			"TURING_VOICE_STT_URL",
