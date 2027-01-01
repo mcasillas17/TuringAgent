@@ -19,7 +19,7 @@ COPY . .
 # modules, so their Dockerfiles keep the cached `go mod download` layer.
 RUN GOPROXY=off CGO_ENABLED=0 GOOS=linux go build -o server ./cmd/server
 
-FROM alpine:3.24
+FROM alpine:3.25
 RUN addgroup -g 1000 -S mcp-system \
     && adduser -u 1000 -S -G mcp-system mcp-system
 WORKDIR /app
