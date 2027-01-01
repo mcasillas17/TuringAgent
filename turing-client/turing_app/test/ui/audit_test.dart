@@ -609,6 +609,232 @@ void main() {
     );
 
     testWidgets(
+      'renders all 7 provider & harness audit actions with localized labels, payload field names, accents, and action picker entries',
+      (tester) async {
+        const expectedActions = <(String, String, String, IconData, bool)>[
+          (
+            'agent_harness.created',
+            'Agent harness created',
+            'Agent harness',
+            Icons.terminal_outlined,
+            true,
+          ),
+          (
+            'agent_harness.updated',
+            'Agent harness updated',
+            'Agent harness',
+            Icons.terminal_outlined,
+            false,
+          ),
+          (
+            'agent_harness.deleted',
+            'Agent harness deleted',
+            'Agent harness',
+            Icons.terminal_outlined,
+            false,
+          ),
+          (
+            'session.agent_harness.set',
+            'Conversation routed to agent harness',
+            'Agent harness',
+            Icons.terminal_outlined,
+            true,
+          ),
+          (
+            'session.agent_harness.cleared',
+            'Conversation agent harness cleared',
+            'Agent harness',
+            Icons.terminal_outlined,
+            false,
+          ),
+          (
+            'session.local_engine.set',
+            'Conversation local engine set',
+            'Local engine',
+            Icons.memory_outlined,
+            true,
+          ),
+          (
+            'session.local_engine.cleared',
+            'Conversation local engine cleared',
+            'Local engine',
+            Icons.memory_outlined,
+            false,
+          ),
+        ];
+
+        final api = _FakeAuditApi()
+          ..pages = [
+            AuditEntryPage(
+              entries: [
+                AuditEntry(
+                  auditId: 'audit_ah_0',
+                  actorType: 'client',
+                  action: 'agent_harness.created',
+                  target: 'harness_1',
+                  createdAt: DateTime.utc(2027, 1, 1, 10, 0, 0),
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    provider: 'claude',
+                    serverName: 'claude-local',
+                    status: 'turing_mcp_only',
+                  ),
+                ),
+                AuditEntry(
+                  auditId: 'audit_ah_1',
+                  actorType: 'client',
+                  action: 'agent_harness.updated',
+                  target: 'harness_1',
+                  createdAt: DateTime.utc(2027, 1, 1, 10, 1, 0),
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    provider: 'claude',
+                    serverName: 'claude-local',
+                    status: 'harness_managed_disclosed',
+                  ),
+                ),
+                AuditEntry(
+                  auditId: 'audit_ah_2',
+                  actorType: 'client',
+                  action: 'agent_harness.deleted',
+                  target: 'harness_1',
+                  createdAt: DateTime.utc(2027, 1, 1, 10, 2, 0),
+                  payload: const AuditPayload(state: AuditPayloadState.present),
+                ),
+                AuditEntry(
+                  auditId: 'audit_ah_3',
+                  actorType: 'client',
+                  action: 'session.agent_harness.set',
+                  target: 'sess_1',
+                  createdAt: DateTime.utc(2027, 1, 1, 10, 3, 0),
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    provider: 'antigravity',
+                    serverName: 'ag-remote',
+                    status: 'turing_mcp_only',
+                  ),
+                ),
+                AuditEntry(
+                  auditId: 'audit_ah_4',
+                  actorType: 'client',
+                  action: 'session.agent_harness.cleared',
+                  target: 'sess_1',
+                  createdAt: DateTime.utc(2027, 1, 1, 10, 4, 0),
+                  payload: const AuditPayload(state: AuditPayloadState.present),
+                ),
+                AuditEntry(
+                  auditId: 'audit_ah_5',
+                  actorType: 'client',
+                  action: 'session.local_engine.set',
+                  target: 'sess_1',
+                  createdAt: DateTime.utc(2027, 1, 1, 10, 5, 0),
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    provider: 'ds4',
+                  ),
+                ),
+                AuditEntry(
+                  auditId: 'audit_ah_6',
+                  actorType: 'client',
+                  action: 'session.local_engine.cleared',
+                  target: 'sess_1',
+                  createdAt: DateTime.utc(2027, 1, 1, 10, 6, 0),
+                  payload: const AuditPayload(state: AuditPayloadState.present),
+                ),
+              ],
+            ),
+          ];
+
+        await pumpAudit(tester, api, size: const Size(1100, 1400));
+        await tester.pumpAndSettle();
+
+        const palette = AppPalette.dark();
+        for (var i = 0; i < expectedActions.length; i++) {
+          final (action, title, family, iconData, isSuccess) =
+              expectedActions[i];
+          final row = find.byKey(ValueKey('audit-row-$i-audit_ah_$i'));
+          expect(
+            find.descendant(of: row, matching: find.text(title)),
+            findsOneWidget,
+            reason: '$action title should render',
+          );
+          expect(
+            find.descendant(of: row, matching: find.text(family)),
+            findsOneWidget,
+            reason: '$action family should render',
+          );
+          final icon = tester.widget<Icon>(
+            find.descendant(of: row, matching: find.byIcon(iconData)),
+          );
+          expect(
+            icon.color,
+            isSuccess ? palette.success : palette.warning,
+            reason: '$action accent color',
+          );
+        }
+
+        // Expand agent_harness.created and confirm harness-specific payload labels.
+        await tapVisible(tester, find.text('Agent harness created'));
+        expect(find.text('Harness vendor'), findsOneWidget);
+        expect(find.text('Host profile'), findsOneWidget);
+        expect(find.text('Governance mode'), findsOneWidget);
+        expect(find.text('claude'), findsOneWidget);
+        expect(find.text('claude-local'), findsWidgets);
+        expect(find.text('turing_mcp_only'), findsOneWidget);
+
+        // Expand session.local_engine.set and confirm the payload field uses
+        // the dedicated "Local engine" label rather than generic "Provider".
+        final localEngineRow = find.byKey(const ValueKey('audit-row-5-audit_ah_5'));
+        expect(
+          find.descendant(of: localEngineRow, matching: find.text('Local engine')),
+          findsOneWidget,
+        );
+        await tapVisible(tester, find.text('Conversation local engine set'));
+        expect(
+          find.descendant(of: localEngineRow, matching: find.text('Local engine')),
+          findsNWidgets(2),
+        );
+        expect(
+          find.descendant(of: localEngineRow, matching: find.text('Provider')),
+          findsNothing,
+        );
+        expect(
+          find.descendant(of: localEngineRow, matching: find.text('ds4')),
+          findsNWidgets(2),
+        );
+
+        // Confirm all 7 actions appear in the action filter picker and select one.
+        await tapVisible(
+          tester,
+          find.byKey(const ValueKey('audit-action-picker')),
+        );
+        final menuScrollable = find.descendant(
+          of: find.byType(SingleChildScrollView).last,
+          matching: find.byType(Scrollable),
+        );
+        for (final (action, title, _, _, _) in expectedActions) {
+          await tester.scrollUntilVisible(
+            find.text(action).last,
+            300,
+            scrollable: menuScrollable,
+          );
+          expect(
+            find.text(action),
+            findsWidgets,
+            reason: '$action should be listed in action filter picker',
+          );
+          expect(
+            find.text(title),
+            findsWidgets,
+            reason: '$title should be listed in action filter picker',
+          );
+        }
+        await tapVisible(tester, find.text('session.local_engine.set').last);
+        expect(api.calls.last.action, 'session.local_engine.set');
+      },
+    );
+
+    testWidgets(
       'colors inbound_mcp.tool.called success only for ok and danger for every failure status',
       (tester) async {
         const statuses = [

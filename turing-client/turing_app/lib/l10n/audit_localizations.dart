@@ -75,6 +75,12 @@ String localizedAuditActorLabel(AppLocalizations l10n, String actorType) {
   }
 }
 
+/// Whether [action] belongs to the external agent harness lifecycle or
+/// per-session harness routing audit family.
+bool isAgentHarnessAuditAction(String action) =>
+    action.startsWith('agent_harness.') ||
+    action.startsWith('session.agent_harness.');
+
 /// Localized category label for an audit action family, or null for unknown
 /// future actions.
 String? localizedAuditActionFamilyLabel(
@@ -185,6 +191,12 @@ String? localizedAuditActionFamilyLabel(
   }
   if (action.startsWith('local_import.')) {
     return l10n.auditActionFamilyLocalImport;
+  }
+  if (isAgentHarnessAuditAction(action)) {
+    return l10n.auditActionFamilyAgentHarness;
+  }
+  if (action.startsWith('session.local_engine.')) {
+    return l10n.auditActionFamilyLocalEngine;
   }
   if (action.startsWith('session.summary.')) {
     return l10n.auditActionFamilySessionSummary;
@@ -543,6 +555,20 @@ String? localizedAuditActionLabel(AppLocalizations l10n, String action) {
       return l10n.auditActionLocalImportItemPromoted;
     case 'local_import.rolled_back':
       return l10n.auditActionLocalImportRolledBack;
+    case 'agent_harness.created':
+      return l10n.auditActionAgentHarnessCreated;
+    case 'agent_harness.updated':
+      return l10n.auditActionAgentHarnessUpdated;
+    case 'agent_harness.deleted':
+      return l10n.auditActionAgentHarnessDeleted;
+    case 'session.agent_harness.set':
+      return l10n.auditActionSessionAgentHarnessSet;
+    case 'session.agent_harness.cleared':
+      return l10n.auditActionSessionAgentHarnessCleared;
+    case 'session.local_engine.set':
+      return l10n.auditActionSessionLocalEngineSet;
+    case 'session.local_engine.cleared':
+      return l10n.auditActionSessionLocalEngineCleared;
     default:
       return null;
   }

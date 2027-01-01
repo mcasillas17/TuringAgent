@@ -37,6 +37,15 @@ class _CloudAgentHarnessesSectionState
     _view = _load();
   }
 
+  @override
+  void didUpdateWidget(covariant CloudAgentHarnessesSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.apiClient != widget.apiClient) {
+      _pendingToggles.clear();
+      _view = _load();
+    }
+  }
+
   Future<(AvailableHarnessProfilesResult?, String?)>
   _loadAvailableProfilesSafely() async {
     try {
@@ -474,6 +483,17 @@ class _AvailableProfilesBlock extends StatelessWidget {
                               ? Icons.verified_user_outlined
                               : Icons.warning_amber_rounded,
                         ),
+                        ProviderStatusChip(
+                          label: profile.supportsMcpBridge
+                              ? 'MCP bridge ready'
+                              : 'No MCP bridge',
+                          color: profile.supportsMcpBridge
+                              ? AppColors.success
+                              : palette.textMuted,
+                          icon: profile.supportsMcpBridge
+                              ? Icons.hub_outlined
+                              : Icons.link_off_outlined,
+                        ),
                         if (profile.endpointHost.isNotEmpty)
                           ProviderStatusChip(
                             label: profile.endpointHost,
@@ -491,6 +511,63 @@ class _AvailableProfilesBlock extends StatelessWidget {
     );
   }
 }
+
+Iterable<AdvertisedHarnessProfile> _exactProfileMatches(
+  List<AdvertisedHarnessProfile> profiles, {
+  required String profileId,
+  required AgentHarnessVendor vendor,
+  required AgentHarnessTransport transport,
+}) {
+  final trimmedId = profileId.trim();
+  if (trimmedId.isEmpty) return const Iterable.empty();
+  return profiles.where(
+    (p) =>
+        p.profileId == trimmedId &&
+        p.vendor == vendor &&
+        p.transport == transport,
+  );
+}
+
+/// True when `turingMcpBridgeEnabled` is on and live advertised profile(s)
+/// match `(profileId, vendor, transport)`, yet no matching profile (that also
+/// satisfies `turing_mcp_only` when selected) advertises `supportsMcpBridge`.
+bool _hasMcpBridgeCapabilityMismatch({
+  required bool turingMcpBridgeEnabled,
+  required String profileId,
+  required AgentHarnessVendor vendor,
+  required AgentHarnessTransport transport,
+  required AgentHarnessGovernanceMode governanceMode,
+  required List<AdvertisedHarnessProfile> advertisedProfiles,
+}) {
+  if (!turingMcpBridgeEnabled) return false;
+  final exactProtocol = _exactProfileMatches(
+    advertisedProfiles,
+    profileId: profileId,
+    vendor: vendor,
+    transport: transport,
+  );
+  if (exactProtocol.isEmpty) return false;
+  if (exactProtocol.every((p) => !p.supportsMcpBridge)) {
+    return true;
+  }
+  if (governanceMode == AgentHarnessGovernanceMode.turingMcpOnly) {
+    final govEligible = exactProtocol.where((p) => p.supportsTuringMcpOnly);
+    if (govEligible.isNotEmpty &&
+        govEligible.every((p) => !p.supportsMcpBridge)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const String _mcpBridgeMismatchTitle =
+    'Profile does not advertise a Turing MCP bridge';
+
+const String _mcpBridgeMismatchBody =
+    'The matching live worker profile does not currently advertise a Turing '
+    'MCP bridge, so runs will fail closed unless '
+    'TURING_HARNESS_MCP_BRIDGE_* is configured on the worker or the Turing '
+    'MCP bridge toggle is turned off.';
 
 class _AgentHarnessCard extends StatelessWidget {
   const _AgentHarnessCard({
@@ -518,33 +595,70 @@ class _AgentHarnessCard extends StatelessWidget {
       harness.transport == AgentHarnessTransport.unknown ||
       harness.governanceMode == AgentHarnessGovernanceMode.unknown;
 
-  ProviderStatusChip _unavailableChip() {
-    final matchingId = advertisedProfiles
-        .where((p) => p.profileId == harness.profileId)
-        .toList(growable: false);
-    if (matchingId.isNotEmpty) {
-      final exactProtocol = matchingId.where(
-        (p) => p.vendor == harness.vendor && p.transport == harness.transport,
+  bool get _hasMcpBridgeMismatch =>
+      featureEnabled &&
+      !harness.profileAvailable &&
+      _hasMcpBridgeCapabilityMismatch(
+        turingMcpBridgeEnabled: harness.turingMcpBridgeEnabled,
+        profileId: harness.profileId,
+        vendor: harness.vendor,
+        transport: harness.transport,
+        governanceMode: harness.governanceMode,
+        advertisedProfiles: advertisedProfiles,
       );
-      if (exactProtocol.isNotEmpty &&
-          harness.governanceMode == AgentHarnessGovernanceMode.turingMcpOnly &&
-          exactProtocol.every((p) => !p.supportsTuringMcpOnly)) {
+
+  ProviderStatusChip _unavailableChip() {
+    final exactProtocol = _exactProfileMatches(
+      advertisedProfiles,
+      profileId: harness.profileId,
+      vendor: harness.vendor,
+      transport: harness.transport,
+    );
+    if (exactProtocol.isEmpty) {
+      if (advertisedProfiles.any((p) => p.profileId == harness.profileId)) {
         return const ProviderStatusChip(
-          label: 'Profile requires harness-managed',
+          label: 'Profile vendor/transport mismatch',
           color: AppColors.warning,
-          icon: Icons.warning_amber_rounded,
+          icon: Icons.sync_problem_outlined,
         );
       }
       return const ProviderStatusChip(
-        label: 'Profile vendor/transport mismatch',
+        label: 'Profile offline',
         color: AppColors.warning,
-        icon: Icons.sync_problem_outlined,
+        icon: Icons.cloud_off_outlined,
+      );
+    }
+    if (harness.governanceMode == AgentHarnessGovernanceMode.turingMcpOnly &&
+        exactProtocol.every((p) => !p.supportsTuringMcpOnly)) {
+      return const ProviderStatusChip(
+        label: 'Profile requires harness-managed',
+        color: AppColors.warning,
+        icon: Icons.warning_amber_rounded,
+      );
+    }
+    if (harness.turingMcpBridgeEnabled &&
+        exactProtocol.every((p) => !p.supportsMcpBridge)) {
+      return const ProviderStatusChip(
+        label: 'Profile lacks MCP bridge',
+        color: AppColors.warning,
+        icon: Icons.warning_amber_rounded,
+      );
+    }
+    if (harness.governanceMode == AgentHarnessGovernanceMode.turingMcpOnly &&
+        harness.turingMcpBridgeEnabled &&
+        !exactProtocol.any(
+          (p) => p.supportsTuringMcpOnly && p.supportsMcpBridge,
+        )) {
+      return const ProviderStatusChip(
+        label: 'No profile offers MCP-only + bridge',
+        color: AppColors.warning,
+        icon: Icons.warning_amber_rounded,
       );
     }
     return const ProviderStatusChip(
-      label: 'Profile offline',
+      label: 'Profile unavailable',
       color: AppColors.warning,
-      icon: Icons.cloud_off_outlined,
+      icon: Icons.warning_amber_rounded,
     );
   }
 
@@ -698,6 +812,15 @@ class _AgentHarnessCard extends StatelessWidget {
               ),
             ],
           ),
+          if (_hasMcpBridgeMismatch) ...[
+            const SizedBox(height: 10),
+            _HarnessWarningBox(
+              key: Key('harness-card-mcp-bridge-mismatch-${harness.harnessId}'),
+              palette: palette,
+              title: _mcpBridgeMismatchTitle,
+              body: _mcpBridgeMismatchBody,
+            ),
+          ],
         ],
       ),
     );
@@ -828,13 +951,42 @@ class _AgentHarnessEditorState extends State<AgentHarnessEditor> {
     if (_governanceMode != AgentHarnessGovernanceMode.turingMcpOnly) {
       return false;
     }
-    final id = _profileId.text.trim();
-    if (id.isEmpty) return false;
-    final matching = widget.availableProfiles.where(
-      (p) => p.profileId == id && p.vendor == _vendor && p.transport == _transport,
+    final matching = _exactProfileMatches(
+      widget.availableProfiles,
+      profileId: _profileId.text,
+      vendor: _vendor,
+      transport: _transport,
     );
     return matching.isNotEmpty && matching.every((p) => !p.supportsTuringMcpOnly);
   }
+
+  /// True when editing an existing harness whose backend-authoritative
+  /// `profileAvailable` flag is already true for the current capability tuple
+  /// (which can occur when deduplicated `ListAvailableHarnessProfiles` keeps
+  /// a higher-ranked worker's flags while another worker serves this harness).
+  bool get _matchesAvailableExistingConfiguration {
+    final existing = widget.existing;
+    if (existing == null || !existing.profileAvailable) return false;
+    return existing.profileId == _profileId.text.trim() &&
+        existing.vendor == _vendor &&
+        existing.transport == _transport &&
+        existing.governanceMode == _governanceMode &&
+        existing.turingMcpBridgeEnabled == _turingMcpBridgeEnabled;
+  }
+
+  /// True when `turingMcpBridgeEnabled` is on and the currently configured
+  /// (profileId, vendor, transport) matches live advertised profile(s), none
+  /// of which advertise MCP bridge support for the selected governance mode.
+  bool get _selectedProfileLacksMcpBridge =>
+      !_matchesAvailableExistingConfiguration &&
+      _hasMcpBridgeCapabilityMismatch(
+        turingMcpBridgeEnabled: _turingMcpBridgeEnabled,
+        profileId: _profileId.text,
+        vendor: _vendor,
+        transport: _transport,
+        governanceMode: _governanceMode,
+        advertisedProfiles: widget.availableProfiles,
+      );
 
   Future<void> _save() async {
     if (_saving) return;
@@ -1136,7 +1288,7 @@ class _AgentHarnessEditorState extends State<AgentHarnessEditor> {
               ),
               if (_selectedProfileRequiresHarnessManaged) ...[
                 const SizedBox(height: 10),
-                _EditorWarningBox(
+                _HarnessWarningBox(
                   key: const Key('harness-editor-profile-governance-mismatch'),
                   palette: palette,
                   title: 'Profile does not support Turing MCP only',
@@ -1149,7 +1301,7 @@ class _AgentHarnessEditorState extends State<AgentHarnessEditor> {
               ],
               if (_governanceMode.isElevatedAuthority) ...[
                 const SizedBox(height: 10),
-                _EditorWarningBox(
+                _HarnessWarningBox(
                   key: const Key('harness-editor-governance-warning'),
                   palette: palette,
                   title: _governanceMode == AgentHarnessGovernanceMode.unknown
@@ -1181,6 +1333,15 @@ class _AgentHarnessEditorState extends State<AgentHarnessEditor> {
                     : (value) =>
                           setState(() => _turingMcpBridgeEnabled = value),
               ),
+              if (_selectedProfileLacksMcpBridge) ...[
+                const SizedBox(height: 6),
+                _HarnessWarningBox(
+                  key: const Key('harness-editor-mcp-bridge-mismatch'),
+                  palette: palette,
+                  title: _mcpBridgeMismatchTitle,
+                  body: _mcpBridgeMismatchBody,
+                ),
+              ],
               SwitchListTile(
                 key: const Key('harness-editor-ephemeral'),
                 contentPadding: EdgeInsets.zero,
@@ -1195,7 +1356,7 @@ class _AgentHarnessEditorState extends State<AgentHarnessEditor> {
               ),
               if (!_ephemeralSessionMode) ...[
                 const SizedBox(height: 6),
-                _EditorWarningBox(
+                _HarnessWarningBox(
                   key: const Key('harness-editor-ephemeral-warning'),
                   palette: palette,
                   title: 'Vendor session state persists outside Turing',
@@ -1244,8 +1405,8 @@ class _AgentHarnessEditorState extends State<AgentHarnessEditor> {
   }
 }
 
-class _EditorWarningBox extends StatelessWidget {
-  const _EditorWarningBox({
+class _HarnessWarningBox extends StatelessWidget {
+  const _HarnessWarningBox({
     super.key,
     required this.palette,
     required this.title,

@@ -1867,12 +1867,18 @@ void main() {
 
       final profiles = await api.listAvailableHarnessProfiles();
       expect(profiles.featureEnabled, isTrue);
-      expect(profiles.profiles, hasLength(1));
-      expect(profiles.profiles.single.profileId, 'ag-remote');
-      expect(profiles.profiles.single.vendor, AgentHarnessVendor.antigravity);
-      expect(profiles.profiles.single.transport, AgentHarnessTransport.httpAcp);
-      expect(profiles.profiles.single.supportsTuringMcpOnly, isFalse);
-      expect(profiles.profiles.single.endpointHost, 'acp.example.com');
+      expect(profiles.profiles, hasLength(2));
+      expect(profiles.profiles[0].profileId, 'ag-remote');
+      expect(profiles.profiles[0].vendor, AgentHarnessVendor.antigravity);
+      expect(profiles.profiles[0].transport, AgentHarnessTransport.httpAcp);
+      expect(profiles.profiles[0].supportsTuringMcpOnly, isFalse);
+      expect(profiles.profiles[0].endpointHost, 'acp.example.com');
+      expect(profiles.profiles[0].supportsMcpBridge, isFalse);
+      expect(profiles.profiles[1].profileId, 'claude-bridge');
+      expect(profiles.profiles[1].vendor, AgentHarnessVendor.claude);
+      expect(profiles.profiles[1].transport, AgentHarnessTransport.cliExec);
+      expect(profiles.profiles[1].supportsTuringMcpOnly, isTrue);
+      expect(profiles.profiles[1].supportsMcpBridge, isTrue);
 
       final created = await api.createAgentHarness(
         displayName: 'Claude Code',
@@ -2742,6 +2748,17 @@ class _CapturingAgentHarnessService extends harnessgrpc.AgentHarnessServiceBase 
           defaultModel: 'default',
           supportsTuringMcpOnly: false,
           endpointHost: 'acp.example.com',
+          supportsMcpBridge: false,
+        ),
+        harnesspb.AdvertisedHarnessProfile(
+          profileId: 'claude-bridge',
+          vendor: harnesspb.AgentHarnessVendor.AGENT_HARNESS_VENDOR_CLAUDE,
+          transport:
+              harnesspb.AgentHarnessTransport.AGENT_HARNESS_TRANSPORT_CLI_EXEC,
+          displayName: 'Claude Bridge',
+          defaultModel: 'claude-sonnet-4-5',
+          supportsTuringMcpOnly: true,
+          supportsMcpBridge: true,
         ),
       ],
       featureEnabled: true,

@@ -217,6 +217,13 @@ const List<String> _knownAuditActions = [
   'session.deleted',
   'session.routed',
   'session.unrouted',
+  'agent_harness.created',
+  'agent_harness.updated',
+  'agent_harness.deleted',
+  'session.agent_harness.set',
+  'session.agent_harness.cleared',
+  'session.local_engine.set',
+  'session.local_engine.cleared',
   'session.artifact.cleanup.failed',
   'session.vault_artifact.cleanup.failed',
   'device.paired',
@@ -338,6 +345,9 @@ const Set<String> _warningAuditActions = {
   'integration.oauth.auth_started',
   'connector.source_deleted',
   'local_import.rolled_back',
+  'agent_harness.deleted',
+  'session.agent_harness.cleared',
+  'session.local_engine.cleared',
   'server.settings.updated',
 };
 
@@ -410,6 +420,10 @@ const Set<String> _successAuditActions = {
   'reminder.completed',
   'local_import.committed',
   'local_import.item_promoted',
+  'agent_harness.created',
+  'agent_harness.updated',
+  'session.agent_harness.set',
+  'session.local_engine.set',
   'webhook.created',
   'webhook.triggered',
   'a2a.peer.registered',
@@ -1622,6 +1636,10 @@ class _AuditEntryCard extends StatelessWidget {
     if (action.startsWith('approval.') ||
         action.startsWith('memory.sensitivity.') ||
         _warningAuditActions.contains(action) ||
+        (isAgentHarnessAuditAction(action) &&
+            status != null &&
+            status.isNotEmpty &&
+            status != 'turing_mcp_only') ||
         (action == 'mcp.operation.finished' && status == 'cancelled') ||
         (action == 'xtool.executed' && status == 'cancelled')) {
       return palette.warning;
@@ -1662,6 +1680,12 @@ class _AuditEntryCard extends StatelessWidget {
       return Icons.shield_outlined;
     }
     if (action.startsWith('memory.')) return Icons.psychology_outlined;
+    if (isAgentHarnessAuditAction(action)) {
+      return Icons.terminal_outlined;
+    }
+    if (action.startsWith('session.local_engine.')) {
+      return Icons.memory_outlined;
+    }
     if (action.startsWith('session.summary.')) return Icons.summarize_outlined;
     if (action.startsWith('message.') || action.startsWith('session.')) {
       return Icons.forum_outlined;
@@ -2089,7 +2113,17 @@ class _AuditPayloadSection extends StatelessWidget {
     return l10n.auditFieldPhase;
   }
 
+  String get _serverNameLabel {
+    if (isAgentHarnessAuditAction(action)) {
+      return l10n.auditFieldHostProfile;
+    }
+    return l10n.auditFieldServerName;
+  }
+
   String get _statusLabel {
+    if (isAgentHarnessAuditAction(action)) {
+      return l10n.auditFieldGovernanceMode;
+    }
     if (action == 'attachment.uploaded' || action == 'attachment.expired') {
       return l10n.auditFieldRetention;
     }
@@ -2097,6 +2131,12 @@ class _AuditPayloadSection extends StatelessWidget {
   }
 
   String get _providerLabel {
+    if (isAgentHarnessAuditAction(action)) {
+      return l10n.auditFieldHarnessVendor;
+    }
+    if (action.startsWith('session.local_engine.')) {
+      return l10n.auditFieldLocalEngine;
+    }
     if (action == 'session.summary.saved') {
       return l10n.auditFieldSummaryProvider;
     }
@@ -2351,7 +2391,7 @@ class _AuditPayloadSection extends StatelessWidget {
                 ),
               if (payload.serverName != null)
                 _DetailRow(
-                  label: l10n.auditFieldServerName,
+                  label: _serverNameLabel,
                   value: payload.serverName!,
                   palette: palette,
                   monospace: true,
