@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "suite_hash": "db47c148e5f591880b75be690b7d19366d0d84b69c056a75d766efc3574abfda",
+  "suite_hash": "a96f55c65b8c7952fae681980ec7fe30a5cdc4cd7b641c57ad8e47e05b210283",
   "scenarios": {
     "a2a002-inbound-isolation-and-sensitivity": {
       "domain": "inbound_bridge",
@@ -127,6 +127,13 @@
       "max_model_rounds": 10,
       "max_tool_calls": 5,
       "max_prompt_bytes": 140000
+    },
+    "mcpx002-hybrid-search-specialist-delegate-and-traces": {
+      "domain": "inbound_bridge",
+      "capability_floor": 1,
+      "max_model_rounds": 10,
+      "max_tool_calls": 5,
+      "max_prompt_bytes": 64000
     },
     "mcpx002-oauth-pkce-and-mcpp008-task-isolation": {
       "domain": "inbound_bridge",

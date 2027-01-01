@@ -157,7 +157,7 @@ func (s *Server) handleTasksCancel(
 	protocolVersion string,
 	params map[string]json.RawMessage,
 ) (map[string]any, *rpcError) {
-	if !client.HasScope(repository.InboundMCPScopeTasksSubmit) {
+	if !client.HasScope(repository.InboundMCPScopeTasksSubmit) && !client.HasScope(repository.InboundMCPScopeTeamDelegate) {
 		s.record(ctx, "", "mcp", client.ClientID, "inbound_mcp.tool.denied", "tasks/cancel", map[string]any{
 			"clientId":        client.ClientID,
 			"toolName":        "tasks/cancel",
@@ -166,7 +166,7 @@ func (s *Server) handleTasksCancel(
 			"reason":          "missing_scope",
 			"protocolVersion": protocolVersion,
 		})
-		return nil, &rpcError{Code: rpcErrForbidden, Message: "client lacks required tasks:submit scope"}
+		return nil, &rpcError{Code: rpcErrForbidden, Message: "client lacks required tasks:submit or team:delegate scope"}
 	}
 	if !client.EgressGranted {
 		s.record(ctx, "", "mcp", client.ClientID, "inbound_mcp.tool.denied", "tasks/cancel", map[string]any{

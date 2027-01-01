@@ -839,7 +839,10 @@ func TestPerClientScopeEnforcement(t *testing.T) {
 	}
 
 	// Zero-scope client denied every real tool (-32003) and unknown tool (-32602).
-	for _, toolName := range []string{toolMemorySearch, toolMemoryRead, toolMemoryPropose, toolTasksSubmit, toolTasksStatus} {
+	for _, toolName := range []string{
+		toolMemorySearch, toolMemoryRead, toolMemoryPropose, toolTasksSubmit, toolTasksStatus,
+		toolTeamList, toolTasksDelegate, toolMemoryTraces,
+	} {
 		rec := f.postMCP(t, "/mcp", zeroToken, nil, fmt.Sprintf(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":%q,"arguments":{}}}`, toolName))
 		mustRPCError(t, rec, -32003)
 	}
@@ -854,6 +857,9 @@ func TestPerClientScopeEnforcement(t *testing.T) {
 		{turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_MEMORY_PROPOSE, []string{toolMemoryPropose}},
 		{turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_TASKS_SUBMIT, []string{toolTasksSubmit}},
 		{turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_TASKS_READ, []string{toolTasksStatus}},
+		{turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_TEAM_READ, []string{toolTeamList}},
+		{turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_TEAM_DELEGATE, []string{toolTasksDelegate}},
+		{turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_MEMORY_TRACES_READ, []string{toolMemoryTraces}},
 	}
 	for i, tc := range cases {
 		_, tok := f.createClient(t, fmt.Sprintf("Scoped-%d", i), []turingv1.InboundMcpScope{tc.scope}, nil)

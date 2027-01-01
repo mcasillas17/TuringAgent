@@ -608,7 +608,11 @@ func (s *Server) callRemember(
 		return nil, status.Error(codes.FailedPrecondition, "this run has no conversation to file a memory against")
 	}
 
-	candidate, err := s.repo.CreateMemoryCandidate(ctx, repository.CreateMemoryCandidateInput{
+	dest, err := s.repo.RunMemoryDestination(ctx, run.RunID)
+	if err != nil {
+		return nil, status.Error(codes.Internal, "read run destination failed")
+	}
+	candidateInput := repository.CreateMemoryCandidateInput{
 		SessionID:       run.SessionID,
 		SourceMessageID: run.UserMessageID,
 		Origin:          repository.MemoryCandidateOriginTool,
@@ -616,7 +620,25 @@ func (s *Server) callRemember(
 		Title:           title,
 		Body:            body,
 		Sensitivity:     backendegress.SensitivityLocalOnly,
-	})
+	}
+	if dest.DestinationKind == backendegress.DestinationMCPExport {
+		clientID := strings.TrimSpace(dest.Destination)
+		if clientID == "" {
+			return nil, status.Error(codes.FailedPrecondition, "external MCP client provenance is required")
+		}
+		client, err := s.repo.GetInboundMCPClient(ctx, clientID)
+		if err != nil || client.Status != repository.InboundMCPClientStatusActive {
+			return nil, status.Error(codes.FailedPrecondition, "external MCP client is no longer active")
+		}
+		if !client.HasScope(repository.InboundMCPScopeMemoryPropose) {
+			return nil, status.Error(codes.PermissionDenied, "external MCP client lacks memory:propose scope")
+		}
+		candidateInput.Origin = repository.MemoryCandidateOriginExternalMCP
+		candidateInput.ExternalClientID = client.ClientID
+		candidateInput.ExternalClientName = client.Name
+	}
+
+	candidate, err := s.repo.CreateMemoryCandidate(ctx, candidateInput)
 	if err != nil {
 		return nil, memoryError(err, "file memory proposal failed")
 	}
@@ -639,16 +661,21 @@ func (s *Server) callRemember(
 	if candidate.Kind == repository.MemoryCandidateKindProfileEdit {
 		targetTier = repository.MemoryTraceTierProfile
 	}
+	destKind := dest.DestinationKind
+	if destKind == "" {
+		destKind = backendegress.DestinationLocal
+	}
 	_, _ = s.repo.RecordMemoryTrace(ctx, repository.MemoryTraceInput{
-		SessionID:   run.SessionID,
-		RunID:       run.RunID,
-		EventKind:   repository.MemoryTraceEventExtracted,
-		SourceKind:  repository.MemoryTraceSourceVault,
-		Reason:      repository.MemoryTraceReasonMemoryRemember,
-		CandidateID: candidate.CandidateID,
-		MessageID:   run.UserMessageID,
-		TargetTier:  targetTier,
-		Sensitivity: backendegress.SensitivityLocalOnly,
+		SessionID:       run.SessionID,
+		RunID:           run.RunID,
+		EventKind:       repository.MemoryTraceEventExtracted,
+		SourceKind:      repository.MemoryTraceSourceVault,
+		Reason:          repository.MemoryTraceReasonMemoryRemember,
+		CandidateID:     candidate.CandidateID,
+		MessageID:       run.UserMessageID,
+		TargetTier:      targetTier,
+		Sensitivity:     backendegress.SensitivityLocalOnly,
+		DestinationKind: destKind,
 	})
 
 	// Identity, the name the user will see, and where it stands. Never the body:

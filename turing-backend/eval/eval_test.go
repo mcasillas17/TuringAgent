@@ -62,6 +62,8 @@ func allEvalScenarios() []evalScenario {
 		{id: "mem014-session-summary-hardening", run: runScenarioMEM014SessionSummaryHardening},
 		// Domain 17: MOB-002 native orchestrator relaybridge (inbound MCP MEM-017, inbound A2A, zero relay plaintext & peer revocation).
 		{id: "mob002-relaybridge-mcp-a2a-and-revocation", run: runScenarioMOB002RelayBridgeMCPA2AAndRevocation},
+		// Domain 18: MCPX-002 hybrid semantic search, turing.team.list, turing.tasks.delegate & turing.memory.traces isolation.
+		{id: "mcpx002-hybrid-search-specialist-delegate-and-traces", run: runScenarioMCPX002HybridSearchSpecialistDelegateAndTraces},
 	}
 }
 
@@ -161,6 +163,7 @@ func TestEvalReportReproducibility(t *testing.T) {
 		{id: "pro001-github-watches-quiet-and-f20-write-ahead", run: runScenarioPRO001GitHubWatchesQuietAndF20WriteAhead},
 		{id: "mem014-session-summary-hardening", run: runScenarioMEM014SessionSummaryHardening},
 		{id: "mob002-relaybridge-mcp-a2a-and-revocation", run: runScenarioMOB002RelayBridgeMCPA2AAndRevocation},
+		{id: "mcpx002-hybrid-search-specialist-delegate-and-traces", run: runScenarioMCPX002HybridSearchSpecialistDelegateAndTraces},
 	}
 	var canonical [2][]byte
 	for i := range canonical {

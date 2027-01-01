@@ -277,10 +277,13 @@ Either:
 - **Pre-registered client (recommended):** Call `InboundMcpService.CreateInboundMcpClient`
   from the Turing app / authenticated gRPC owner session with only the scopes
   Dots needs:
-  - `memory:read` (`turing.memory.search`, `turing.memory.read` — `agent_shareable` beliefs only)
+  - `memory:read` (`turing.memory.search` with hybrid lexical + CJK + local semantic search, `turing.memory.read` — `agent_shareable` beliefs and explicit per-client overrides only)
   - `memory:propose` (`turing.memory.propose` — inert inbox proposals only)
   - `tasks:submit` & `tasks:read` (`turing.tasks.submit`, `turing.tasks.status`, and modern `io.modelcontextprotocol/tasks` `tasks/get` / `tasks/cancel`)
   - `events:subscribe` (`events/list`, `events/subscribe`, `events/unsubscribe`)
+  - `team:read` (`turing.team.list` — bounded metadata of active local specialist profiles only; never exposes raw instructions, disabled/ungranted profiles, or remote/egressing specialists)
+  - `team:delegate` (`turing.tasks.delegate` — queues a bounded local specialist run in an explicitly allowed session under `MEM-017` `mcp_export`, `RunTriggerOriginExternalMCP`, native approval routing, and optional `MCPP-008` task handles; refuses remote-model and egressing profiles)
+  - `memory:traces:read` (`turing.memory.traces` — bounded, content-free `MEM-012` run-scoped observability traces strictly for this client's own runs in permitted sessions; excludes suppressed belief rows so private beliefs cannot be probed)
   - Set `allowed_session_ids` to the specific chat sessions Dots may target,
     `egress_granted = true`, and a bounded `max_response_bytes`.
 - **OAuth 2.1 + PKCE flow:** Point Dots at `https://mcp.yourdomain.example/mcp`.
@@ -299,8 +302,8 @@ Either:
 - **Protocol negotiation:** Dots probes `server/discover` with
   `Mcp-Protocol-Version: 2026-07-28` and `Mcp-Method` / `Mcp-Name` headers
   (legacy `2025-11-25` `initialize` is also supported).
-- **Async work (`MCPP-008`):** Calling `turing.tasks.submit` with modern task
-  metadata returns `resultType: "task"` and an opaque, client-isolated task
+- **Async work (`MCPP-008`):** Calling `turing.tasks.submit` or `turing.tasks.delegate`
+  with modern task metadata returns `resultType: "task"` and an opaque, client-isolated task
   handle pollable via `tasks/get` and cancellable via `tasks/cancel`.
 - **Push notifications (MCP Events):** Dots calls `events/list` and
   `events/subscribe` (up to 16 active subscriptions per client) for:

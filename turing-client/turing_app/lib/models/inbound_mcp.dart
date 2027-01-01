@@ -16,6 +16,9 @@ enum InboundMcpScope {
   tasksSubmit('tasks:submit'),
   tasksRead('tasks:read'),
   eventsSubscribe('events:subscribe'),
+  teamRead('team:read'),
+  teamDelegate('team:delegate'),
+  memoryTracesRead('memory:traces:read'),
 
   /// A scope sent by a newer backend that this build does not recognize.
   unknown('unknown');
@@ -30,6 +33,9 @@ enum InboundMcpScope {
     tasksSubmit,
     tasksRead,
     eventsSubscribe,
+    teamRead,
+    teamDelegate,
+    memoryTracesRead,
   ];
 }
 

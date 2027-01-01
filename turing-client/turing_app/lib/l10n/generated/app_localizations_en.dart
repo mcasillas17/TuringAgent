@@ -2271,6 +2271,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'Register signed HTTPS webhook callbacks for Turing events (max 16 per client)';
 
   @override
+  String get inboundMcpScopeTeamRead => 'List specialist profiles';
+
+  @override
+  String get inboundMcpScopeTeamReadHint =>
+      'Inspect bounded metadata of active local specialists (turing.team.list) — never exposes raw instructions or secrets';
+
+  @override
+  String get inboundMcpScopeTeamDelegate => 'Delegate to specialists';
+
+  @override
+  String get inboundMcpScopeTeamDelegateHint =>
+      'Queue tasks for active local specialists in explicitly allowed conversation IDs under Turing\'s approval policy (turing.tasks.delegate)';
+
+  @override
+  String get inboundMcpScopeMemoryTracesRead => 'Read memory traces';
+
+  @override
+  String get inboundMcpScopeMemoryTracesReadHint =>
+      'Inspect content-free MEM-012 memory traces strictly for this client\'s own runs (turing.memory.traces)';
+
+  @override
   String get inboundMcpScopeUnknown => 'Unrecognized scope';
 
   @override

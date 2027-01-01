@@ -577,6 +577,7 @@ func New(cfg config.Config) (*App, error) {
 		localEmbedder = embedClient
 		sessionService.SetEmbedder(localEmbedder)
 		memoryService.SetEmbedder(localEmbedder)
+		inboundMCPService.SetEmbedder(localEmbedder)
 	}
 	webSearchProvider, err := websvc.NewSearchProvider(cfg.WebSearchProvider, cfg.WebSearchEndpoint, cfg.WebSearchAPIKey)
 	if err != nil {
@@ -796,6 +797,7 @@ func New(cfg config.Config) (*App, error) {
 	// take effect on the very next turn without a restart, and MCPP-005 can
 	// freeze local-model continuations whenever deferred results are enabled.
 	chatService.SetTeamRoster(teamService)
+	inboundMCPService.SetTeamProvider(teamService)
 	retentionService := retentionsvc.New(repo, effectiveSettings.Retention)
 	settingsService := settingssvc.New(
 		repo,

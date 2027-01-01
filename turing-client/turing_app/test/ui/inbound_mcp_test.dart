@@ -960,6 +960,72 @@ void main() {
     );
 
     testWidgets(
+      'keeps team:read, team:delegate, and memory:traces:read strictly opt-in across host presets and supports explicit selection and display',
+      (tester) async {
+        final api = _InboundMcpApi();
+        await _pumpSection(tester, api);
+
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpAddClientButton')),
+        );
+
+        // Selecting any host preset must leave all scopes (including the three
+        // new specialist/trace scopes) strictly unchecked by default.
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpHostPreset-openai_dots')),
+        );
+        for (final scope in InboundMcpScope.selectable) {
+          final tile = tester.widget<CheckboxListTile>(
+            find.byKey(Key('inboundMcpScope-${scope.wireName}')),
+          );
+          expect(
+            tile.value,
+            isFalse,
+            reason: '${scope.wireName} must remain unchecked after preset',
+          );
+        }
+
+        // Explicitly opt into the three new scopes.
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpScope-team:read')),
+        );
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpScope-team:delegate')),
+        );
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpScope-memory:traces:read')),
+        );
+        await tester.enterText(
+          find.byKey(const Key('inboundMcpCreateAllowedSessions')),
+          'sess_team_1',
+        );
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpCreateSubmit')),
+        );
+
+        expect(api.createCalls, hasLength(1));
+        expect(api.createCalls.single.scopes, [
+          InboundMcpScope.teamRead,
+          InboundMcpScope.teamDelegate,
+          InboundMcpScope.memoryTracesRead,
+        ]);
+
+        await tester.tap(find.byKey(const Key('inboundMcpOneTimeTokenDone')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('List specialist profiles'), findsOneWidget);
+        expect(find.text('Delegate to specialists'), findsOneWidget);
+        expect(find.text('Read memory traces'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
       'keeps clients usable when OAuth request listing fails or is unimplemented, and handles OAuth/policy mutation errors and manual egress override',
       (tester) async {
         final api = _InboundMcpApi(

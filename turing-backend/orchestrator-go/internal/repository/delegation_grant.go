@@ -36,10 +36,26 @@ func delegationGrantHeldSQL(alias string) string {
 // queue, not every delegation ever made. A task a worker holds is never
 // selected: a running task meets the revocation at no re-entry and finishes.
 var revokedDelegationsQuery = `
-	SELECT d.child_run_id
+	SELECT run.id
 	FROM agent_runs run
-	JOIN delegations d ON d.child_run_id = run.id
-	WHERE run.status = 'queued' AND NOT ` + delegationGrantHeldSQL("d") + `
+	JOIN jobs job ON job.run_id = run.id
+	LEFT JOIN delegations d ON d.child_run_id = run.id
+	WHERE run.status = 'queued'
+	  AND (
+		(d.child_run_id IS NOT NULL AND NOT ` + delegationGrantHeldSQL("d") + `)
+		OR (
+			d.child_run_id IS NULL
+			AND run.continues_run_id IS NULL
+			AND run.trigger_origin = 'external_mcp'
+			AND json_type(job.payload_json, '$.agentProfile') = 'object'
+			AND NOT EXISTS (
+				SELECT 1 FROM agent_profile_settings setting
+				WHERE setting.profile_id = COALESCE(json_extract(job.payload_json, '$.agentProfile.profileId'), '')
+					AND setting.enabled = 1
+					AND setting.granted_revision = COALESCE(json_extract(job.payload_json, '$.agentProfile.revision'), '')
+			)
+		)
+	  )
 	ORDER BY run.created_at, run.id
 	LIMIT ?`
 
@@ -119,11 +135,18 @@ func (r *Repository) CancelUnsentRevokedDelegation(ctx context.Context, assignme
 		SELECT EXISTS (
 			SELECT 1 FROM agent_runs run
 			JOIN jobs job ON job.run_id = run.id
-			JOIN delegations task ON task.child_run_id = run.id
 			WHERE run.id = ? AND run.status = 'running' AND run.execution_active = 1
 				AND run.execution_state = 'pending_send'
 				AND run.execution_attempt_id = ? AND run.worker_id = ?
 				AND job.id = ? AND job.status = 'in_progress' AND job.assignment_attempt_id = ?
+				AND (
+					EXISTS (SELECT 1 FROM delegations task WHERE task.child_run_id = run.id)
+					OR (
+						run.continues_run_id IS NULL
+						AND run.trigger_origin = 'external_mcp'
+						AND json_type(job.payload_json, '$.agentProfile') = 'object'
+					)
+				)
 		)`, assignment.RunID, assignment.AttemptID, assignment.WorkerID, assignment.JobID, assignment.AttemptID).Scan(&unsent)
 	if err != nil {
 		return RunTransitionResult{}, err

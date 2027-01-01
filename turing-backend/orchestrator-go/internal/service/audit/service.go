@@ -918,6 +918,7 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
 	case "inbound_mcp.tool.called", "inbound_mcp.tool.denied":
 		payload.ToolName = auditString(object, "toolName", maxAuditToolNameBytes)
+		payload.DisplayName = auditString(object, "profileId", maxAuditDisplayNameBytes)
 		payload.Status = auditString(object, "status", maxAuditStatusBytes)
 		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
 	case "inbound_mcp.task.read":

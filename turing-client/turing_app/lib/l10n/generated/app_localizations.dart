@@ -4023,6 +4023,42 @@ abstract class AppLocalizations {
   /// **'Register signed HTTPS webhook callbacks for Turing events (max 16 per client)'**
   String get inboundMcpScopeEventsSubscribeHint;
 
+  /// No description provided for @inboundMcpScopeTeamRead.
+  ///
+  /// In en, this message translates to:
+  /// **'List specialist profiles'**
+  String get inboundMcpScopeTeamRead;
+
+  /// No description provided for @inboundMcpScopeTeamReadHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspect bounded metadata of active local specialists (turing.team.list) — never exposes raw instructions or secrets'**
+  String get inboundMcpScopeTeamReadHint;
+
+  /// No description provided for @inboundMcpScopeTeamDelegate.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate to specialists'**
+  String get inboundMcpScopeTeamDelegate;
+
+  /// No description provided for @inboundMcpScopeTeamDelegateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue tasks for active local specialists in explicitly allowed conversation IDs under Turing\'s approval policy (turing.tasks.delegate)'**
+  String get inboundMcpScopeTeamDelegateHint;
+
+  /// No description provided for @inboundMcpScopeMemoryTracesRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read memory traces'**
+  String get inboundMcpScopeMemoryTracesRead;
+
+  /// No description provided for @inboundMcpScopeMemoryTracesReadHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspect content-free MEM-012 memory traces strictly for this client\'s own runs (turing.memory.traces)'**
+  String get inboundMcpScopeMemoryTracesReadHint;
+
   /// No description provided for @inboundMcpScopeUnknown.
   ///
   /// In en, this message translates to:
