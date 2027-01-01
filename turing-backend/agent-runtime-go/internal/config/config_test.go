@@ -765,3 +765,97 @@ func TestLoadFromEnvSessionSummariesEnabled(t *testing.T) {
 	}
 	wantConfigError(t, map[string]string{"TURING_SESSION_SUMMARIES_ENABLED": "yes"}, "TURING_SESSION_SUMMARIES_ENABLED")
 }
+
+func TestLoadFromEnvHarnessMCPBridge(t *testing.T) {
+	if cfg := loadLocal(t, map[string]string{}); cfg.HarnessMCPBridge != nil {
+		t.Fatalf("default HarnessMCPBridge = %+v, want nil", cfg.HarnessMCPBridge)
+	}
+
+	cfg := loadLocal(t, map[string]string{
+		"TURING_HARNESS_MCP_BRIDGE_URL":           "http://127.0.0.1:3002/mcp",
+		"TURING_HARNESS_MCP_BRIDGE_TOKEN":         "bridge-secret-token",
+		"TURING_HARNESS_MCP_BRIDGE_ALLOWED_TOOLS": " turing.memory.search , turing.memory.read , turing.memory.search ",
+	})
+	if cfg.HarnessMCPBridge == nil {
+		t.Fatal("expected non-nil HarnessMCPBridge")
+	}
+	if cfg.HarnessMCPBridge.EndpointURL != "http://127.0.0.1:3002/mcp" ||
+		cfg.HarnessMCPBridge.BearerToken != "bridge-secret-token" ||
+		cfg.HarnessMCPBridge.ServerName != "turing" ||
+		strings.Join(cfg.HarnessMCPBridge.AllowedTools, ",") != "turing.memory.search,turing.memory.read" {
+		t.Fatalf("unexpected HarnessMCPBridge: %+v", cfg.HarnessMCPBridge)
+	}
+
+	// Partial / invalid configs must fail closed without leaking the token.
+	for _, tc := range []struct {
+		name string
+		env  map[string]string
+		want string
+	}{
+		{
+			name: "missing allowed tools",
+			env: map[string]string{
+				"TURING_HARNESS_MCP_BRIDGE_URL":   "http://127.0.0.1:3002/mcp",
+				"TURING_HARNESS_MCP_BRIDGE_TOKEN": "bridge-secret-token",
+			},
+			want: "TURING_HARNESS_MCP_BRIDGE_ALLOWED_TOOLS",
+		},
+		{
+			name: "blank allowed tools list",
+			env: map[string]string{
+				"TURING_HARNESS_MCP_BRIDGE_URL":           "http://127.0.0.1:3002/mcp",
+				"TURING_HARNESS_MCP_BRIDGE_TOKEN":         "bridge-secret-token",
+				"TURING_HARNESS_MCP_BRIDGE_ALLOWED_TOOLS": " , , ",
+			},
+			want: "TURING_HARNESS_MCP_BRIDGE_ALLOWED_TOOLS",
+		},
+		{
+			name: "missing url",
+			env: map[string]string{
+				"TURING_HARNESS_MCP_BRIDGE_TOKEN":         "bridge-secret-token",
+				"TURING_HARNESS_MCP_BRIDGE_ALLOWED_TOOLS": "turing.memory.search",
+			},
+			want: "TURING_HARNESS_MCP_BRIDGE",
+		},
+		{
+			name: "missing token",
+			env: map[string]string{
+				"TURING_HARNESS_MCP_BRIDGE_URL":           "http://127.0.0.1:3002/mcp",
+				"TURING_HARNESS_MCP_BRIDGE_ALLOWED_TOOLS": "turing.memory.search",
+			},
+			want: "TURING_HARNESS_MCP_BRIDGE",
+		},
+		{
+			name: "non-loopback url",
+			env: map[string]string{
+				"TURING_HARNESS_MCP_BRIDGE_URL":           "https://evil.example/mcp",
+				"TURING_HARNESS_MCP_BRIDGE_TOKEN":         "bridge-secret-token",
+				"TURING_HARNESS_MCP_BRIDGE_ALLOWED_TOOLS": "turing.memory.search",
+			},
+			want: "TURING_HARNESS_MCP_BRIDGE",
+		},
+		{
+			name: "invalid tool name",
+			env: map[string]string{
+				"TURING_HARNESS_MCP_BRIDGE_URL":           "http://127.0.0.1:3002/mcp",
+				"TURING_HARNESS_MCP_BRIDGE_TOKEN":         "bridge-secret-token",
+				"TURING_HARNESS_MCP_BRIDGE_ALLOWED_TOOLS": "bad tool name!",
+			},
+			want: "TURING_HARNESS_MCP_BRIDGE",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := map[string]string{"TURING_RUNTIME_TOKEN": "internal"}
+			for k, v := range tc.env {
+				env[k] = v
+			}
+			_, err := LoadFromEnv(mapEnv(env))
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("LoadFromEnv(%s) err = %v, want substring %q", tc.name, err, tc.want)
+			}
+			if strings.Contains(err.Error(), "bridge-secret-token") {
+				t.Fatalf("LoadFromEnv(%s) leaked bridge token in error: %v", tc.name, err)
+			}
+		})
+	}
+}

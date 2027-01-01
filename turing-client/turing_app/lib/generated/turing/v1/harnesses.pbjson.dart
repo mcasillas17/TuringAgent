@@ -190,6 +190,13 @@ const AdvertisedHarnessProfile$json = {
       '10': 'supportsTuringMcpOnly'
     },
     {'1': 'endpoint_host', '3': 7, '4': 1, '5': 9, '10': 'endpointHost'},
+    {
+      '1': 'supports_mcp_bridge',
+      '3': 8,
+      '4': 1,
+      '5': 8,
+      '10': 'supportsMcpBridge'
+    },
   ],
 };
 
@@ -201,7 +208,8 @@ final $typed_data.Uint8List advertisedHarnessProfileDescriptor = $convert.base64
     'l0cmFuc3BvcnQSIQoMZGlzcGxheV9uYW1lGAQgASgJUgtkaXNwbGF5TmFtZRIjCg1kZWZhdWx0'
     'X21vZGVsGAUgASgJUgxkZWZhdWx0TW9kZWwSNwoYc3VwcG9ydHNfdHVyaW5nX21jcF9vbmx5GA'
     'YgASgIUhVzdXBwb3J0c1R1cmluZ01jcE9ubHkSIwoNZW5kcG9pbnRfaG9zdBgHIAEoCVIMZW5k'
-    'cG9pbnRIb3N0');
+    'cG9pbnRIb3N0Ei4KE3N1cHBvcnRzX21jcF9icmlkZ2UYCCABKAhSEXN1cHBvcnRzTWNwQnJpZG'
+    'dl');
 
 @$core.Deprecated('Use createAgentHarnessRequestDescriptor instead')
 const CreateAgentHarnessRequest$json = {

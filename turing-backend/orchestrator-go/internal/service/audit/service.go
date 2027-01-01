@@ -889,6 +889,8 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 		payload.Provider = auditString(object, "vendor", maxAuditProviderBytes)
 		payload.ServerName = auditString(object, "profileId", maxAuditServerNameBytes)
 		payload.Status = auditString(object, "governanceMode", maxAuditStatusBytes)
+	case "session.local_engine.set", "session.local_engine.cleared":
+		payload.Provider = auditString(object, "provider", maxAuditProviderBytes)
 	case "webhook.triggered":
 		payload.ServerName = auditString(object, "name", maxAuditServerNameBytes)
 		payload.EndpointHost = auditString(object, "endpointHost", maxAuditTargetMetadataBytes)

@@ -2372,12 +2372,13 @@ func routingRequirementsForAgentJob(job *turingv1.AgentJob) repository.RoutingRe
 			}
 		}
 		harnessTarget = &repository.AgentHarnessTarget{
-			HarnessID:          target.GetHarnessId(),
-			Vendor:             v,
-			Transport:          tr,
-			ProfileID:          target.GetProfileId(),
-			GovernanceMode:     gm,
-			RemoteEndpointHost: remoteHost,
+			HarnessID:              target.GetHarnessId(),
+			Vendor:                 v,
+			Transport:              tr,
+			ProfileID:              target.GetProfileId(),
+			GovernanceMode:         gm,
+			TuringMCPBridgeEnabled: target.GetTuringMcpBridgeEnabled(),
+			RemoteEndpointHost:     remoteHost,
 		}
 	}
 	requiresVision := false

@@ -224,6 +224,9 @@ var table = []Key{
 	wiring("TURING_XTOOLS_CONTAINER_NETWORK", Choice).withChoices("none"),
 	wiring("TURING_AGENT_HARNESS_ENABLED", Boolean),
 	wiring("TURING_HARNESS_PROFILES_JSON", Text),
+	wiring("TURING_HARNESS_MCP_BRIDGE_URL", URL),
+	wiring("TURING_HARNESS_MCP_BRIDGE_TOKEN", Secret),
+	wiring("TURING_HARNESS_MCP_BRIDGE_ALLOWED_TOOLS", Text),
 }
 
 func (k Key) clone() Key {

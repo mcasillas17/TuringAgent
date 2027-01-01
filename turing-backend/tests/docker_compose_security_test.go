@@ -130,9 +130,12 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 		// engine.
 		"TURING_LOCAL_ENGINE_API_KEY:",
 		"TURING_DS4_API_KEY:",
-		// Harness profile command specs belong strictly to workers; the
-		// orchestrator only gates TURING_AGENT_HARNESS_ENABLED.
+		// Harness profile command specs and MCP bridge tokens belong strictly to
+		// workers; the orchestrator only gates TURING_AGENT_HARNESS_ENABLED.
 		"TURING_HARNESS_PROFILES_JSON:",
+		"TURING_HARNESS_MCP_BRIDGE_URL:",
+		"TURING_HARNESS_MCP_BRIDGE_TOKEN:",
+		"TURING_HARNESS_MCP_BRIDGE_ALLOWED_TOOLS:",
 	)
 
 	agent := composeServiceBlock(t, compose, "turing-agent-runtime-general")
@@ -239,6 +242,9 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 		// A tool server has no reason to hold a user's third-party API keys,
 		// and it is the container most exposed to what a model asks for.
 		"TURING_AGENT_API_KEYS:",
+		"TURING_HARNESS_MCP_BRIDGE_URL:",
+		"TURING_HARNESS_MCP_BRIDGE_TOKEN:",
+		"TURING_HARNESS_MCP_BRIDGE_ALLOWED_TOOLS:",
 		// The vault under either of its names, same as the runtime and
 		// mcp-files: the mount path is a confinement boundary and the display
 		// path names a folder on the user's own machine.
@@ -273,6 +279,9 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 		"OPENAI_CONTEXT_WINDOW_TOKENS:",
 		"OPENAI_MAX_OUTPUT_TOKENS:",
 		"TURING_AGENT_API_KEYS:",
+		"TURING_HARNESS_MCP_BRIDGE_URL:",
+		"TURING_HARNESS_MCP_BRIDGE_TOKEN:",
+		"TURING_HARNESS_MCP_BRIDGE_ALLOWED_TOOLS:",
 		"ORCHESTRATOR_INTERNAL_BASE_URL:",
 		"${FILES_SANDBOX_ROOT",
 		// The sandbox and the vault are separate confinement domains owned by
@@ -487,6 +496,9 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 			"OPENAI_VISION_ENABLED",
 			"TURING_AGENT_API_KEYS",
 			"TURING_HARNESS_PROFILES_JSON",
+			"TURING_HARNESS_MCP_BRIDGE_URL",
+			"TURING_HARNESS_MCP_BRIDGE_TOKEN",
+			"TURING_HARNESS_MCP_BRIDGE_ALLOWED_TOOLS",
 		},
 		"turing-mcp-system": {
 			"MCP_SYSTEM_TOKEN_GENERAL",

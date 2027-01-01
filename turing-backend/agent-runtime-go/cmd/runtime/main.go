@@ -118,29 +118,48 @@ func run() error {
 		cfg.OpenAIMaxOutputTokens,
 		http.DefaultClient,
 	))
+	advertisedHarnesses, err := configureHarnesses(cfg, executor, nil)
+	if err != nil {
+		return err
+	}
+	opts := workerOptions(cfg, executor.AdvertisedTools)
+	opts.Models = discoverAdvertisedModels(ctx, cfg, local)
+	if len(advertisedHarnesses) > 0 {
+		opts.SupportsAgentHarnesses = true
+		opts.AdvertisedHarnessProfiles = advertisedHarnesses
+	}
+	runtimeWorker := worker.New(opts, runtimeClientAdapter{client: client}, executor)
+	return serve(ctx, runtimeWorker)
+}
+
+// configureHarnesses filters host harness profiles resolvable in this runtime
+// environment, wires the optional loopback Turing MCP bridge BEFORE projecting
+// advertised capabilities, and returns the capability-only profile descriptors.
+func configureHarnesses(
+	cfg config.Config,
+	executor *agent.GeneralAssistant,
+	lookPath func(string) (string, error),
+) ([]*turingv1.AdvertisedHarnessProfile, error) {
+	if cfg.HarnessMCPBridge != nil {
+		executor.SetHarnessMCPBridge(cfg.HarnessMCPBridge)
+	}
 	runnableHarnesses := make([]harness.Profile, 0, len(cfg.HarnessProfiles))
 	for _, prof := range cfg.HarnessProfiles {
-		if err := prof.ValidateWithLookup(nil); err != nil {
+		if err := prof.ValidateWithLookup(lookPath); err != nil {
 			log.Printf("skipping unresolvable harness profile %q in this runtime environment: %v", prof.ProfileID, err)
 			continue
 		}
 		runnableHarnesses = append(runnableHarnesses, prof)
 	}
-	if len(runnableHarnesses) > 0 {
-		harnessRegistry, err := harness.NewRegistry(runnableHarnesses)
-		if err != nil {
-			return fmt.Errorf("configure agent harness registry: %w", err)
-		}
-		executor.SetHarnessRegistry(harnessRegistry)
+	if len(runnableHarnesses) == 0 {
+		return nil, nil
 	}
-	opts := workerOptions(cfg, executor.AdvertisedTools)
-	opts.Models = discoverAdvertisedModels(ctx, cfg, local)
-	if len(runnableHarnesses) > 0 {
-		opts.SupportsAgentHarnesses = true
-		opts.AdvertisedHarnessProfiles = executor.AdvertisedHarnessProfiles()
+	harnessRegistry, err := harness.NewRegistry(runnableHarnesses)
+	if err != nil {
+		return nil, fmt.Errorf("configure agent harness registry: %w", err)
 	}
-	runtimeWorker := worker.New(opts, runtimeClientAdapter{client: client}, executor)
-	return serve(ctx, runtimeWorker)
+	executor.SetHarnessRegistry(harnessRegistry)
+	return executor.AdvertisedHarnessProfiles(), nil
 }
 
 // generalAssistantTools is what GeneralAssistant runs with: the bundled and

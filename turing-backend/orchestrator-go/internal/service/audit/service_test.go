@@ -311,6 +311,10 @@ func TestListAuditEntriesReturnsEveryCurrentActionUnderExplicitPolicy(t *testing
 		// The owner's quiet switch (TUR-028a): which way it was set, and
 		// nothing else the row might carry.
 		{"a_quiet", "unattended.quiet.changed", `{"quiet":true,"revision":4,"prompt":"SENTINEL_CONTENT"}`},
+		// Per-session local engine pin changes: only the canonical provider
+		// engine ID is projected; any extra fields are dropped.
+		{"a_leset", "session.local_engine.set", `{"provider":"ds4","prompt":"SENTINEL_CONTENT"}`},
+		{"a_leclr", "session.local_engine.cleared", `{"prompt":"SENTINEL_CONTENT"}`},
 		// session.routed / session.unrouted are direct recordAuditTx writes with
 		// no reviewed field rule, so they are default-deny: retrievable, PRESENT,
 		// but every payload field (agentId/agent/endpoint/model) must be dropped.
@@ -489,6 +493,12 @@ func TestListAuditEntriesReturnsEveryCurrentActionUnderExplicitPolicy(t *testing
 			t.Fatalf("unattended.quiet.changed values wrong: %+v", p)
 		}
 	})
+	check("session.local_engine.set", []string{"provider"}, func(p *turingv1.AuditPayload) {
+		if p.GetProvider() != "ds4" {
+			t.Fatalf("session.local_engine.set values wrong: %+v", p)
+		}
+	})
+	check("session.local_engine.cleared", nil, func(p *turingv1.AuditPayload) {})
 	// Direct-write routing actions have no reviewed field rule: PRESENT with no
 	// projected fields at all.
 	for _, action := range []string{"session.routed", "session.unrouted"} {

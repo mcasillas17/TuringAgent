@@ -245,6 +245,18 @@ func TestGeneralAssistantExecutesAgentHarnessStreamingToolEventsAndCancel(t *tes
 			{Role: "assistant", Content: "prior answer"},
 		}}, nil)
 		assistant.SetHarnessRegistry(reg)
+		if adv := assistant.AdvertisedHarnessProfiles(); len(adv) != 1 || adv[0].GetSupportsMcpBridge() {
+			t.Fatalf("AdvertisedHarnessProfiles without bridge = %+v, want SupportsMcpBridge=false", adv)
+		}
+		assistant.SetHarnessMCPBridge(&harness.MCPBridgeConfig{
+			EndpointURL:  "http://127.0.0.1:3002/mcp",
+			BearerToken:  "test-bridge-token",
+			ServerName:   "turing",
+			AllowedTools: []string{"turing.memory.search"},
+		})
+		if adv := assistant.AdvertisedHarnessProfiles(); len(adv) != 1 || !adv[0].GetSupportsMcpBridge() {
+			t.Fatalf("AdvertisedHarnessProfiles with bridge = %+v, want SupportsMcpBridge=true", adv)
+		}
 
 		job := validHarnessJob(t, turingv1.AgentHarnessGovernanceMode_AGENT_HARNESS_GOVERNANCE_MODE_TURING_MCP_ONLY)
 		var deltas strings.Builder
@@ -305,6 +317,12 @@ func TestGeneralAssistantExecutesAgentHarnessStreamingToolEventsAndCancel(t *tes
 		}
 		assistant := NewGeneralAssistant(nil, staticMessageClient{}, nil)
 		assistant.SetHarnessRegistry(reg)
+		assistant.SetHarnessMCPBridge(&harness.MCPBridgeConfig{
+			EndpointURL:  "http://127.0.0.1:3002/mcp",
+			BearerToken:  "test-bridge-token",
+			ServerName:   "turing",
+			AllowedTools: []string{"turing.memory.search"},
+		})
 
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
@@ -342,6 +360,12 @@ func TestGeneralAssistantExecutesAgentHarnessStreamingToolEventsAndCancel(t *tes
 		}
 		assistant := NewGeneralAssistant(nil, staticMessageClient{}, nil)
 		assistant.SetHarnessRegistry(reg)
+		assistant.SetHarnessMCPBridge(&harness.MCPBridgeConfig{
+			EndpointURL:  "http://127.0.0.1:3002/mcp",
+			BearerToken:  "test-bridge-token",
+			ServerName:   "turing",
+			AllowedTools: []string{"turing.memory.search"},
+		})
 
 		job := validHarnessJob(t, turingv1.AgentHarnessGovernanceMode_AGENT_HARNESS_GOVERNANCE_MODE_TURING_MCP_ONLY)
 		start := time.Now()
@@ -356,6 +380,78 @@ func TestGeneralAssistantExecutesAgentHarnessStreamingToolEventsAndCancel(t *tes
 		}
 		if elapsed := time.Since(start); elapsed > 3*time.Second {
 			t.Fatalf("early-return subprocess cleanup took too long: %s", elapsed)
+		}
+	})
+
+	t.Run("fails closed when turing_mcp_bridge_enabled is true but worker lacks configured MCP bridge", func(t *testing.T) {
+		t.Setenv("HARNESS_TEST_HELPER_MODE", "claude_stream")
+		reg, err := harness.NewRegistry([]harness.Profile{{
+			ProfileID:             "claude-local",
+			Vendor:                harness.VendorClaude,
+			DisplayName:           "Claude Code",
+			Transport:             harness.TransportCLIExec,
+			Command:               exe,
+			FixedArgs:             []string{"-test.run=^TestAgentHarnessHelperProcess$", "--"},
+			AllowedEnvVars:        []string{"HARNESS_TEST_HELPER_MODE"},
+			SupportsTuringMCPOnly: true,
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		for _, tc := range []struct {
+			name   string
+			bridge *harness.MCPBridgeConfig
+		}{
+			{name: "nil bridge", bridge: nil},
+			{name: "empty allowed tools", bridge: &harness.MCPBridgeConfig{
+				EndpointURL: "http://127.0.0.1:3002/mcp",
+				BearerToken: "test-bridge-token",
+				ServerName:  "turing",
+			}},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				recaller := &fakeRecaller{block: llm.ChatMessage{Role: "user", Content: "Recalled snippet"}, ok: true}
+				assistant := NewGeneralAssistant(nil, staticMessageClient{}, &GeneralAssistantTools{Recall: recaller})
+				assistant.SetHarnessRegistry(reg)
+				assistant.SetHarnessMCPBridge(tc.bridge)
+				if adv := assistant.AdvertisedHarnessProfiles(); len(adv) != 1 || adv[0].GetSupportsMcpBridge() {
+					t.Fatalf("AdvertisedHarnessProfiles = %+v, want SupportsMcpBridge=false", adv)
+				}
+
+				job := validHarnessJob(t, turingv1.AgentHarnessGovernanceMode_AGENT_HARNESS_GOVERNANCE_MODE_TURING_MCP_ONLY)
+				job.SkipAutomaticRecall = false
+				job.AllowExternalAgentRecall = true
+				job.EgressDecision.RecallApplicable = true
+				job.EgressDecision.DataCategories = append(job.EgressDecision.DataCategories,
+					turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_CROSS_SESSION_RECALL)
+				var failed *turingv1.RuntimeRunFailed
+				var sawDelta, sawStep bool
+				err := assistant.Execute(context.Background(), job, func(update *turingv1.RuntimeUpdate) error {
+					if ev := update.GetEvent(); ev != nil {
+						if ev.GetType() == turingv1.TuringEventType_TURING_EVENT_TYPE_MESSAGE_DELTA {
+							sawDelta = true
+						}
+						if ev.GetType() == turingv1.TuringEventType_TURING_EVENT_TYPE_AGENT_RUN_STEP {
+							sawStep = true
+						}
+					}
+					if rf := update.GetRunFailed(); rf != nil {
+						failed = rf
+					}
+					return nil
+				})
+				if err != nil {
+					t.Fatalf("Execute returned error: %v", err)
+				}
+				if sawDelta || sawStep {
+					t.Fatalf("harness emitted delta=%v step=%v before failing closed on missing MCP bridge", sawDelta, sawStep)
+				}
+				if failed == nil || failed.GetCode() != "harness_governance_violation" ||
+					failed.GetFailureOrigin() != turingv1.FailureOrigin_FAILURE_ORIGIN_TOOL_POLICY {
+					t.Fatalf("RunFailed = %+v, want harness_governance_violation/TOOL_POLICY", failed)
+				}
+			})
 		}
 	})
 }

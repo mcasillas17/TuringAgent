@@ -64,27 +64,10 @@ func runMain(args []string, getenv func(string) string, stdout, stderr io.Writer
 		return 0
 	}
 
-	var bridge *harnessworker.MCPBridgeConfig
-	bridgeURL := strings.TrimSpace(getenv("TURING_HARNESS_MCP_BRIDGE_URL"))
-	bridgeToken := strings.TrimSpace(getenv("TURING_HARNESS_MCP_BRIDGE_TOKEN"))
-	bridgeToolsRaw := strings.TrimSpace(getenv("TURING_HARNESS_MCP_BRIDGE_ALLOWED_TOOLS"))
-	if bridgeURL != "" || bridgeToken != "" || bridgeToolsRaw != "" {
-		var allowedTools []string
-		for _, part := range strings.Split(bridgeToolsRaw, ",") {
-			if trimmed := strings.TrimSpace(part); trimmed != "" {
-				allowedTools = append(allowedTools, trimmed)
-			}
-		}
-		if len(allowedTools) == 0 {
-			_, _ = fmt.Fprintln(stderr, "invalid harness worker configuration: TURING_HARNESS_MCP_BRIDGE_ALLOWED_TOOLS must list explicit tool names when MCP bridge is configured")
-			return 1
-		}
-		bridge = &harnessworker.MCPBridgeConfig{
-			EndpointURL:  bridgeURL,
-			BearerToken:  bridgeToken,
-			ServerName:   "turing",
-			AllowedTools: allowedTools,
-		}
+	bridge, err := harnessworker.ParseMCPBridgeEnv(getenv)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "invalid harness worker configuration: %v\n", err)
+		return 1
 	}
 
 	cfg := harnessworker.Config{

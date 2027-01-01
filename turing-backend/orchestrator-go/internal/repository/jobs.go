@@ -153,6 +153,7 @@ type RoutingRequirements struct {
 	AgentHarnessTransport          string
 	AgentHarnessProfileID          string
 	AgentHarnessGovernanceMode     string
+	AgentHarnessMCPBridgeEnabled   bool
 	AgentHarnessRemoteEndpointHost string
 	// RemoteEgressDecision is true when the job carries a frozen egress
 	// decision of any shape — a remote model, an external agent, an external
@@ -1927,9 +1928,9 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	}
 	if len(teamRoster) > 0 {
 		payload["teamRoster"] = teamRoster
-		payload["teamContinuation"] = frozenTeamContinuation(input.TeamContinuation, egressDecision != nil, selectedTools)
+		payload["teamContinuation"] = frozenTeamContinuation(input.TeamContinuation, egressDecision != nil, selectedTools, resolvedRoute.requirements.LocalEngineID)
 	} else if deferredMCPAllowed {
-		payload["teamContinuation"] = frozenTeamContinuation(input.TeamContinuation, egressDecision != nil, selectedTools)
+		payload["teamContinuation"] = frozenTeamContinuation(input.TeamContinuation, egressDecision != nil, selectedTools, resolvedRoute.requirements.LocalEngineID)
 	}
 	jobPayload, err := json.Marshal(payload)
 	if err != nil {
@@ -2537,6 +2538,10 @@ func claimRoutingFilterSQL(capabilities *WorkerRoutingCapabilities) (string, []a
 			if prof.SupportsTuringMCPOnly {
 				supportsMCPOnly = 1
 			}
+			supportsMCPBridge := 0
+			if prof.SupportsMCPBridge {
+				supportsMCPBridge = 1
+			}
 			destinations = append(destinations, `(
 				`+agentHarnessType+` = 'object'
 				AND COALESCE(`+externalAgentType+`, 'null') <> 'object'
@@ -2545,8 +2550,9 @@ func claimRoutingFilterSQL(capabilities *WorkerRoutingCapabilities) (string, []a
 				AND json_extract(j.payload_json, '$.agentHarness.transport') = ?
 				AND COALESCE(json_extract(j.payload_json, '$.agentHarness.remoteEndpointHost'), '') = ?
 				AND (? = 1 OR COALESCE(json_extract(j.payload_json, '$.agentHarness.governanceMode'), 'turing_mcp_only') <> 'turing_mcp_only')
+				AND (? = 1 OR COALESCE(json_extract(j.payload_json, '$.agentHarness.turingMcpBridgeEnabled'), 0) = 0)
 			)`)
-			args = append(args, prof.ProfileID, prof.Vendor, prof.Transport, prof.EndpointHost, supportsMCPOnly)
+			args = append(args, prof.ProfileID, prof.Vendor, prof.Transport, prof.EndpointHost, supportsMCPOnly, supportsMCPBridge)
 		}
 	}
 	if egressAware && len(capabilities.ExternalAgentCredentialRefs) > 0 {

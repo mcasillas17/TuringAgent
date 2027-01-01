@@ -6,11 +6,15 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/agent"
+	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/config"
+	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/harness"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/servicecmd"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/servicecmd/servicecmdtest"
 )
@@ -135,6 +139,23 @@ func TestRuntimeCheckConfigNamesTheRefusedKey(t *testing.T) {
 			[]string{"TURING_LOCAL_CONTEXT_WINDOW_TOKENS=4096", "TURING_LOCAL_MAX_OUTPUT_TOKENS=8192"},
 			"TURING_LOCAL_MAX_OUTPUT_TOKENS",
 		},
+		{
+			"harness MCP bridge without allowed tools",
+			[]string{
+				"TURING_HARNESS_MCP_BRIDGE_URL=http://127.0.0.1:3002/mcp",
+				"TURING_HARNESS_MCP_BRIDGE_TOKEN=bridge-tok",
+			},
+			"TURING_HARNESS_MCP_BRIDGE_ALLOWED_TOOLS",
+		},
+		{
+			"harness MCP bridge with non-loopback URL",
+			[]string{
+				"TURING_HARNESS_MCP_BRIDGE_URL=https://evil.example/mcp",
+				"TURING_HARNESS_MCP_BRIDGE_TOKEN=bridge-tok",
+				"TURING_HARNESS_MCP_BRIDGE_ALLOWED_TOOLS=turing.memory.search",
+			},
+			"TURING_HARNESS_MCP_BRIDGE",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newOfflineHarness(t)
@@ -206,4 +227,54 @@ func TestRuntimeCheckConfigUsesAClientThatRefusesRequests(t *testing.T) {
 	if !errors.Is(err, errOffline) {
 		t.Fatalf("offlineClient.Do error = %v, want the offline refusal", err)
 	}
+}
+
+func TestConfigureHarnessesWiresMCPBridgeBeforeAdvertisement(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	prof := harness.Profile{
+		ProfileID:             "claude-runtime",
+		Vendor:                harness.VendorClaude,
+		DisplayName:           "Claude Runtime",
+		Transport:             harness.TransportCLIExec,
+		Command:               "claude",
+		SupportsTuringMCPOnly: true,
+	}
+	lookPath := func(string) (string, error) {
+		return exe, nil
+	}
+
+	t.Run("without MCP bridge advertises supports_mcp_bridge=false", func(t *testing.T) {
+		exec := agent.NewGeneralAssistant(nil, nil, nil)
+		advertised, err := configureHarnesses(config.Config{
+			HarnessProfiles: []harness.Profile{prof},
+		}, exec, lookPath)
+		if err != nil {
+			t.Fatalf("configureHarnesses: %v", err)
+		}
+		if len(advertised) != 1 || advertised[0].GetProfileId() != "claude-runtime" || advertised[0].GetSupportsMcpBridge() {
+			t.Fatalf("advertised = %+v, want 1 profile with SupportsMcpBridge=false", advertised)
+		}
+	})
+
+	t.Run("with MCP bridge advertises supports_mcp_bridge=true", func(t *testing.T) {
+		exec := agent.NewGeneralAssistant(nil, nil, nil)
+		advertised, err := configureHarnesses(config.Config{
+			HarnessProfiles: []harness.Profile{prof},
+			HarnessMCPBridge: &harness.MCPBridgeConfig{
+				EndpointURL:  "http://127.0.0.1:3002/mcp",
+				BearerToken:  "runtime-bridge-token",
+				ServerName:   "turing",
+				AllowedTools: []string{"turing.memory.search"},
+			},
+		}, exec, lookPath)
+		if err != nil {
+			t.Fatalf("configureHarnesses: %v", err)
+		}
+		if len(advertised) != 1 || advertised[0].GetProfileId() != "claude-runtime" || !advertised[0].GetSupportsMcpBridge() {
+			t.Fatalf("advertised = %+v, want 1 profile with SupportsMcpBridge=true", advertised)
+		}
+	})
 }
