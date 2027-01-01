@@ -334,8 +334,10 @@ relay (`cmd/turing-relay` `serve` + `edge-proxy`), the opt-in outbound-only
 orchestrator blind-relay hub bridge (`TURING_BLIND_RELAY_ENABLED`), and the
 native pure-Dart Flutter blind-relay client transport (Settings → **Private
 relay (MOB-002)**, with zero relay plaintext custody and visible outage/revoked
-banners), while Compose stays loopback-only by default and release signing
-keys, mobile CI builds, and manual physical-device sign-off remain separate. See the
+banners), while Compose stays loopback-only by default, Android debug APK
+pre-releases ship via `.github/workflows/android-debug-apk.yml`, and Android
+release signing keys, iOS CI builds, and manual physical-device sign-off remain
+separate. See the
 [Flutter deployment limits](turing-client/turing_app/README.md#run-locally);
 do not widen the host publication or add a public tunnel as a shortcut.
 

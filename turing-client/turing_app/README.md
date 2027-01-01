@@ -34,7 +34,7 @@ or production mobile support.
 | agent-delegation | shipped | Outbound A2A v1.0 client (`A2A-001`), opt-in loopback inbound A2A v1.0 server (`A2A-002`), remote-model specialists under per-task child egress consent, and orchestrator-brokered specialist requests (`AGT-004` `team.ask` with flow-taint and cycle/depth/tree budgets) are implemented; vendor product-conversation access remains separate. |
 | github-tools | shipped | Connected GitHub credentials have issue/file read tools and approval-gated issue comments. |
 | other-integration-tools | shipped | Google Workspace (Gmail, Calendar, Drive with product-separated OAuth scopes), Microsoft 365 (Outlook, Calendar, OneDrive under Entra ID), Slack workspace account (strictly isolated from the Slack DM Channel Gateway), Mail (IMAP over TLS), Calendar (CalDAV with ETags), and Notion (shared pages) are shipped under user-owned OAuth (`INT-002`), reversible local imports (`CON-003`), shared connector lifecycle (`CON-004`), `MEM-017` sensitivity, approval previews, and per-run egress consent; earlier-release rows without current tool consent stay inert for explicit local revoke/remove. |
-| mobile-client | shipped | MOB-001: Android/iOS client packaging (`dev.turingagent.app`, release `INTERNET`, Android `network_security_config.xml` + `allowBackup="false"`, strict iOS ATS), non-loopback `https://` enforcement, custom CA PEM / SHA-256 certificate pinning, on-device RFC 8032 Ed25519 SEC-001 pairing, short-lived token rotation, revocation recovery, `WidgetsBindingObserver` resume resync, and compact viewport tests (`360×780`, `390×844`, `740×360`). Android release distribution signing keys, mobile CI builds, manual physical-device sign-off, and private hub reachability (`MOB-002`) remain separate. |
+| mobile-client | shipped | MOB-001: Android/iOS client packaging (`dev.turingagent.app`, release `INTERNET`, Android `network_security_config.xml` + `allowBackup="false"`, strict iOS ATS), non-loopback `https://` enforcement, custom CA PEM / SHA-256 certificate pinning, on-device RFC 8032 Ed25519 SEC-001 pairing, short-lived token rotation, revocation recovery, `WidgetsBindingObserver` resume resync, compact viewport tests (`360×780`, `390×844`, `740×360`), and Android debug APK CI build/pre-release (`.github/workflows/android-debug-apk.yml`). Android release distribution signing keys, iOS CI builds, manual physical-device sign-off, and private hub reachability (`MOB-002`) remain separate. |
 | mobile-reachability | shipped | `SEC-001` per-device Ed25519 identity and opt-in TLS/mTLS, `MOB-001` mobile client packaging/pairing, `cmd/turing-relay` (`serve` + `edge-proxy`), the opt-in orchestrator blind-relay hub bridge (`TURING_BLIND_RELAY_ENABLED`), and the native pure-Dart Flutter blind-relay client transport (`BlindRelayClient`, `BlindRelayGrpcChannel`, opt-in `BlindRelayStorage`, Settings **Private relay (MOB-002)** card, and shell outage/revoked banners with verified Go↔Dart interop vectors) are shipped while Compose remains loopback-only (`127.0.0.1`) by default. |
 <!-- status-guard:end -->
 
@@ -55,8 +55,9 @@ Implemented in the client:
   and explicit revocation/re-pair recovery), and `WidgetsBindingObserver`
   background-resume resync for active chats, sessions, and Needs-you attention.
   Android release builds still use debug signing keys in `build.gradle.kts`
-  until distribution keys are configured, and CI currently builds only Linux
-  desktop alongside Flutter unit/widget tests.
+  until distribution keys are configured; `.github/workflows/android-debug-apk.yml`
+  builds and publishes a debug APK pre-release (`android-debug-latest`) while
+  `ci.yml` builds Linux desktop alongside Flutter unit/widget tests.
 - Backend URL, API key, live `HealthService` connection test, TLS trust
   settings, paired device identity, and model provider settings stored through
   secure client storage.
@@ -152,9 +153,26 @@ Android and iOS client packaging (`dev.turingagent.app`), non-loopback
 `https://` enforcement, custom CA/fingerprint TLS validation, on-device Ed25519
 pairing/token rotation/revocation recovery, and lifecycle resume resync are
 shipped (`MOB-001`, verified in automated platform, TLS, Ed25519, and
-compact-viewport widget tests; Android release distribution signing keys,
-dedicated Android/iOS CI builds, and manual physical-device hardware sign-off
-remain separate). Private hub reachability (`MOB-002`) is shipped end-to-end:
+compact-viewport widget tests; `.github/workflows/android-debug-apk.yml` builds
+and publishes `turing-agent-android-debug.apk` + `.sha256` under GitHub Releases
+`android-debug-latest`, while Android release distribution signing keys, iOS CI
+builds, and manual physical-device hardware sign-off remain separate).
+
+### Android debug APK
+
+Download `turing-agent-android-debug.apk` and `turing-agent-android-debug.apk.sha256`
+from the repository's `android-debug-latest` GitHub pre-release:
+
+```bash
+sha256sum -c turing-agent-android-debug.apk.sha256
+# First install:
+adb install turing-agent-android-debug.apk
+# Updating over an earlier CI debug build (ephemeral CI debug keys differ across
+# runs, so uninstalling first is required and removes local app data & pairing):
+adb uninstall dev.turingagent.app && adb install turing-agent-android-debug.apk
+```
+
+Private hub reachability (`MOB-002`) is shipped end-to-end:
 the standalone opaque-envelope blind relay (`cmd/turing-relay` `serve` +
 `edge-proxy`), the opt-in orchestrator blind-relay hub bridge
 (`TURING_BLIND_RELAY_ENABLED`), and the native pure-Dart Flutter blind-relay

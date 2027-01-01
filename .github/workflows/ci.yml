@@ -21,6 +21,8 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
+      go: ${{ steps.filter.outputs.go }}
+      go_sqlcipher: ${{ steps.filter.outputs.go_sqlcipher }}
       flutter: ${{ steps.filter.outputs.flutter }}
       mcp_files: ${{ steps.filter.outputs.mcp_files }}
       mcp_system: ${{ steps.filter.outputs.mcp_system }}
@@ -40,8 +42,8 @@ jobs:
           BEFORE_SHA: ${{ github.event.before }}
         run: bash .github/scripts/ci-changes.sh github >> "$GITHUB_OUTPUT"
 
-  go:
-    name: Go tests and build
+  docs-guards:
+    name: Documentation and version guards
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -52,8 +54,9 @@ jobs:
         with:
           go-version: "1.26.x"
           cache: true
-          # Unlike lint, the root docs suite resolves nested graphs offline, so
-          # every module's lockfile is a cache key here.
+          # The root docs suite resolves root + nested graphs offline, so every
+          # module's lockfile is a cache key here. Only light non-race jobs
+          # share this key so they never shadow the heavy -race/CGO build caches.
           cache-dependency-path: |
             go.sum
             turing-backend/mcp-files/go.sum
@@ -61,20 +64,17 @@ jobs:
 
       - name: Prepare documentation guard module caches
         run: |
+          go mod download
           (cd turing-backend/mcp-files && go mod download)
           (cd turing-backend/mcp-system && go mod download)
 
-      - name: Run Go race tests
-        run: go test -tags sqlite_fts5 -race ./... -count=1
+      - name: Run documentation and version guards
+        run: go test -tags sqlite_fts5 ./tools/docs -count=1
 
-      - name: Run Go vet
-        run: go vet -tags sqlite_fts5 ./...
-
-      - name: Build Go packages
-        run: go build -tags sqlite_fts5 ./...
-
-  go-sqlcipher:
-    name: Go SQLCipher tests and build
+  go:
+    name: Go tests and build
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.go != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -86,6 +86,35 @@ jobs:
           go-version: "1.26.x"
           cache: true
           cache-dependency-path: go.sum
+
+      - name: Run Go race tests
+        run: go test -tags sqlite_fts5 -race ./turing-backend/... ./tools/proto -count=1
+
+      - name: Run Go vet
+        run: go vet -tags sqlite_fts5 ./...
+
+      - name: Build Go packages
+        run: go build -tags sqlite_fts5 ./...
+
+  go-sqlcipher:
+    name: Go SQLCipher tests and build
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.go_sqlcipher != 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.26.x"
+          cache: true
+          # Dedicated key so the SQLCipher CGO build cache does not collide
+          # with the non-CGO or bundled-SQLite Go build caches.
+          cache-dependency-path: |
+            go.sum
+            tools/sqlcipher/build.sh
 
       - name: Cache SQLCipher 4.22.0 build
         uses: actions/cache@v6
@@ -107,7 +136,15 @@ jobs:
           CGO_CFLAGS="-I$HOME/.local/opt/sqlcipher-4.22.0/include" \
           CGO_LDFLAGS="-L$HOME/.local/opt/sqlcipher-4.22.0/lib -Wl,-rpath,$HOME/.local/opt/sqlcipher-4.22.0/lib" \
           LD_LIBRARY_PATH="$HOME/.local/opt/sqlcipher-4.22.0/lib:${LD_LIBRARY_PATH:-}" \
-          go test -tags sqlite_fts5,libsqlite3 -race ./turing-backend/orchestrator-go/... -count=1
+          go test -tags sqlite_fts5,libsqlite3 -race ./turing-backend/orchestrator-go/internal/db ./turing-backend/orchestrator-go/internal/service/dbsecurity ./turing-backend/orchestrator-go/cmd/server -count=1
+
+      - name: Run SQLCipher-linked repository and export SQL tests
+        run: |
+          CGO_ENABLED=1 \
+          CGO_CFLAGS="-I$HOME/.local/opt/sqlcipher-4.22.0/include" \
+          CGO_LDFLAGS="-L$HOME/.local/opt/sqlcipher-4.22.0/lib -Wl,-rpath,$HOME/.local/opt/sqlcipher-4.22.0/lib" \
+          LD_LIBRARY_PATH="$HOME/.local/opt/sqlcipher-4.22.0/lib:${LD_LIBRARY_PATH:-}" \
+          go test -tags sqlite_fts5,libsqlite3 ./turing-backend/orchestrator-go/internal/repository ./turing-backend/orchestrator-go/internal/export -count=1
 
       - name: Build SQLCipher-linked orchestrator
         run: |
@@ -261,6 +298,10 @@ jobs:
         with:
           go-version: "1.26.x"
           cache: true
+          cache-dependency-path: |
+            go.sum
+            turing-backend/mcp-files/go.sum
+            turing-backend/mcp-system/go.sum
 
       - name: Set up Buf
         uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
@@ -342,7 +383,8 @@ jobs:
             turing-backend/scripts/smoke.sh \
             turing-backend/scripts/verify-tool-loop.sh \
             turing-backend/turing \
-            .github/scripts/ci-changes.sh; do
+            .github/scripts/ci-changes.sh \
+            .github/scripts/publish-android-debug.sh; do
             bash -n "$script"
           done
 
@@ -380,7 +422,7 @@ jobs:
       # Linux runner has to build. libsecret is what
       # flutter_secure_storage_linux links against to keep the API key.
       - name: Install Linux desktop build dependencies
-        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev
 
       - name: Build the Linux desktop app
         run: flutter build linux --debug

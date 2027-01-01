@@ -1,6 +1,8 @@
 package workflows_test
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"go/parser"
 	"go/token"
@@ -9,9 +11,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
 func TestCIDocumentationGuardPreparesNestedModuleCaches(t *testing.T) {
@@ -31,15 +36,19 @@ func TestCIWorkflowCoversCoreChecks(t *testing.T) {
 	}
 	workflow := string(data)
 
+	docsJob := requireIndentedBlock(t, workflow, "  docs-guards:", 2)
+	requireContains(t, docsJob, "go test -tags sqlite_fts5 ./tools/docs -count=1")
+
 	goJob := requireIndentedBlock(t, workflow, "  go:", 2)
-	requireContains(t, goJob, "go test -tags sqlite_fts5 -race ./... -count=1")
+	requireContains(t, goJob, "go test -tags sqlite_fts5 -race ./turing-backend/... ./tools/proto -count=1")
 	requireContains(t, goJob, "go vet -tags sqlite_fts5 ./...")
-	requireContains(t, workflow, "go build -tags sqlite_fts5 ./...")
+	requireContains(t, goJob, "go build -tags sqlite_fts5 ./...")
 
 	sqlcipherJob := requireIndentedBlock(t, workflow, "  go-sqlcipher:", 2)
 	requireContains(t, sqlcipherJob, "tools/sqlcipher/build.sh")
 	requireContains(t, sqlcipherJob, "sqlcipher-${{ runner.os }}-${{ runner.arch }}-4.22.0-")
-	requireContains(t, sqlcipherJob, "go test -tags sqlite_fts5,libsqlite3 -race ./turing-backend/orchestrator-go/... -count=1")
+	requireContains(t, sqlcipherJob, "go test -tags sqlite_fts5,libsqlite3 -race ./turing-backend/orchestrator-go/internal/db ./turing-backend/orchestrator-go/internal/service/dbsecurity ./turing-backend/orchestrator-go/cmd/server -count=1")
+	requireContains(t, sqlcipherJob, "go test -tags sqlite_fts5,libsqlite3 ./turing-backend/orchestrator-go/internal/repository ./turing-backend/orchestrator-go/internal/export -count=1")
 	requireContains(t, sqlcipherJob, "go build -tags sqlite_fts5,libsqlite3 ./turing-backend/orchestrator-go/...")
 	// The per-module commands below are asserted as `cd <dir>` + the command on
 	// the next line, not as two independent substrings. The modules share command
@@ -86,6 +95,7 @@ func TestCIWorkflowCoversCoreChecks(t *testing.T) {
 		"turing-backend/scripts/verify-tool-loop.sh",
 		"turing-backend/turing",
 		".github/scripts/ci-changes.sh",
+		".github/scripts/publish-android-debug.sh",
 	} {
 		requireContains(t, protoJob, script)
 	}
@@ -133,7 +143,7 @@ func TestCIWorkflowRunsPinnedLintInRootAndNestedModules(t *testing.T) {
 	// GOTOOLCHAIN=auto it would silently switch toolchains and pass, which is
 	// exactly how the pins fell out of step before #92 and #115 repaired them.
 	// Only this assertion makes that drift visible.
-	for _, job := range []string{"  go:", "  go-sqlcipher:", "  mcp-files:", "  mcp-system:", "  proto-and-scripts:"} {
+	for _, job := range []string{"  docs-guards:", "  go:", "  go-sqlcipher:", "  mcp-files:", "  mcp-system:", "  proto-and-scripts:"} {
 		requireContains(t, requireIndentedBlock(t, workflow, job, 2), `go-version: "1.26.x"`)
 	}
 	requireContains(t, lintJob, "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2")
@@ -171,7 +181,7 @@ func TestCIFlutterJobBuildsTheLinuxDesktopApp(t *testing.T) {
 	requireInOrder(t, flutterJob,
 		"run: flutter test\n",
 		"name: Install Linux desktop build dependencies",
-		"sudo apt-get install -y",
+		"sudo apt-get install -y --no-install-recommends",
 		"name: Build the Linux desktop app",
 		"run: flutter build linux --debug",
 	)
@@ -201,15 +211,410 @@ func TestCIWorkflowCancelsSupersededPRRunsAndGatesSubsystemJobs(t *testing.T) {
 	requireContains(t, changesJob, "bash .github/scripts/ci-changes.sh github")
 
 	for jobHeader, output := range map[string]string{
-		"  flutter:":    "flutter",
-		"  mcp-files:":  "mcp_files",
-		"  mcp-system:": "mcp_system",
-		"  lint:":       "lint",
+		"  go:":           "go",
+		"  go-sqlcipher:": "go_sqlcipher",
+		"  flutter:":      "flutter",
+		"  mcp-files:":    "mcp_files",
+		"  mcp-system:":   "mcp_system",
+		"  lint:":         "lint",
 	} {
 		block := requireIndentedBlock(t, workflow, jobHeader, 2)
 		requireContains(t, block, "needs: changes")
 		requireContains(t, block, "if: ${{ !cancelled() && needs.changes.outputs."+output+" != 'false' }}")
 	}
+
+	// Light non-race Go jobs share one 3-module cache key, while heavy -race
+	// and SQLCipher CGO jobs keep isolated cache keys so fast jobs never
+	// shadow their build caches.
+	sharedLightKey := "          cache-dependency-path: |\n            go.sum\n            turing-backend/mcp-files/go.sum\n            turing-backend/mcp-system/go.sum"
+	for _, jobHeader := range []string{"  docs-guards:", "  lint:", "  proto-and-scripts:"} {
+		requireContains(t, requireIndentedBlock(t, workflow, jobHeader, 2), sharedLightKey)
+	}
+	requireContains(t, requireIndentedBlock(t, workflow, "  go:", 2), "          cache-dependency-path: go.sum\n")
+	requireContains(t, requireIndentedBlock(t, workflow, "  go-sqlcipher:", 2), "          cache-dependency-path: |\n            go.sum\n            tools/sqlcipher/build.sh\n")
+}
+
+func TestAndroidDebugAPKWorkflowCoversBuildAndSafeRelease(t *testing.T) {
+	data, err := os.ReadFile("android-debug-apk.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	type concurrencySpec struct {
+		Group            string `yaml:"group"`
+		CancelInProgress any    `yaml:"cancel-in-progress"`
+	}
+	type stepSpec struct {
+		Name             string            `yaml:"name"`
+		Uses             string            `yaml:"uses"`
+		If               string            `yaml:"if"`
+		WorkingDirectory string            `yaml:"working-directory"`
+		Run              string            `yaml:"run"`
+		With             map[string]any    `yaml:"with"`
+		Env              map[string]string `yaml:"env"`
+	}
+	type jobSpec struct {
+		Needs       any               `yaml:"needs"`
+		If          string            `yaml:"if"`
+		RunsOn      string            `yaml:"runs-on"`
+		Concurrency concurrencySpec   `yaml:"concurrency"`
+		Permissions map[string]string `yaml:"permissions"`
+		Outputs     map[string]string `yaml:"outputs"`
+		Steps       []stepSpec        `yaml:"steps"`
+	}
+	var wf struct {
+		Name string `yaml:"name"`
+		On   struct {
+			Push struct {
+				Branches []string `yaml:"branches"`
+				Paths    []string `yaml:"paths"`
+			} `yaml:"push"`
+			PullRequest struct {
+				Paths []string `yaml:"paths"`
+			} `yaml:"pull_request"`
+			WorkflowDispatch struct {
+				Inputs map[string]struct {
+					Default any    `yaml:"default"`
+					Type    string `yaml:"type"`
+				} `yaml:"inputs"`
+			} `yaml:"workflow_dispatch"`
+		} `yaml:"on"`
+		Permissions map[string]string  `yaml:"permissions"`
+		Jobs        map[string]jobSpec `yaml:"jobs"`
+	}
+	if err := yaml.Unmarshal(data, &wf); err != nil {
+		t.Fatalf("android-debug-apk.yml invalid YAML: %v", err)
+	}
+
+	if !slices.Equal(wf.On.Push.Branches, []string{"main"}) {
+		t.Fatalf("push branches = %v, want [main]", wf.On.Push.Branches)
+	}
+	wantPushPaths := []string{
+		"turing-client/turing_app/**",
+		"!turing-client/turing_app/**/*.md",
+		"!turing-client/turing_app/test/**",
+		"!turing-client/turing_app/ios/**",
+		"!turing-client/turing_app/linux/**",
+		"!turing-client/turing_app/macos/**",
+		"!turing-client/turing_app/web/**",
+		"!turing-client/turing_app/windows/**",
+		"proto/**",
+		".github/workflows/android-debug-apk.yml",
+	}
+	if !slices.Equal(wf.On.Push.Paths, wantPushPaths) {
+		t.Fatalf("push paths = %v, want %v", wf.On.Push.Paths, wantPushPaths)
+	}
+	wantPRPaths := []string{
+		"turing-client/turing_app/android/**",
+		".github/workflows/android-debug-apk.yml",
+	}
+	if !slices.Equal(wf.On.PullRequest.Paths, wantPRPaths) {
+		t.Fatalf("pull_request paths = %v, want %v", wf.On.PullRequest.Paths, wantPRPaths)
+	}
+	if wf.On.WorkflowDispatch.Inputs["release_tag"].Default != "android-debug-latest" {
+		t.Fatalf("workflow_dispatch release_tag default = %v, want android-debug-latest", wf.On.WorkflowDispatch.Inputs["release_tag"].Default)
+	}
+	if wf.On.WorkflowDispatch.Inputs["publish_release"].Default != true {
+		t.Fatalf("workflow_dispatch publish_release default = %v, want true", wf.On.WorkflowDispatch.Inputs["publish_release"].Default)
+	}
+
+	if len(wf.Permissions) != 1 || wf.Permissions["contents"] != "read" {
+		t.Fatalf("top-level permissions = %v, want contents: read only", wf.Permissions)
+	}
+
+	buildJob, ok := wf.Jobs["build"]
+	if !ok {
+		t.Fatal("missing build job")
+	}
+	if len(buildJob.Permissions) != 1 || buildJob.Permissions["contents"] != "read" {
+		t.Fatalf("build permissions = %v, want contents: read only", buildJob.Permissions)
+	}
+	if buildJob.Concurrency.CancelInProgress != "${{ github.event_name != 'workflow_dispatch' }}" {
+		t.Fatalf("build concurrency cancel-in-progress = %v", buildJob.Concurrency.CancelInProgress)
+	}
+	if len(buildJob.Outputs) != 1 || buildJob.Outputs["app_version"] == "" {
+		t.Fatalf("build outputs = %v, want only app_version", buildJob.Outputs)
+	}
+
+	var validateIdx, setupJavaIdx, buildAPKIdx, uploadIdx = -1, -1, -1, -1
+	for i, step := range buildJob.Steps {
+		if strings.Contains(step.Run, "publish-android-debug.sh --validate-only") {
+			validateIdx = i
+		}
+		if step.Uses == "actions/setup-java@v6" && step.With["java-version"] == "17" {
+			setupJavaIdx = i
+		}
+		if strings.TrimSpace(step.Run) == "flutter build apk --debug" && step.WorkingDirectory == "turing-client/turing_app" {
+			buildAPKIdx = i
+		}
+		if step.Uses == "actions/upload-artifact@v7" && step.With["retention-days"] == 14 {
+			uploadIdx = i
+		}
+	}
+	if validateIdx < 0 || setupJavaIdx < 0 || validateIdx > setupJavaIdx {
+		t.Fatalf("fail-fast validation step (%d) must run before Java setup (%d)", validateIdx, setupJavaIdx)
+	}
+	if buildAPKIdx < 0 || uploadIdx < 0 || buildAPKIdx > uploadIdx {
+		t.Fatalf("flutter build apk --debug (%d) must run before upload-artifact (%d)", buildAPKIdx, uploadIdx)
+	}
+
+	releaseJob, ok := wf.Jobs["release"]
+	if !ok {
+		t.Fatal("missing release job")
+	}
+	if releaseJob.Needs != "build" {
+		t.Fatalf("release needs = %v, want build", releaseJob.Needs)
+	}
+	if len(releaseJob.Permissions) != 1 || releaseJob.Permissions["contents"] != "write" {
+		t.Fatalf("release permissions = %v, want contents: write only", releaseJob.Permissions)
+	}
+	wantReleaseIf := "${{ success() && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.publish_release) }}"
+	if releaseJob.If != wantReleaseIf {
+		t.Fatalf("release if = %q, want %q", releaseJob.If, wantReleaseIf)
+	}
+	if strings.Contains(releaseJob.If, "!cancelled()") || strings.Contains(releaseJob.If, "always()") {
+		t.Fatalf("release if must not bypass success(): %q", releaseJob.If)
+	}
+	if releaseJob.Concurrency.Group != "android-debug-apk-release-${{ inputs.release_tag || 'android-debug-latest' }}" ||
+		releaseJob.Concurrency.CancelInProgress != false {
+		t.Fatalf("release concurrency = %+v, want non-cancelling tag-scoped group", releaseJob.Concurrency)
+	}
+	foundPublish := false
+	for _, step := range releaseJob.Steps {
+		if strings.TrimSpace(step.Run) == "bash .github/scripts/publish-android-debug.sh" &&
+			step.Env["RELEASE_TAG"] == "${{ inputs.release_tag || 'android-debug-latest' }}" &&
+			step.Env["APP_VERSION"] == "${{ needs.build.outputs.app_version }}" {
+			foundPublish = true
+		}
+	}
+	if !foundPublish {
+		t.Fatal("release job missing publish-android-debug.sh invocation with RELEASE_TAG and APP_VERSION env")
+	}
+}
+
+func TestPublishAndroidDebugScriptEnforcesTagRefChecksumAndReleaseLifecycle(t *testing.T) {
+	runScript := func(t *testing.T, args []string, extraEnv []string, ghScript string, corruptChecksum bool) (string, string, string, error) {
+		t.Helper()
+		tmp := t.TempDir()
+		fakeBin := filepath.Join(tmp, "bin")
+		distDir := filepath.Join(tmp, "dist")
+		logFile := filepath.Join(tmp, "gh.log")
+		if err := os.MkdirAll(fakeBin, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(distDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		apkBytes := []byte("fake-android-debug-apk-payload")
+		if err := os.WriteFile(filepath.Join(distDir, "turing-agent-android-debug.apk"), apkBytes, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(apkBytes)
+		sumHex := hex.EncodeToString(sum[:])
+		if corruptChecksum {
+			sumHex = strings.Repeat("0", 64)
+		}
+		if err := os.WriteFile(filepath.Join(distDir, "turing-agent-android-debug.apk.sha256"), []byte(sumHex+"  turing-agent-android-debug.apk\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		ghPath := filepath.Join(fakeBin, "gh")
+		if err := os.WriteFile(ghPath, []byte(ghScript), 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		cmdArgs := append([]string{"../scripts/publish-android-debug.sh"}, args...)
+		cmd := exec.Command("bash", cmdArgs...)
+		var stdout, stderr strings.Builder
+		cmd.Stdout = &stdout
+		cmd.Stderr = &stderr
+		baseEnv := []string{
+			"PATH=" + fakeBin + string(os.PathListSeparator) + os.Getenv("PATH"),
+			"GITHUB_REPOSITORY=mcasillas17/TuringAgent",
+			"GITHUB_REF=refs/heads/main",
+			"GITHUB_SHA=1234567890abcdef1234567890abcdef12345678",
+			"APP_VERSION=1.0.0+1",
+			"DIST_DIR=" + distDir,
+			"GH_LOG=" + logFile,
+		}
+		cmd.Env = append(baseEnv, extraEnv...)
+		err := cmd.Run()
+		logBytes, _ := os.ReadFile(logFile)
+		return stdout.String(), stderr.String(), string(logBytes), err
+	}
+
+	const absentGH = `#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$GH_LOG"
+case "$1 $2" in
+  "api -i")
+    printf 'HTTP/2.0 404 Not Found\n\n{"message":"Not Found"}\n'
+    exit 1
+    ;;
+  "release create")
+    exit 0
+    ;;
+  *)
+    exit 1
+    ;;
+esac`
+
+	for _, badTag := range []string{".", "..", "v1..2", "v1.lock", "v1.", "-leading", "bad tag"} {
+		t.Run("rejects invalid tag "+badTag, func(t *testing.T) {
+			_, stderr, log, err := runScript(t, []string{"--validate-only"}, []string{"RELEASE_TAG=" + badTag}, absentGH, false)
+			if err == nil {
+				t.Fatalf("expected error for invalid tag %q", badTag)
+			}
+			if !strings.Contains(stderr, "invalid release_tag") {
+				t.Fatalf("stderr = %q, want invalid release_tag", stderr)
+			}
+			if log != "" {
+				t.Fatalf("unexpected gh invocations for invalid tag: %s", log)
+			}
+		})
+	}
+
+	t.Run("refuses publishing from non-main ref for rolling and custom tags", func(t *testing.T) {
+		for _, tag := range []string{"android-debug-latest", "v1.0.0-debug.1"} {
+			_, stderr, log, err := runScript(t, []string{"--validate-only"}, []string{
+				"GITHUB_REF=refs/heads/feature-branch",
+				"RELEASE_TAG=" + tag,
+			}, absentGH, false)
+			if err == nil {
+				t.Fatalf("expected non-main refusal for tag %q", tag)
+			}
+			if !strings.Contains(stderr, "refusing to publish release") {
+				t.Fatalf("stderr = %q, want non-main refusal", stderr)
+			}
+			if log != "" {
+				t.Fatalf("unexpected gh calls on non-main ref: %s", log)
+			}
+		}
+	})
+
+	t.Run("refuses existing custom release", func(t *testing.T) {
+		gh := `#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$GH_LOG"
+case "$*" in
+  *"releases/tags/v1.0.0-debug.1"*) printf 'HTTP/2.0 200 OK\n\n{}\n'; exit 0 ;;
+  *"git/ref/tags/v1.0.0-debug.1"*) printf 'HTTP/2.0 200 OK\n\n{}\n'; exit 0 ;;
+  *) exit 1 ;;
+esac`
+		_, stderr, _, err := runScript(t, nil, []string{"RELEASE_TAG=v1.0.0-debug.1"}, gh, false)
+		if err == nil || !strings.Contains(stderr, "refusing to overwrite a non-rolling release") {
+			t.Fatalf("err=%v stderr=%q, want existing custom release refusal", err, stderr)
+		}
+	})
+
+	t.Run("refuses existing custom git tag without a release", func(t *testing.T) {
+		gh := `#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$GH_LOG"
+case "$*" in
+  *"releases/tags/v1.0.0-debug.2"*) printf 'HTTP/2.0 404 Not Found\n\n{}\n'; exit 1 ;;
+  *"git/ref/tags/v1.0.0-debug.2"*) printf 'HTTP/2.0 200 OK\n\n{}\n'; exit 0 ;;
+  *) exit 1 ;;
+esac`
+		_, stderr, log, err := runScript(t, nil, []string{"RELEASE_TAG=v1.0.0-debug.2"}, gh, false)
+		if err == nil || !strings.Contains(stderr, "refusing to attach a non-rolling release to an existing tag") {
+			t.Fatalf("err=%v stderr=%q, want existing git tag refusal", err, stderr)
+		}
+		if strings.Contains(log, "release create") {
+			t.Fatalf("must not invoke release create when git tag exists: %s", log)
+		}
+	})
+
+	t.Run("fails closed on non-404 API error", func(t *testing.T) {
+		gh := `#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$GH_LOG"
+printf 'HTTP/2.0 500 Internal Server Error\n\n{"message":"boom"}\n'
+exit 1`
+		_, stderr, log, err := runScript(t, []string{"--validate-only"}, []string{"RELEASE_TAG=v1.0.0-debug.3"}, gh, false)
+		if err == nil || !strings.Contains(stderr, "failed to inspect") {
+			t.Fatalf("err=%v stderr=%q, want fail-closed API error", err, stderr)
+		}
+		if strings.Contains(log, "release create") {
+			t.Fatalf("unexpected release create on API error: %s", log)
+		}
+	})
+
+	t.Run("validate-only succeeds without publishing when tag is absent", func(t *testing.T) {
+		_, stderr, log, err := runScript(t, []string{"--validate-only"}, []string{"RELEASE_TAG=v1.0.0-debug.4"}, absentGH, false)
+		if err != nil {
+			t.Fatalf("validate-only failed: %v\nstderr: %s", err, stderr)
+		}
+		if strings.Contains(log, "release create") {
+			t.Fatalf("validate-only must not publish: %s", log)
+		}
+	})
+
+	t.Run("fails closed on checksum mismatch before publishing", func(t *testing.T) {
+		_, _, log, err := runScript(t, nil, []string{"RELEASE_TAG=android-debug-latest"}, absentGH, true)
+		if err == nil {
+			t.Fatal("expected checksum verification failure")
+		}
+		if strings.Contains(log, "release create") {
+			t.Fatalf("must not publish when checksum mismatches: %s", log)
+		}
+	})
+
+	t.Run("creates fresh custom pre-release with honest ephemeral-keystore notes", func(t *testing.T) {
+		gh := `#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$GH_LOG"
+case "$1 $2" in
+  "api -i")
+    printf 'HTTP/2.0 404 Not Found\n\n{}\n'
+    exit 1
+    ;;
+  "release create")
+    for ((i=1; i<=$#; i++)); do
+      if [ "${!i}" = "--notes-file" ]; then
+        next=$((i+1))
+        cat "${!next}" >> "$GH_LOG"
+      fi
+    done
+    exit 0
+    ;;
+  *) exit 1 ;;
+esac`
+		_, stderr, log, err := runScript(t, nil, []string{"RELEASE_TAG=v1.0.0-debug.5"}, gh, false)
+		if err != nil {
+			t.Fatalf("custom publish failed: %v\nstderr: %s", err, stderr)
+		}
+		for _, want := range []string{
+			"release create --repo mcasillas17/TuringAgent v1.0.0-debug.5",
+			"--target 1234567890abcdef1234567890abcdef12345678",
+			"--prerelease",
+			"adb uninstall dev.turingagent.app",
+			"ephemeral per-runner Android debug keystore",
+		} {
+			if !strings.Contains(log, want) {
+				t.Fatalf("publish log missing %q:\n%s", want, log)
+			}
+		}
+	})
+
+	t.Run("updates existing rolling android-debug-latest release by patching tag, clobbering assets, and editing notes", func(t *testing.T) {
+		gh := `#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$GH_LOG"
+case "$1 $2" in
+  "api -i")
+    printf 'HTTP/2.0 200 OK\n\n{}\n'
+    exit 0
+    ;;
+  "api -X"|"release upload"|"release edit")
+    exit 0
+    ;;
+  *) exit 1 ;;
+esac`
+		_, stderr, log, err := runScript(t, nil, []string{"RELEASE_TAG=android-debug-latest"}, gh, false)
+		if err != nil {
+			t.Fatalf("rolling update failed: %v\nstderr: %s", err, stderr)
+		}
+		requireInOrder(t, log,
+			"api -X PATCH repos/mcasillas17/TuringAgent/git/refs/tags/android-debug-latest -f sha=1234567890abcdef1234567890abcdef12345678 -F force=true",
+			"release upload --repo mcasillas17/TuringAgent android-debug-latest",
+			"--clobber",
+			"release edit --repo mcasillas17/TuringAgent android-debug-latest --prerelease",
+		)
+	})
 }
 
 func TestCIChangeClassifierCoversSubsystemDependenciesAndFailsSafe(t *testing.T) {
@@ -221,77 +626,147 @@ func TestCIChangeClassifierCoversSubsystemDependenciesAndFailsSafe(t *testing.T)
 		{
 			name:  "empty input fails safe to all true",
 			paths: "",
-			want:  map[string]string{"flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
+			want:  map[string]string{"go": "true", "go_sqlcipher": "true", "flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
 		},
 		{
-			name:  "docs only skips optional subsystem jobs",
+			name:  "docs only skips all gated subsystem jobs",
 			paths: "CLAUDE.md\ndocs/NORTH_STAR.md\n",
-			want:  map[string]string{"flutter": "false", "mcp_files": "false", "mcp_system": "false", "lint": "false"},
+			want:  map[string]string{"go": "false", "go_sqlcipher": "false", "flutter": "false", "mcp_files": "false", "mcp_system": "false", "lint": "false"},
 		},
 		{
-			name:  "flutter only skips Go lint and MCP modules",
+			name:  "flutter only skips Go, SQLCipher, lint, and MCP modules",
 			paths: "turing-client/turing_app/lib/app.dart\n",
-			want:  map[string]string{"flutter": "true", "mcp_files": "false", "mcp_system": "false", "lint": "false"},
+			want:  map[string]string{"go": "false", "go_sqlcipher": "false", "flutter": "true", "mcp_files": "false", "mcp_system": "false", "lint": "false"},
 		},
 		{
-			name:  "orchestrator Go change skips flutter and mcp-system",
+			name:  "tools docs test change triggers lint only (docs-guards runs unconditionally)",
+			paths: "tools/docs/versions_test.go\n",
+			want:  map[string]string{"go": "false", "go_sqlcipher": "false", "flutter": "false", "mcp_files": "false", "mcp_system": "false", "lint": "true"},
+		},
+		{
+			name:  "root dockerignore triggers go security tests",
+			paths: ".dockerignore\n",
+			want:  map[string]string{"go": "true", "go_sqlcipher": "false", "flutter": "false", "mcp_files": "false", "mcp_system": "false", "lint": "false"},
+		},
+		{
+			name:  "root gitignore triggers go backup containment tests",
+			paths: ".gitignore\n",
+			want:  map[string]string{"go": "true", "go_sqlcipher": "false", "flutter": "false", "mcp_files": "false", "mcp_system": "false", "lint": "false"},
+		},
+		{
+			name:  "tracked backup database path triggers go backup containment tests",
+			paths: "data.backup-20261231/turing.db\n",
+			want:  map[string]string{"go": "true", "go_sqlcipher": "false", "flutter": "false", "mcp_files": "false", "mcp_system": "false", "lint": "false"},
+		},
+		{
+			name:  "orchestrator Go change triggers go, sqlcipher, mcp-files, and lint",
 			paths: "turing-backend/orchestrator-go/internal/app/app.go\n",
-			want:  map[string]string{"flutter": "false", "mcp_files": "true", "mcp_system": "false", "lint": "true"},
+			want:  map[string]string{"go": "true", "go_sqlcipher": "true", "flutter": "false", "mcp_files": "true", "mcp_system": "false", "lint": "true"},
 		},
 		{
-			name:  "mcp-system change skips flutter and mcp-files",
+			name:  "shared internal Go package triggers go, sqlcipher, mcp-files, and lint",
+			paths: "turing-backend/internal/dbkey/key.go\n",
+			want:  map[string]string{"go": "true", "go_sqlcipher": "true", "flutter": "false", "mcp_files": "true", "mcp_system": "false", "lint": "true"},
+		},
+		{
+			name:  "approvalpreview package triggers go, sqlcipher, mcp-files, and lint",
+			paths: "turing-backend/approvalpreview/preview.go\n",
+			want:  map[string]string{"go": "true", "go_sqlcipher": "true", "flutter": "false", "mcp_files": "true", "mcp_system": "false", "lint": "true"},
+		},
+		{
+			name:  "agent-runtime Go change triggers go and lint without sqlcipher or mcp-files",
+			paths: "turing-backend/agent-runtime-go/internal/llm/local.go\n",
+			want:  map[string]string{"go": "true", "go_sqlcipher": "false", "flutter": "false", "mcp_files": "false", "mcp_system": "false", "lint": "true"},
+		},
+		{
+			name:  "sqlcipher build script triggers go and sqlcipher without mcp or flutter",
+			paths: "tools/sqlcipher/build.sh\n",
+			want:  map[string]string{"go": "true", "go_sqlcipher": "true", "flutter": "false", "mcp_files": "false", "mcp_system": "false", "lint": "false"},
+		},
+		{
+			name:  "mcp-files Go change triggers mcp-files and lint without root go or sqlcipher",
+			paths: "turing-backend/mcp-files/cmd/server/main.go\n",
+			want:  map[string]string{"go": "false", "go_sqlcipher": "false", "flutter": "false", "mcp_files": "true", "mcp_system": "false", "lint": "true"},
+		},
+		{
+			name:  "mcp-files Dockerfile change triggers root go tests and mcp-files",
+			paths: "turing-backend/mcp-files/Dockerfile\n",
+			want:  map[string]string{"go": "true", "go_sqlcipher": "false", "flutter": "false", "mcp_files": "true", "mcp_system": "false", "lint": "false"},
+		},
+		{
+			name:  "mcp-files tools_list fixture triggers root eval go tests and mcp-files",
+			paths: "turing-backend/mcp-files/cmd/server/testdata/tools_list.v1.json\n",
+			want:  map[string]string{"go": "true", "go_sqlcipher": "false", "flutter": "false", "mcp_files": "true", "mcp_system": "false", "lint": "false"},
+		},
+		{
+			name:  "mcp-system change skips root go, sqlcipher, flutter, and mcp-files",
 			paths: "turing-backend/mcp-system/cmd/server/main.go\n",
-			want:  map[string]string{"flutter": "false", "mcp_files": "false", "mcp_system": "true", "lint": "true"},
+			want:  map[string]string{"go": "false", "go_sqlcipher": "false", "flutter": "false", "mcp_files": "false", "mcp_system": "true", "lint": "true"},
+		},
+		{
+			name:  "mcp-system Dockerfile change triggers root go tests and mcp-system",
+			paths: "turing-backend/mcp-system/Dockerfile\n",
+			want:  map[string]string{"go": "true", "go_sqlcipher": "false", "flutter": "false", "mcp_files": "false", "mcp_system": "true", "lint": "false"},
+		},
+		{
+			name:  "mcp-system tools_list fixture triggers root eval go tests and mcp-system",
+			paths: "turing-backend/mcp-system/cmd/server/testdata/tools_list.v1.json\n",
+			want:  map[string]string{"go": "true", "go_sqlcipher": "false", "flutter": "false", "mcp_files": "false", "mcp_system": "true", "lint": "false"},
 		},
 		{
 			name:  "mcp-system go.sum triggers mcp-system and lint",
 			paths: "turing-backend/mcp-system/go.sum\n",
-			want:  map[string]string{"flutter": "false", "mcp_files": "false", "mcp_system": "true", "lint": "true"},
+			want:  map[string]string{"go": "false", "go_sqlcipher": "false", "flutter": "false", "mcp_files": "false", "mcp_system": "true", "lint": "true"},
 		},
 		{
-			name:  "mcpwire change triggers mcp-files and lint without mcp-system",
+			name:  "mcpwire change triggers go, sqlcipher, mcp-files, and lint without mcp-system",
 			paths: "turing-backend/mcpwire/mcpwire.go\n",
-			want:  map[string]string{"flutter": "false", "mcp_files": "true", "mcp_system": "false", "lint": "true"},
+			want:  map[string]string{"go": "true", "go_sqlcipher": "true", "flutter": "false", "mcp_files": "true", "mcp_system": "false", "lint": "true"},
 		},
 		{
-			name:  "proto change triggers flutter, mcp-files, and lint",
+			name:  "proto change triggers go, sqlcipher, flutter, mcp-files, and lint",
 			paths: "proto/turing/v1/chat.proto\n",
-			want:  map[string]string{"flutter": "true", "mcp_files": "true", "mcp_system": "false", "lint": "true"},
+			want:  map[string]string{"go": "true", "go_sqlcipher": "true", "flutter": "true", "mcp_files": "true", "mcp_system": "false", "lint": "true"},
 		},
 		{
-			name:  "generated Go code triggers mcp-files and lint",
+			name:  "generated Go code triggers go, sqlcipher, mcp-files, and lint",
 			paths: "gen/turing/v1/go/turing/v1/chat.pb.go\n",
-			want:  map[string]string{"flutter": "false", "mcp_files": "true", "mcp_system": "false", "lint": "true"},
+			want:  map[string]string{"go": "true", "go_sqlcipher": "true", "flutter": "false", "mcp_files": "true", "mcp_system": "false", "lint": "true"},
 		},
 		{
-			name:  "root go.mod triggers mcp-files and lint",
+			name:  "root go.mod triggers go, sqlcipher, mcp-files, and lint",
 			paths: "go.mod\n",
-			want:  map[string]string{"flutter": "false", "mcp_files": "true", "mcp_system": "false", "lint": "true"},
+			want:  map[string]string{"go": "true", "go_sqlcipher": "true", "flutter": "false", "mcp_files": "true", "mcp_system": "false", "lint": "true"},
+		},
+		{
+			name:  "root go.sum triggers go, sqlcipher, mcp-files, and lint",
+			paths: "go.sum\n",
+			want:  map[string]string{"go": "true", "go_sqlcipher": "true", "flutter": "false", "mcp_files": "true", "mcp_system": "false", "lint": "true"},
 		},
 		{
 			name:  "golangci config triggers lint only",
 			paths: ".golangci.yml\n",
-			want:  map[string]string{"flutter": "false", "mcp_files": "false", "mcp_system": "false", "lint": "true"},
+			want:  map[string]string{"go": "false", "go_sqlcipher": "false", "flutter": "false", "mcp_files": "false", "mcp_system": "false", "lint": "true"},
 		},
 		{
 			name:  "ci workflow change triggers all subsystem jobs",
 			paths: ".github/workflows/ci.yml\n",
-			want:  map[string]string{"flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
+			want:  map[string]string{"go": "true", "go_sqlcipher": "true", "flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
 		},
 		{
 			name:  "classifier script change triggers all subsystem jobs",
 			paths: ".github/scripts/ci-changes.sh\n",
-			want:  map[string]string{"flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
+			want:  map[string]string{"go": "true", "go_sqlcipher": "true", "flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
 		},
 		{
-			name:  "shell scripts and turing wrapper skip flutter, lint, and MCP modules",
+			name:  "shell scripts and turing wrapper trigger go tests while skipping sqlcipher, flutter, lint, and MCP modules",
 			paths: "turing-backend/scripts/init.sh\nturing-backend/turing",
-			want:  map[string]string{"flutter": "false", "mcp_files": "false", "mcp_system": "false", "lint": "false"},
+			want:  map[string]string{"go": "true", "go_sqlcipher": "false", "flutter": "false", "mcp_files": "false", "mcp_system": "false", "lint": "false"},
 		},
 		{
 			name:  "multi-path input accumulates independent subsystem flags without trailing newline",
 			paths: "turing-client/turing_app/lib/app.dart\nturing-backend/mcp-system/cmd/server/main.go",
-			want:  map[string]string{"flutter": "true", "mcp_files": "false", "mcp_system": "true", "lint": "true"},
+			want:  map[string]string{"go": "false", "go_sqlcipher": "false", "flutter": "true", "mcp_files": "false", "mcp_system": "true", "lint": "true"},
 		},
 	}
 
@@ -304,6 +779,73 @@ func TestCIChangeClassifierCoversSubsystemDependenciesAndFailsSafe(t *testing.T)
 				t.Fatalf("ci-changes.sh failed: %v\n%s", err, out)
 			}
 			assertClassifierOutput(t, string(out), tc.want)
+		})
+	}
+}
+
+func TestCIChangeClassifierCoversEveryRootPackageImportedByMCPFiles(t *testing.T) {
+	const rootModule = "github.com/mcasillas17/TuringAgent/"
+	rootImportsOf := func(dir string, includeTests bool) []string {
+		var found []string
+		fileSet := token.NewFileSet()
+		err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if entry.IsDir() || !strings.HasSuffix(path, ".go") {
+				return nil
+			}
+			if !includeTests && strings.HasSuffix(path, "_test.go") {
+				return nil
+			}
+			parsed, parseErr := parser.ParseFile(fileSet, path, nil, parser.ImportsOnly)
+			if parseErr != nil {
+				return parseErr
+			}
+			for _, imported := range parsed.Imports {
+				line, quoteErr := strconv.Unquote(imported.Path.Value)
+				if quoteErr != nil {
+					return quoteErr
+				}
+				if strings.HasPrefix(line, rootModule) {
+					found = append(found, strings.TrimPrefix(line, rootModule))
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+
+	needed := map[string]struct{}{}
+	queue := rootImportsOf("../../turing-backend/mcp-files", true)
+	if len(queue) == 0 {
+		t.Fatal("found no root-module imports in mcp-files")
+	}
+	for len(queue) > 0 {
+		pkg := queue[0]
+		queue = queue[1:]
+		if _, seen := needed[pkg]; seen {
+			continue
+		}
+		needed[pkg] = struct{}{}
+		if strings.HasPrefix(pkg, "turing-backend/") {
+			queue = append(queue, rootImportsOf(filepath.Join("../..", pkg), false)...)
+		}
+	}
+
+	for pkg := range needed {
+		samplePath := pkg + "/sample.go\n"
+		cmd := exec.Command("bash", "../scripts/ci-changes.sh", "classify")
+		cmd.Stdin = strings.NewReader(samplePath)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("ci-changes.sh failed for %s: %v\n%s", pkg, err, out)
+		}
+		t.Run(pkg, func(t *testing.T) {
+			assertClassifierOutput(t, string(out), map[string]string{"mcp_files": "true"})
 		})
 	}
 }
@@ -321,6 +863,17 @@ func TestCIChangeClassifierGitHubModeHandlesRenamesPaginationAndFallbacks(t *tes
 		fmt.Fprintf(&largePR, `,{"filename":"docs/generated/example-long-path-segment-%04d/details.md"}`, i)
 	}
 	largePR.WriteString(`]`)
+
+	// Build a 3,000-entry PR fixture to verify the GitHub PR files cap fails safe.
+	var truncatedPR strings.Builder
+	truncatedPR.WriteString(`[`)
+	for i := 0; i < 3000; i++ {
+		if i > 0 {
+			truncatedPR.WriteByte(',')
+		}
+		fmt.Fprintf(&truncatedPR, `{"filename":"docs/pr-%04d.md"}`, i)
+	}
+	truncatedPR.WriteString(`]`)
 
 	// Build a 300-entry compare fixture to verify compare truncation fails safe.
 	var truncatedCompare strings.Builder
@@ -350,7 +903,7 @@ case "$*" in
     ;;
   *) exit 1 ;;
 esac`,
-			want: map[string]string{"flutter": "true", "mcp_files": "false", "mcp_system": "false", "lint": "false"},
+			want: map[string]string{"go": "false", "go_sqlcipher": "false", "flutter": "true", "mcp_files": "false", "mcp_system": "false", "lint": "false"},
 		},
 		{
 			name: "PR touching ci.yml ahead of 2000 files exits cleanly with all true",
@@ -359,7 +912,31 @@ esac`,
 cat <<'JSON'
 [%s]
 JSON`, largePR.String()),
-			want: map[string]string{"flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
+			want: map[string]string{"go": "true", "go_sqlcipher": "true", "flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
+		},
+		{
+			name: "PR hitting 3000-file API cap fails safe with warning",
+			env:  []string{"GITHUB_EVENT_NAME=pull_request", "GITHUB_REPOSITORY=mcasillas17/TuringAgent", "PR_NUMBER=100"},
+			ghScript: fmt.Sprintf(`#!/usr/bin/env bash
+cat <<'JSON'
+[%s]
+JSON`, truncatedPR.String()),
+			want:        map[string]string{"go": "true", "go_sqlcipher": "true", "flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
+			wantWarning: true,
+		},
+		{
+			name:        "PR missing PR_NUMBER fails safe with warning",
+			env:         []string{"GITHUB_EVENT_NAME=pull_request", "GITHUB_REPOSITORY=mcasillas17/TuringAgent"},
+			ghScript:    "#!/usr/bin/env bash\nexit 99\n",
+			want:        map[string]string{"go": "true", "go_sqlcipher": "true", "flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
+			wantWarning: true,
+		},
+		{
+			name:        "unsupported event fails safe with warning",
+			env:         []string{"GITHUB_EVENT_NAME=workflow_dispatch", "GITHUB_REPOSITORY=mcasillas17/TuringAgent"},
+			ghScript:    "#!/usr/bin/env bash\nexit 99\n",
+			want:        map[string]string{"go": "true", "go_sqlcipher": "true", "flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
+			wantWarning: true,
 		},
 		{
 			name: "push compare rename out of mcp-system triggers mcp-system and lint",
@@ -371,27 +948,27 @@ case "$*" in
     ;;
   *) exit 1 ;;
 esac`,
-			want: map[string]string{"flutter": "false", "mcp_files": "false", "mcp_system": "true", "lint": "true"},
+			want: map[string]string{"go": "true", "go_sqlcipher": "false", "flutter": "false", "mcp_files": "false", "mcp_system": "true", "lint": "true"},
 		},
 		{
 			name:        "push with all-zero before SHA fails safe with warning",
 			env:         []string{"GITHUB_EVENT_NAME=push", "GITHUB_REPOSITORY=mcasillas17/TuringAgent", "BEFORE_SHA=0000000000000000000000000000000000000000", "GITHUB_SHA=2222222222222222222222222222222222222222"},
 			ghScript:    "#!/usr/bin/env bash\nexit 99\n",
-			want:        map[string]string{"flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
+			want:        map[string]string{"go": "true", "go_sqlcipher": "true", "flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
 			wantWarning: true,
 		},
 		{
 			name:        "push compare hitting 300-file API cap fails safe with warning",
 			env:         []string{"GITHUB_EVENT_NAME=push", "GITHUB_REPOSITORY=mcasillas17/TuringAgent", "BEFORE_SHA=1111111111111111111111111111111111111111", "GITHUB_SHA=2222222222222222222222222222222222222222"},
 			ghScript:    fmt.Sprintf("#!/usr/bin/env bash\ncat <<'JSON'\n%s\nJSON\n", truncatedCompare.String()),
-			want:        map[string]string{"flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
+			want:        map[string]string{"go": "true", "go_sqlcipher": "true", "flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
 			wantWarning: true,
 		},
 		{
 			name:        "gh API failure fails safe with warning",
 			env:         []string{"GITHUB_EVENT_NAME=pull_request", "GITHUB_REPOSITORY=mcasillas17/TuringAgent", "PR_NUMBER=42"},
 			ghScript:    "#!/usr/bin/env bash\nexit 1\n",
-			want:        map[string]string{"flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
+			want:        map[string]string{"go": "true", "go_sqlcipher": "true", "flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
 			wantWarning: true,
 		},
 	}
