@@ -308,6 +308,35 @@ func (s *Server) CreateChannelBinding(ctx context.Context, req *turingv1.CreateC
 		if err := s.ensureTelegramBotIDAvailable(ctx, telegramBotIDFromToken(botToken), ""); err != nil {
 			return nil, err
 		}
+	case repository.ChannelPlatformWhatsApp:
+		if err := validateWhatsAppBindingIDs(workspaceID, ownerUserID, dmChannelID); err != nil {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
+		if appToken != "" {
+			return nil, status.Error(codes.InvalidArgument, "app_token is not used for WhatsApp Cloud bindings")
+		}
+		if err := validateWhatsAppAccessToken(botToken); err != nil {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
+		if err := validateWhatsAppAppSecret(signingSecret); err != nil {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
+	case repository.ChannelPlatformTeams:
+		workspaceID = strings.ToLower(workspaceID)
+		ownerUserID = strings.ToLower(ownerUserID)
+		appToken = strings.ToLower(appToken)
+		if err := validateTeamsBindingIDs(workspaceID, ownerUserID, dmChannelID); err != nil {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
+		if err := validateTeamsAppID(appToken); err != nil {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
+		if err := validateTeamsClientSecret(botToken); err != nil {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
+		if signingSecret != "" {
+			return nil, status.Error(codes.InvalidArgument, "signing_secret is not used for Microsoft Teams bindings")
+		}
 	default:
 		return nil, status.Error(codes.InvalidArgument, "unsupported channel platform")
 	}
@@ -442,6 +471,56 @@ func (s *Server) RotateChannelBindingTokens(ctx context.Context, req *turingv1.R
 		}
 		botHint = redactToken(botToken)
 		scopeSnapshot = marshalTelegramScopeSnapshot(existing.ScopeSnapshotJSON, telegramBotIDFromToken(botToken))
+	case repository.ChannelPlatformWhatsApp:
+		if appToken != "" {
+			return nil, status.Error(codes.InvalidArgument, "app_token is not used for WhatsApp Cloud bindings")
+		}
+		if botToken != "" {
+			if err := validateWhatsAppAccessToken(botToken); err != nil {
+				return nil, status.Error(codes.InvalidArgument, err.Error())
+			}
+			botCipher, err = s.sealer.Seal([]byte(botToken), []byte(bindingID+":bot"))
+			if err != nil {
+				return nil, status.Error(codes.Internal, "could not seal WhatsApp access token")
+			}
+			botHint = redactToken(botToken)
+		}
+		if signingSecret != "" {
+			if err := validateWhatsAppAppSecret(signingSecret); err != nil {
+				return nil, status.Error(codes.InvalidArgument, err.Error())
+			}
+			signCipher, err = s.sealer.Seal([]byte(signingSecret), []byte(bindingID+":signing"))
+			if err != nil {
+				return nil, status.Error(codes.Internal, "could not seal WhatsApp app secret")
+			}
+			signHint = redactToken(signingSecret)
+			updateSigning = true
+		}
+	case repository.ChannelPlatformTeams:
+		if signingSecret != "" {
+			return nil, status.Error(codes.InvalidArgument, "signing_secret is not used for Microsoft Teams bindings")
+		}
+		if appToken != "" {
+			appToken = strings.ToLower(appToken)
+			if err := validateTeamsAppID(appToken); err != nil {
+				return nil, status.Error(codes.InvalidArgument, err.Error())
+			}
+			appCipher, err = s.sealer.Seal([]byte(appToken), []byte(bindingID+":app"))
+			if err != nil {
+				return nil, status.Error(codes.Internal, "could not seal Teams app id")
+			}
+			appHint = redactToken(appToken)
+		}
+		if botToken != "" {
+			if err := validateTeamsClientSecret(botToken); err != nil {
+				return nil, status.Error(codes.InvalidArgument, err.Error())
+			}
+			botCipher, err = s.sealer.Seal([]byte(botToken), []byte(bindingID+":bot"))
+			if err != nil {
+				return nil, status.Error(codes.Internal, "could not seal Teams client secret")
+			}
+			botHint = redactToken(botToken)
+		}
 	default:
 		return nil, status.Error(codes.InvalidArgument, "unsupported channel platform")
 	}
@@ -544,6 +623,10 @@ func (s *Server) IngestChannelEvent(ctx context.Context, req *turingv1.IngestCha
 	workspaceID := strings.TrimSpace(req.GetWorkspaceId())
 	senderUserID := strings.TrimSpace(req.GetSenderUserId())
 	channelID := strings.TrimSpace(req.GetChannelId())
+	if platform == repository.ChannelPlatformTeams {
+		workspaceID = strings.ToLower(workspaceID)
+		senderUserID = strings.ToLower(senderUserID)
+	}
 	channelType := strings.ToLower(strings.TrimSpace(req.GetChannelType()))
 
 	// CHN-000: group chats, supergroups, and broadcast channels are strictly
@@ -1098,9 +1181,158 @@ func isDirectMessageEvent(platform, workspaceID, senderUserID, channelID, channe
 			workspaceID == repository.ChannelWorkspaceTelegram &&
 			isPositiveTelegramID(senderUserID) &&
 			isPositiveTelegramID(channelID)
+	case repository.ChannelPlatformWhatsApp:
+		return channelType == "dm" &&
+			isWhatsAppPhoneNumberID(workspaceID) &&
+			isWhatsAppWAID(senderUserID) &&
+			senderUserID == channelID
+	case repository.ChannelPlatformTeams:
+		return channelType == "personal" &&
+			isCanonicalUUID(workspaceID) &&
+			isCanonicalUUID(senderUserID) &&
+			isTeamsPersonalConversationID(channelID)
 	default:
 		return false
 	}
+}
+
+func validateWhatsAppBindingIDs(workspaceID, ownerUserID, dmChannelID string) error {
+	if !isWhatsAppPhoneNumberID(workspaceID) {
+		return errors.New("workspace_id must be a Meta WhatsApp Cloud phone_number_id (5..32 ASCII digits)")
+	}
+	if !isWhatsAppWAID(ownerUserID) {
+		return errors.New("owner_user_id must be an exact WhatsApp wa_id / E.164 phone number (7..15 digits without '+')")
+	}
+	if !isWhatsAppWAID(dmChannelID) {
+		return errors.New("only WhatsApp 1:1 direct messages are supported; group chats and broadcasts are out of scope")
+	}
+	if ownerUserID != dmChannelID {
+		return errors.New("for WhatsApp direct messages, owner_user_id and dm_channel_id must match")
+	}
+	return nil
+}
+
+func isWhatsAppPhoneNumberID(value string) bool {
+	if len(value) < 5 || len(value) > 32 {
+		return false
+	}
+	for i := range len(value) {
+		if value[i] < '0' || value[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func isWhatsAppWAID(value string) bool {
+	if len(value) < 7 || len(value) > 15 || value[0] < '1' || value[0] > '9' {
+		return false
+	}
+	for i := 1; i < len(value); i++ {
+		if value[i] < '0' || value[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func validateWhatsAppAccessToken(token string) error {
+	if token == "" {
+		return errors.New("bot_token (WhatsApp Cloud API access token) is required")
+	}
+	if len(token) < 20 || len(token) > maxChannelTokenBytes {
+		return errors.New("bot_token (WhatsApp Cloud API access token) must be 20..4096 bytes")
+	}
+	if strings.IndexFunc(token, isForbiddenTokenRune) >= 0 {
+		return errors.New("bot_token contains forbidden characters")
+	}
+	return nil
+}
+
+func validateWhatsAppAppSecret(secret string) error {
+	if secret == "" {
+		return errors.New("signing_secret (Meta App Secret) is required for WhatsApp Cloud bindings")
+	}
+	if len(secret) < 16 || len(secret) > maxSigningSecretBytes {
+		return errors.New("signing_secret (Meta App Secret) must be 16..512 bytes")
+	}
+	if strings.IndexFunc(secret, isForbiddenTokenRune) >= 0 {
+		return errors.New("signing_secret contains forbidden characters")
+	}
+	return nil
+}
+
+func validateTeamsBindingIDs(workspaceID, ownerUserID, dmChannelID string) error {
+	if !isCanonicalUUID(workspaceID) {
+		return errors.New("workspace_id must be an Entra ID tenant UUID (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)")
+	}
+	if !isCanonicalUUID(ownerUserID) {
+		return errors.New("owner_user_id must be an exact Entra/AAD user object ID UUID")
+	}
+	if !isTeamsPersonalConversationID(dmChannelID) {
+		return errors.New("only Microsoft Teams 1:1 personal conversation IDs are supported; team channels and group chats are out of scope")
+	}
+	return nil
+}
+
+func isCanonicalUUID(value string) bool {
+	if len(value) != 36 {
+		return false
+	}
+	for i := range len(value) {
+		c := value[i]
+		if i == 8 || i == 13 || i == 18 || i == 23 {
+			if c != '-' {
+				return false
+			}
+			continue
+		}
+		isHex := (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+		if !isHex {
+			return false
+		}
+	}
+	return true
+}
+
+func isTeamsPersonalConversationID(value string) bool {
+	if len(value) < 3 || len(value) > 128 {
+		return false
+	}
+	if strings.IndexFunc(value, isForbiddenTokenRune) >= 0 {
+		return false
+	}
+	lower := strings.ToLower(value)
+	// Reject Teams channel/group thread conversation IDs explicitly.
+	if strings.Contains(lower, "@thread.tacv2") ||
+		strings.Contains(lower, "@thread.v2") ||
+		strings.Contains(lower, ";messageid=") {
+		return false
+	}
+	return true
+}
+
+func validateTeamsAppID(appID string) error {
+	if appID == "" {
+		return errors.New("app_token (Microsoft Teams Bot Entra App/Client ID) is required")
+	}
+	if !isCanonicalUUID(appID) {
+		return errors.New("app_token must be a Microsoft Entra Bot App/Client ID UUID")
+	}
+	return nil
+}
+
+func validateTeamsClientSecret(secret string) error {
+	if secret == "" {
+		return errors.New("bot_token (Entra client secret) is required for Microsoft Teams bindings")
+	}
+	if len(secret) < 8 || len(secret) > maxChannelTokenBytes {
+		return errors.New("bot_token (Entra client secret) must be 8..4096 bytes")
+	}
+	if strings.IndexFunc(secret, isForbiddenTokenRune) >= 0 {
+		return errors.New("bot_token contains forbidden characters")
+	}
+	return nil
 }
 
 func validateTelegramBindingIDs(workspaceID, ownerUserID, dmChannelID string) error {
@@ -1200,6 +1432,10 @@ func platformFromProto(p turingv1.ChannelPlatform) (string, error) {
 		return repository.ChannelPlatformSlack, nil
 	case turingv1.ChannelPlatform_CHANNEL_PLATFORM_TELEGRAM:
 		return repository.ChannelPlatformTelegram, nil
+	case turingv1.ChannelPlatform_CHANNEL_PLATFORM_WHATSAPP:
+		return repository.ChannelPlatformWhatsApp, nil
+	case turingv1.ChannelPlatform_CHANNEL_PLATFORM_TEAMS:
+		return repository.ChannelPlatformTeams, nil
 	default:
 		return "", status.Error(codes.InvalidArgument, "unsupported channel platform")
 	}
@@ -1211,6 +1447,10 @@ func platformToProto(p string) turingv1.ChannelPlatform {
 		return turingv1.ChannelPlatform_CHANNEL_PLATFORM_SLACK
 	case repository.ChannelPlatformTelegram:
 		return turingv1.ChannelPlatform_CHANNEL_PLATFORM_TELEGRAM
+	case repository.ChannelPlatformWhatsApp:
+		return turingv1.ChannelPlatform_CHANNEL_PLATFORM_WHATSAPP
+	case repository.ChannelPlatformTeams:
+		return turingv1.ChannelPlatform_CHANNEL_PLATFORM_TEAMS
 	default:
 		return turingv1.ChannelPlatform_CHANNEL_PLATFORM_UNSPECIFIED
 	}

@@ -250,6 +250,7 @@ func TestApplyMigrationsRecordsEmbeddedMigrationsInLexicalOrder(t *testing.T) {
 		"0060_provider_capabilities_summaries_and_reminders",
 		"0061_xtools",
 		"0062_skill_proposals",
+		"0063_whatsapp_and_teams_channel_platforms",
 		"0064_xtool_sandbox_tests_and_revisions",
 		"0065_mcp_url_elicitation",
 	}
@@ -1790,6 +1791,208 @@ func TestMigration0054WidensChannelBindingsForTelegramPreservingSlackRows(t *tes
 	}
 	if err := database.QueryRowContext(ctx, `SELECT COUNT(*) FROM channel_deliveries WHERE binding_id = 'chb-slack-1'`).Scan(&deliveryCount); err != nil || deliveryCount != 0 {
 		t.Fatalf("expected cascade delete to remove slack deliveries, count=%d err=%v", deliveryCount, err)
+	}
+}
+
+func TestMigration0063WidensChannelBindingsForWhatsAppAndTeamsPreservingFKsAndTrigger(t *testing.T) {
+	ctx := context.Background()
+	database := databaseBeforeMigration(t, ctx, "0063_whatsapp_and_teams_channel_platforms.sql")
+
+	insertTestSession(t, ctx, database, "sess-slack")
+	insertTestSession(t, ctx, database, "sess-wa")
+	insertTestSession(t, ctx, database, "sess-teams")
+
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO channel_bindings (
+			id, platform, display_name, workspace_id, owner_user_id, dm_channel_id, session_id,
+			app_token_ciphertext, app_token_hint, bot_token_ciphertext, bot_token_hint,
+			status, allow_pointer_fallback, scope_snapshot_json,
+			consent_granted_at, created_at, updated_at
+		) VALUES (
+			'chb-slack-0063', 'slack', 'Slack DM', 'T123', 'U123', 'D123', 'sess-slack',
+			X'010203', '••••1111', X'040506', '••••2222',
+			'active', 1, '{}', '2026-12-30T00:00:00Z', '2026-12-30T00:00:00Z', '2026-12-30T00:00:00Z'
+		)
+	`); err != nil {
+		t.Fatalf("seed slack binding: %v", err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO channel_inbound_events (
+			binding_id, session_id, platform_event_id, run_id, message_id, created_at, expires_at
+		) VALUES (
+			'chb-slack-0063', 'sess-slack', 'Ev63', 'run-63', 'msg-63', '2026-12-30T00:00:00Z', '2027-01-06T00:00:00Z'
+		)
+	`); err != nil {
+		t.Fatalf("seed slack inbound event: %v", err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO channel_deliveries (
+			id, binding_id, session_id, run_id, delivery_key, subject_id, reason,
+			state_version, generation, sequence, status, payload_text, is_pointer_only,
+			attempt_count, max_attempts, next_attempt_at, created_at, updated_at, expires_at
+		) VALUES (
+			'chd-slack-0063', 'chb-slack-0063', 'sess-slack', 'run-63', 'turn:run-63', 'run-63', 'turn_reply',
+			1, 1, 1, 'queued', 'hello before 0063', 0,
+			0, 3, '2026-12-30T00:00:00Z', '2026-12-30T00:00:00Z', '2026-12-30T00:00:00Z', '2027-01-06T00:00:00Z'
+		)
+	`); err != nil {
+		t.Fatalf("seed slack delivery: %v", err)
+	}
+	// Seed 0060 FK references from both reminders and automations.
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO automations (
+			id, name, prompt, schedule_kind, interval_seconds, enabled,
+			result_push_policy, result_channel_binding_id, created_at, updated_at
+		) VALUES (
+			'auto-0063', 'Daily check', 'Check status', 'interval', 3600, 1,
+			'failures_only', 'chb-slack-0063', '2026-12-30T00:00:00Z', '2026-12-30T00:00:00Z'
+		)
+	`); err != nil {
+		t.Fatalf("seed automation referencing channel_bindings: %v", err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO reminders (
+			id, title, body, due_at, due_at_ns, timezone, local_due_wall,
+			status, state_version, last_delivered_version, delivery_status, delivery_reason_code,
+			session_id, automation_id, channel_binding_id, created_at, updated_at
+		) VALUES (
+			'rem-0063', 'Ping me', 'Time to review', '2026-12-31T10:00:00Z', 1798711200000000000, 'UTC', '2026-12-31T10:00',
+			'delivered', 1, 1, 'queued', '',
+			'sess-slack', 'auto-0063', 'chb-slack-0063', '2026-12-30T00:00:00Z', '2026-12-30T00:00:00Z'
+		)
+	`); err != nil {
+		t.Fatalf("seed reminder referencing channel_bindings: %v", err)
+	}
+
+	if err := ApplyMigrations(ctx, database); err != nil {
+		t.Fatalf("ApplyMigrations through 0063: %v", err)
+	}
+
+	// Verify 0060 referencing rows survived untouched (including reminder status/delivery_status).
+	var remBinding, remStatus, remDeliveryStatus, autoBinding string
+	if err := database.QueryRowContext(ctx, `SELECT channel_binding_id, status, delivery_status FROM reminders WHERE id = 'rem-0063'`).Scan(&remBinding, &remStatus, &remDeliveryStatus); err != nil {
+		t.Fatalf("query reminder after 0063: %v", err)
+	}
+	if remBinding != "chb-slack-0063" || remStatus != "delivered" || remDeliveryStatus != "queued" {
+		t.Fatalf("reminder after 0063 = (%q, %q, %q), want (chb-slack-0063, delivered, queued)", remBinding, remStatus, remDeliveryStatus)
+	}
+	if err := database.QueryRowContext(ctx, `SELECT result_channel_binding_id FROM automations WHERE id = 'auto-0063'`).Scan(&autoBinding); err != nil {
+		t.Fatalf("query automation after 0063: %v", err)
+	}
+	if autoBinding != "chb-slack-0063" {
+		t.Fatalf("automation.result_channel_binding_id = %q, want chb-slack-0063", autoBinding)
+	}
+
+	// Verify valid WhatsApp and Teams bindings are accepted.
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO channel_bindings (
+			id, platform, display_name, workspace_id, owner_user_id, dm_channel_id, session_id,
+			app_token_ciphertext, app_token_hint, bot_token_ciphertext, bot_token_hint,
+			signing_secret_ciphertext, signing_secret_hint, status, allow_pointer_fallback,
+			scope_snapshot_json, consent_granted_at, created_at, updated_at
+		) VALUES (
+			'chb-wa-1', 'whatsapp', 'WhatsApp DM', '106540352242922', '15551234567', '15551234567', 'sess-wa',
+			NULL, '', X'0a0b0c', '••••1111',
+			X'0d0e0f', '••••2222', 'active', 1,
+			'{}', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z'
+		)
+	`); err != nil {
+		t.Fatalf("insert whatsapp binding: %v", err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO channel_bindings (
+			id, platform, display_name, workspace_id, owner_user_id, dm_channel_id, session_id,
+			app_token_ciphertext, app_token_hint, bot_token_ciphertext, bot_token_hint,
+			signing_secret_ciphertext, signing_secret_hint, status, allow_pointer_fallback,
+			scope_snapshot_json, consent_granted_at, created_at, updated_at
+		) VALUES (
+			'chb-teams-1', 'teams', 'Teams DM', '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'a:1personalconv', 'sess-teams',
+			X'112233', '••••3333', X'445566', '••••4444',
+			NULL, '', 'active', 1,
+			'{}', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z'
+		)
+	`); err != nil {
+		t.Fatalf("insert teams binding: %v", err)
+	}
+
+	// Verify CHECK constraints reject malformed credential shapes for WhatsApp and Teams.
+	insertTestSession(t, ctx, database, "sess-bad-wa-nosig")
+	insertTestSession(t, ctx, database, "sess-bad-wa-app")
+	insertTestSession(t, ctx, database, "sess-bad-teams-noapp")
+	insertTestSession(t, ctx, database, "sess-bad-teams-sig")
+
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO channel_bindings (
+			id, platform, display_name, workspace_id, owner_user_id, dm_channel_id, session_id,
+			app_token_ciphertext, bot_token_ciphertext, signing_secret_ciphertext, status, allow_pointer_fallback,
+			scope_snapshot_json, consent_granted_at, created_at, updated_at
+		) VALUES (
+			'chb-bad-wa-1', 'whatsapp', 'Bad WA No Sig', '106540352242922', '15550001111', '15550001111', 'sess-bad-wa-nosig',
+			NULL, X'01', NULL, 'active', 1, '{}', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z'
+		)
+	`); err == nil || !strings.Contains(err.Error(), "CHECK constraint failed") {
+		t.Fatalf("expected whatsapp binding without signing_secret to fail CHECK, got %v", err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO channel_bindings (
+			id, platform, display_name, workspace_id, owner_user_id, dm_channel_id, session_id,
+			app_token_ciphertext, bot_token_ciphertext, signing_secret_ciphertext, status, allow_pointer_fallback,
+			scope_snapshot_json, consent_granted_at, created_at, updated_at
+		) VALUES (
+			'chb-bad-wa-2', 'whatsapp', 'Bad WA App', '106540352242922', '15550002222', '15550002222', 'sess-bad-wa-app',
+			X'01', X'02', X'03', 'active', 1, '{}', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z'
+		)
+	`); err == nil || !strings.Contains(err.Error(), "CHECK constraint failed") {
+		t.Fatalf("expected whatsapp binding with app_token to fail CHECK, got %v", err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO channel_bindings (
+			id, platform, display_name, workspace_id, owner_user_id, dm_channel_id, session_id,
+			app_token_ciphertext, bot_token_ciphertext, signing_secret_ciphertext, status, allow_pointer_fallback,
+			scope_snapshot_json, consent_granted_at, created_at, updated_at
+		) VALUES (
+			'chb-bad-teams-1', 'teams', 'Bad Teams No App', '11111111-1111-1111-1111-111111111111', '33333333-3333-3333-3333-333333333333', 'a:1bad1', 'sess-bad-teams-noapp',
+			NULL, X'02', NULL, 'active', 1, '{}', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z'
+		)
+	`); err == nil || !strings.Contains(err.Error(), "CHECK constraint failed") {
+		t.Fatalf("expected teams binding without app_token to fail CHECK, got %v", err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO channel_bindings (
+			id, platform, display_name, workspace_id, owner_user_id, dm_channel_id, session_id,
+			app_token_ciphertext, bot_token_ciphertext, signing_secret_ciphertext, status, allow_pointer_fallback,
+			scope_snapshot_json, consent_granted_at, created_at, updated_at
+		) VALUES (
+			'chb-bad-teams-2', 'teams', 'Bad Teams Sig', '11111111-1111-1111-1111-111111111111', '44444444-4444-4444-4444-444444444444', 'a:1bad2', 'sess-bad-teams-sig',
+			X'01', X'02', X'03', 'active', 1, '{}', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z'
+		)
+	`); err == nil || !strings.Contains(err.Error(), "CHECK constraint failed") {
+		t.Fatalf("expected teams binding with signing_secret to fail CHECK, got %v", err)
+	}
+
+	// Verify recreated trigger and ON DELETE SET NULL work after deleting the binding.
+	if _, err := database.ExecContext(ctx, `DELETE FROM channel_bindings WHERE id = 'chb-slack-0063'`); err != nil {
+		t.Fatalf("delete slack binding after 0063: %v", err)
+	}
+	var remBindingAfter, autoBindingAfter sql.NullString
+	var remReason string
+	if err := database.QueryRowContext(ctx, `SELECT channel_binding_id, status, delivery_status, delivery_reason_code FROM reminders WHERE id = 'rem-0063'`).Scan(&remBindingAfter, &remStatus, &remDeliveryStatus, &remReason); err != nil {
+		t.Fatalf("query reminder after binding delete: %v", err)
+	}
+	if remBindingAfter.Valid || remStatus != "due" || remDeliveryStatus != "missed" || remReason != "channel_binding_deleted" {
+		t.Fatalf("reminder after binding delete = (valid=%v, status=%q, delivery=%q, reason=%q), want (false, due, missed, channel_binding_deleted)",
+			remBindingAfter.Valid, remStatus, remDeliveryStatus, remReason)
+	}
+	if err := database.QueryRowContext(ctx, `SELECT result_channel_binding_id FROM automations WHERE id = 'auto-0063'`).Scan(&autoBindingAfter); err != nil {
+		t.Fatalf("query automation after binding delete: %v", err)
+	}
+	if autoBindingAfter.Valid {
+		t.Fatalf("expected automation.result_channel_binding_id to become NULL on binding delete, got %q", autoBindingAfter.String)
+	}
+
+	// Verify database invariants (including PRAGMA foreign_key_check).
+	if report, err := VerifyDatabaseInvariants(ctx, database); err != nil || !report.Passed {
+		t.Fatalf("VerifyDatabaseInvariants failed: report=%+v err=%v", report, err)
 	}
 }
 

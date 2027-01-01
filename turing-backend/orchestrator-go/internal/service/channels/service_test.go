@@ -709,3 +709,176 @@ func TestTelegramChannelBindingValidationRotationAndMultiListenerCallbacks(t *te
 		t.Fatalf("remote-routed telegram turn = %+v, err=%v, want remote_model_requires_native_consent", blocked, err)
 	}
 }
+
+func TestWhatsAppAndTeamsBindingValidationIngestAndRotation(t *testing.T) {
+	ctx := context.Background()
+	srv, repo, database, _ := newTestChannelServer(t, Options{})
+
+	// WhatsApp refuses missing app secret, unexpected app_token, and mismatched DM IDs.
+	if _, err := srv.CreateChannelBinding(ctx, &turingv1.CreateChannelBindingRequest{
+		Platform:            turingv1.ChannelPlatform_CHANNEL_PLATFORM_WHATSAPP,
+		DisplayName:         "Bad WA",
+		WorkspaceId:         "106540352242922",
+		OwnerUserId:         "15551234567",
+		DmChannelId:         "15551234567",
+		BotToken:            "EAAGm0PX4ZCpsBA1234567890abcdef",
+		ConsentAcknowledged: true,
+	}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("whatsapp missing signing_secret = %v, want InvalidArgument", err)
+	}
+	if _, err := srv.CreateChannelBinding(ctx, &turingv1.CreateChannelBindingRequest{
+		Platform:            turingv1.ChannelPlatform_CHANNEL_PLATFORM_WHATSAPP,
+		DisplayName:         "Bad WA App",
+		WorkspaceId:         "106540352242922",
+		OwnerUserId:         "15551234567",
+		DmChannelId:         "15551234567",
+		AppToken:            "unexpected",
+		BotToken:            "EAAGm0PX4ZCpsBA1234567890abcdef",
+		SigningSecret:       "meta-app-secret-1234567890",
+		ConsentAcknowledged: true,
+	}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("whatsapp with app_token = %v, want InvalidArgument", err)
+	}
+
+	waBinding, err := srv.CreateChannelBinding(ctx, &turingv1.CreateChannelBindingRequest{
+		Platform:            turingv1.ChannelPlatform_CHANNEL_PLATFORM_WHATSAPP,
+		DisplayName:         "Owner WhatsApp",
+		WorkspaceId:         "106540352242922",
+		OwnerUserId:         "15551234567",
+		DmChannelId:         "15551234567",
+		BotToken:            "EAAGm0PX4ZCpsBA1234567890abcdef",
+		SigningSecret:       "meta-app-secret-1234567890",
+		ConsentAcknowledged: true,
+	})
+	if err != nil {
+		t.Fatalf("create whatsapp binding: %v", err)
+	}
+	if waBinding.GetPlatform() != turingv1.ChannelPlatform_CHANNEL_PLATFORM_WHATSAPP || waBinding.GetSigningSecretHint() == "" {
+		t.Fatalf("whatsapp binding = %+v", waBinding)
+	}
+
+	// Unknown WhatsApp number runs NO model and stores NO content.
+	waRejected, err := srv.IngestChannelEvent(ctx, &turingv1.IngestChannelEventRequest{
+		Platform:        turingv1.ChannelPlatform_CHANNEL_PLATFORM_WHATSAPP,
+		WorkspaceId:     "106540352242922",
+		SenderUserId:    "15559998888",
+		ChannelId:       "15559998888",
+		ChannelType:     "dm",
+		PlatformEventId: "wamid.unknown",
+		MessageText:     "STRANGER_WHATSAPP_MESSAGE",
+	})
+	if err != nil || waRejected.GetStatus() != turingv1.ChannelInboundStatus_CHANNEL_INBOUND_STATUS_REJECTED || waRejected.GetRejectionReason() != "unbound_sender_or_channel" {
+		t.Fatalf("unknown whatsapp sender = %+v err=%v", waRejected, err)
+	}
+	var msgCount int
+	if err := database.QueryRowContext(ctx, `SELECT COUNT(*) FROM messages WHERE content LIKE '%STRANGER_WHATSAPP_MESSAGE%'`).Scan(&msgCount); err != nil || msgCount != 0 {
+		t.Fatalf("unknown whatsapp message stored: count=%d err=%v", msgCount, err)
+	}
+
+	// Bound WhatsApp owner DM enqueues once and deduplicates retries.
+	waOK, err := srv.IngestChannelEvent(ctx, &turingv1.IngestChannelEventRequest{
+		Platform:        turingv1.ChannelPlatform_CHANNEL_PLATFORM_WHATSAPP,
+		WorkspaceId:     "106540352242922",
+		SenderUserId:    "15551234567",
+		ChannelId:       "15551234567",
+		ChannelType:     "dm",
+		PlatformEventId: "wamid.owner1",
+		MessageText:     "Hello via WhatsApp",
+	})
+	if err != nil || waOK.GetStatus() != turingv1.ChannelInboundStatus_CHANNEL_INBOUND_STATUS_ENQUEUED {
+		t.Fatalf("bound whatsapp ingest = %+v err=%v", waOK, err)
+	}
+	waDup, err := srv.IngestChannelEvent(ctx, &turingv1.IngestChannelEventRequest{
+		Platform:        turingv1.ChannelPlatform_CHANNEL_PLATFORM_WHATSAPP,
+		WorkspaceId:     "106540352242922",
+		SenderUserId:    "15551234567",
+		ChannelId:       "15551234567",
+		ChannelType:     "dm",
+		PlatformEventId: "wamid.owner1",
+		MessageText:     "Hello via WhatsApp",
+	})
+	if err != nil || waDup.GetStatus() != turingv1.ChannelInboundStatus_CHANNEL_INBOUND_STATUS_DUPLICATE {
+		t.Fatalf("duplicate whatsapp ingest = %+v err=%v", waDup, err)
+	}
+	if _, found, err := repo.LatestChannelInboundEventTime(ctx, waBinding.GetBindingId()); err != nil || !found {
+		t.Fatalf("LatestChannelInboundEventTime found=%v err=%v", found, err)
+	}
+
+	// Rotate WhatsApp tokens cleanly.
+	waRotated, err := srv.RotateChannelBindingTokens(ctx, &turingv1.RotateChannelBindingTokensRequest{
+		BindingId:     waBinding.GetBindingId(),
+		BotToken:      "EAAGm0PX4ZCpsBA9999999999zzzz",
+		SigningSecret: "meta-app-secret-rotated-9999",
+	})
+	if err != nil || !strings.HasSuffix(waRotated.GetBotTokenHint(), "zzzz") || !strings.HasSuffix(waRotated.GetSigningSecretHint(), "9999") {
+		t.Fatalf("whatsapp rotate = %+v err=%v", waRotated, err)
+	}
+
+	// Teams refuses channel thread IDs (@thread.tacv2) and signing secrets.
+	if _, err := srv.CreateChannelBinding(ctx, &turingv1.CreateChannelBindingRequest{
+		Platform:            turingv1.ChannelPlatform_CHANNEL_PLATFORM_TEAMS,
+		DisplayName:         "Bad Teams Channel",
+		WorkspaceId:         "11111111-1111-1111-1111-111111111111",
+		OwnerUserId:         "22222222-2222-2222-2222-222222222222",
+		DmChannelId:         "19:abc123@thread.tacv2",
+		AppToken:            "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+		BotToken:            "entra-client-secret-123456",
+		ConsentAcknowledged: true,
+	}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("teams channel thread id = %v, want InvalidArgument", err)
+	}
+
+	teamsBinding, err := srv.CreateChannelBinding(ctx, &turingv1.CreateChannelBindingRequest{
+		Platform:            turingv1.ChannelPlatform_CHANNEL_PLATFORM_TEAMS,
+		DisplayName:         "Owner Teams DM",
+		WorkspaceId:         "11111111-1111-1111-1111-111111111111",
+		OwnerUserId:         "22222222-2222-2222-2222-222222222222",
+		DmChannelId:         "a:1personalconversationid",
+		AppToken:            "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE",
+		BotToken:            "entra-client-secret-123456",
+		ConsentAcknowledged: true,
+	})
+	if err != nil {
+		t.Fatalf("create teams binding: %v", err)
+	}
+
+	// Teams channel/group event runs NO model and stores NO content.
+	teamsGroup, err := srv.IngestChannelEvent(ctx, &turingv1.IngestChannelEventRequest{
+		Platform:        turingv1.ChannelPlatform_CHANNEL_PLATFORM_TEAMS,
+		WorkspaceId:     "11111111-1111-1111-1111-111111111111",
+		SenderUserId:    "22222222-2222-2222-2222-222222222222",
+		ChannelId:       "a:1personalconversationid",
+		ChannelType:     "channel",
+		PlatformEventId: "act-group-1",
+		MessageText:     "TEAMS_CHANNEL_NOISE_999",
+	})
+	if err != nil || teamsGroup.GetRejectionReason() != "group_chat_not_allowed" {
+		t.Fatalf("teams channel event = %+v err=%v", teamsGroup, err)
+	}
+	if err := database.QueryRowContext(ctx, `SELECT COUNT(*) FROM messages WHERE content LIKE '%TEAMS_CHANNEL_NOISE_999%'`).Scan(&msgCount); err != nil || msgCount != 0 {
+		t.Fatalf("teams channel noise stored: count=%d err=%v", msgCount, err)
+	}
+
+	// Bound Teams 1:1 personal DM enqueues with normalized UUIDs.
+	teamsOK, err := srv.IngestChannelEvent(ctx, &turingv1.IngestChannelEventRequest{
+		Platform:        turingv1.ChannelPlatform_CHANNEL_PLATFORM_TEAMS,
+		WorkspaceId:     "11111111-1111-1111-1111-111111111111",
+		SenderUserId:    "22222222-2222-2222-2222-222222222222",
+		ChannelId:       "a:1personalconversationid",
+		ChannelType:     "personal",
+		PlatformEventId: "act-personal-1",
+		MessageText:     "Hello via Teams",
+	})
+	if err != nil || teamsOK.GetStatus() != turingv1.ChannelInboundStatus_CHANNEL_INBOUND_STATUS_ENQUEUED {
+		t.Fatalf("bound teams ingest = %+v err=%v", teamsOK, err)
+	}
+
+	// Rotate Teams Entra client secret cleanly.
+	teamsRotated, err := srv.RotateChannelBindingTokens(ctx, &turingv1.RotateChannelBindingTokensRequest{
+		BindingId: teamsBinding.GetBindingId(),
+		BotToken:  "entra-client-secret-rotated-7777",
+	})
+	if err != nil || !strings.HasSuffix(teamsRotated.GetBotTokenHint(), "7777") {
+		t.Fatalf("teams rotate = %+v err=%v", teamsRotated, err)
+	}
+}

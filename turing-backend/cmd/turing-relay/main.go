@@ -62,6 +62,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, onListen 
 		return runRevokePeer(ctx, args[1:], stdout, stderr)
 	case "edge-proxy":
 		return runEdgeProxy(ctx, args[1:], stdout, stderr, onListen)
+	case "webhook-ingress":
+		return runWebhookIngress(ctx, args[1:], stdout, stderr, onListen)
 	case "-h", "--help", "help":
 		printUsage(stdout)
 		return 0
@@ -84,6 +86,7 @@ func printUsage(w io.Writer) {
 	_, _ = fmt.Fprintln(w, "  turing-relay register-peer --relay <url> --hub-key-file <path> --peer-id <id> --peer-ed25519-pub <b64> [--expires-at <RFC3339>]")
 	_, _ = fmt.Fprintln(w, "  turing-relay revoke-peer --relay <url> --hub-key-file <path> --peer-id <id>")
 	_, _ = fmt.Fprintln(w, "  turing-relay edge-proxy --relay <url> --peer-key-file <path> --hub-pub-file <path> [--target mcp|a2a|both] [flags]")
+	_, _ = fmt.Fprintln(w, "  turing-relay webhook-ingress --relay <url> --peer-key-file <path> --hub-pub-file <path> [vendor flags]")
 }
 
 func buildHubClient(relayURL, hubKeyFile string, allowInsecureLoopback bool) (*blindrelay.Client, error) {

@@ -419,6 +419,26 @@ void main() {
         ChannelPlatform.telegram,
       );
       expect(
+        GrpcMappers.channelPlatformToProto(ChannelPlatform.whatsapp),
+        channelpb.ChannelPlatform.CHANNEL_PLATFORM_WHATSAPP,
+      );
+      expect(
+        GrpcMappers.channelPlatformToModel(
+          channelpb.ChannelPlatform.CHANNEL_PLATFORM_WHATSAPP,
+        ),
+        ChannelPlatform.whatsapp,
+      );
+      expect(
+        GrpcMappers.channelPlatformToProto(ChannelPlatform.teams),
+        channelpb.ChannelPlatform.CHANNEL_PLATFORM_TEAMS,
+      );
+      expect(
+        GrpcMappers.channelPlatformToModel(
+          channelpb.ChannelPlatform.CHANNEL_PLATFORM_TEAMS,
+        ),
+        ChannelPlatform.teams,
+      );
+      expect(
         GrpcMappers.channelPlatformToProto(ChannelPlatform.unknown),
         channelpb.ChannelPlatform.CHANNEL_PLATFORM_UNSPECIFIED,
       );

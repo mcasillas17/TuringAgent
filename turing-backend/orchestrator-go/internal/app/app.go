@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -35,7 +36,9 @@ import (
 	automationsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/automations"
 	channelsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/channels"
 	slackadapter "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/channels/slack"
+	teamsadapter "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/channels/teams"
 	telegramadapter "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/channels/telegram"
+	whatsappadapter "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/channels/whatsapp"
 	chatsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/chat"
 	dbsecuritysvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/dbsecurity"
 	devicesvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/devices"
@@ -87,6 +90,20 @@ var telegramAdapterOptions = func() telegramadapter.Options {
 	return telegramadapter.Options{}
 }
 
+// whatsAppAdapterOptions builds Options for the WhatsApp Cloud DM adapter.
+// Tests override this hook to inject an httptest server instead of dialing
+// graph.facebook.com.
+var whatsAppAdapterOptions = func() whatsappadapter.Options {
+	return whatsappadapter.Options{}
+}
+
+// teamsAdapterOptions builds Options for the Microsoft Teams DM adapter.
+// Tests override this hook to inject an httptest server and static JWKS
+// instead of dialing login.microsoftonline.com / Bot Framework.
+var teamsAdapterOptions = func() teamsadapter.Options {
+	return teamsadapter.Options{}
+}
+
 // blindRelayOptions builds test-overridable Options overrides (HTTPClient,
 // backoff/poll timing, clock) for the blind-relay hub bridge. Production code
 // uses the default empty options (strict HTTPS + NoRedirectClient).
@@ -115,6 +132,8 @@ type App struct {
 	ChannelService          *channelsvc.Server
 	SlackAdapter            *slackadapter.Adapter
 	TelegramAdapter         *telegramadapter.Adapter
+	WhatsAppAdapter         *whatsappadapter.Adapter
+	TeamsAdapter            *teamsadapter.Adapter
 	RelayBridge             *relaybridgesvc.Bridge
 	A2AService              *a2asvc.Server
 	SessionService          *sessionsvc.Server
@@ -1015,6 +1034,24 @@ func New(cfg config.Config) (*App, error) {
 			application.TelegramAdapter = tgAdapter
 			tgAdapter.Start(context.Background())
 		}
+		if cfg.WhatsAppEnabled && application.WhatsAppAdapter == nil {
+			waOpts := whatsAppAdapterOptions()
+			if waOpts.OnAttentionChanged == nil {
+				waOpts.OnAttentionChanged = eventBus.PublishAttentionChanged
+			}
+			waAdapter := whatsappadapter.NewAdapter(repo, integrationSealer, channelsvc.NewInternalServer(channelService), waOpts)
+			channelService.AddOnBindingChanged(waAdapter.Refresh)
+			channelService.AddOnDeliveryEnqueued(waAdapter.Refresh)
+			application.WhatsAppAdapter = waAdapter
+			waAdapter.Start(context.Background())
+		}
+		if cfg.TeamsEnabled && application.TeamsAdapter == nil {
+			teamsAdapter := teamsadapter.NewAdapter(repo, integrationSealer, channelsvc.NewInternalServer(channelService), teamsAdapterOptions())
+			channelService.AddOnBindingChanged(teamsAdapter.Refresh)
+			channelService.AddOnDeliveryEnqueued(teamsAdapter.Refresh)
+			application.TeamsAdapter = teamsAdapter
+			teamsAdapter.Start(context.Background())
+		}
 		if cfg.MCPServerEnabled {
 			inboundMCPService.StartPublisher(context.Background())
 		}
@@ -1042,6 +1079,10 @@ func New(cfg config.Config) (*App, error) {
 		application.SlackAdapter = nil
 		tgAd := application.TelegramAdapter
 		application.TelegramAdapter = nil
+		waAd := application.WhatsAppAdapter
+		application.WhatsAppAdapter = nil
+		teamsAd := application.TeamsAdapter
+		application.TeamsAdapter = nil
 		application.loopsMu.Unlock()
 
 		memoryService.StopPostRunExtractor()
@@ -1051,6 +1092,12 @@ func New(cfg config.Config) (*App, error) {
 		}
 		if tgAd != nil {
 			tgAd.Stop()
+		}
+		if waAd != nil {
+			waAd.Stop()
+		}
+		if teamsAd != nil {
+			teamsAd.Stop()
 		}
 		channelService.StopWatcher()
 		watchService.Pause()
@@ -1328,6 +1375,35 @@ func New(cfg config.Config) (*App, error) {
 		}
 		if cfg.InboundA2AEnabled {
 			bridgeOpts.A2AHandler = dbSecurityService.HTTPGateMiddleware(inboundA2AService.Handler())
+		}
+		if cfg.WhatsAppEnabled || cfg.TeamsEnabled {
+			bridgeOpts.WebhookHandler = dbSecurityService.HTTPGateMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if application == nil {
+					w.Header().Set("Content-Type", "application/json; charset=utf-8")
+					w.WriteHeader(http.StatusServiceUnavailable)
+					_, _ = w.Write([]byte(`{"error":"target_disabled"}`))
+					return
+				}
+				application.loopsMu.Lock()
+				waAd := application.WhatsAppAdapter
+				teamsAd := application.TeamsAdapter
+				application.loopsMu.Unlock()
+				switch r.URL.Path {
+				case "/webhooks/whatsapp":
+					if waAd != nil {
+						waAd.WebhookHandler().ServeHTTP(w, r)
+						return
+					}
+				case "/webhooks/teams":
+					if teamsAd != nil {
+						teamsAd.WebhookHandler().ServeHTTP(w, r)
+						return
+					}
+				}
+				w.Header().Set("Content-Type", "application/json; charset=utf-8")
+				w.WriteHeader(http.StatusServiceUnavailable)
+				_, _ = w.Write([]byte(`{"error":"target_disabled"}`))
+			}))
 		}
 		if bridgeOpts.PollInterval <= 0 && cfg.BlindRelayPollIntervalMS > 0 {
 			bridgeOpts.PollInterval = time.Duration(cfg.BlindRelayPollIntervalMS) * time.Millisecond

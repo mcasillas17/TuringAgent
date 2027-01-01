@@ -181,6 +181,8 @@ var table = []Key{
 	wiring("TURING_CHANNEL_GATEWAY_TOKEN", Secret),
 	wiring("TURING_SLACK_SOCKET_MODE_ENABLED", Boolean),
 	wiring("TURING_TELEGRAM_POLLING_ENABLED", Boolean),
+	wiring("TURING_WHATSAPP_ENABLED", Boolean),
+	wiring("TURING_TEAMS_ENABLED", Boolean),
 	wiring("TURING_VOICE_STT_URL", URL),
 	wiring("TURING_VOICE_STT_MODEL", Text),
 	wiring("TURING_VOICE_TTS_URL", URL),

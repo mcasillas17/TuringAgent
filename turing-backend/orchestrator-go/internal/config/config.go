@@ -310,6 +310,16 @@ type Config struct {
 	// false; no inbound webhook listener). Requires TURING_INTEGRATION_KEY to
 	// unseal binding tokens.
 	TelegramPollingEnabled bool
+	// WhatsAppEnabled starts the opt-in WhatsApp Cloud DM adapter inside the
+	// orchestrator (CHN-WA-001; default false; zero public webhook port —
+	// inbound webhooks arrive strictly via the paired blind relay). Requires
+	// TURING_INTEGRATION_KEY to unseal binding tokens.
+	WhatsAppEnabled bool
+	// TeamsEnabled starts the opt-in Microsoft Teams Bot Framework DM adapter
+	// inside the orchestrator (CHN-TEAMS-001; default false; zero public
+	// webhook port — inbound activities arrive strictly via the paired blind
+	// relay). Requires TURING_INTEGRATION_KEY to unseal binding tokens.
+	TeamsEnabled bool
 	// LocalVisionEnabled and OpenAIVisionEnabled declare vision support for
 	// legacy/fallback model capability descriptors (MOD-002; default false).
 	LocalVisionEnabled  bool
@@ -580,6 +590,14 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	whatsAppEnabled, err := boolValue("TURING_WHATSAPP_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
+	teamsEnabled, err := boolValue("TURING_TEAMS_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
 	blindRelayEnabled, err := boolValue("TURING_BLIND_RELAY_ENABLED", false)
 	if err != nil {
 		return Config{}, err
@@ -646,6 +664,12 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	}
 	if telegramPollingEnabled && integrationKey == "" {
 		return Config{}, errors.New("TURING_TELEGRAM_POLLING_ENABLED requires TURING_INTEGRATION_KEY")
+	}
+	if whatsAppEnabled && integrationKey == "" {
+		return Config{}, errors.New("TURING_WHATSAPP_ENABLED requires TURING_INTEGRATION_KEY")
+	}
+	if teamsEnabled && integrationKey == "" {
+		return Config{}, errors.New("TURING_TEAMS_ENABLED requires TURING_INTEGRATION_KEY")
 	}
 	if integrationKey != "" {
 		if _, err := secretbox.ParseKey(integrationKey); err != nil {
@@ -1144,6 +1168,8 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		InboundA2AAllowedOrigins:    inboundA2AAllowedOrigins,
 		SlackSocketModeEnabled:      slackSocketModeEnabled,
 		TelegramPollingEnabled:      telegramPollingEnabled,
+		WhatsAppEnabled:             whatsAppEnabled,
+		TeamsEnabled:                teamsEnabled,
 		LocalVisionEnabled:          localVisionEnabled,
 		OpenAIVisionEnabled:         openAIVisionEnabled,
 		VoiceSTTURL:                 voiceSTTURL,

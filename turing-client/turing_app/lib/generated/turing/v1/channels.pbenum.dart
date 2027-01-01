@@ -14,7 +14,8 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
-/// Supported direct-message channel platforms (CHN-000, CHN-SL-001, CHN-TG-001).
+/// Supported direct-message channel platforms (CHN-000, CHN-SL-001, CHN-TG-001,
+/// CHN-WA-001, CHN-TEAMS-001).
 class ChannelPlatform extends $pb.ProtobufEnum {
   static const ChannelPlatform CHANNEL_PLATFORM_UNSPECIFIED = ChannelPlatform._(
       0, _omitEnumNames ? '' : 'CHANNEL_PLATFORM_UNSPECIFIED');
@@ -22,15 +23,21 @@ class ChannelPlatform extends $pb.ProtobufEnum {
       ChannelPlatform._(1, _omitEnumNames ? '' : 'CHANNEL_PLATFORM_SLACK');
   static const ChannelPlatform CHANNEL_PLATFORM_TELEGRAM =
       ChannelPlatform._(2, _omitEnumNames ? '' : 'CHANNEL_PLATFORM_TELEGRAM');
+  static const ChannelPlatform CHANNEL_PLATFORM_WHATSAPP =
+      ChannelPlatform._(3, _omitEnumNames ? '' : 'CHANNEL_PLATFORM_WHATSAPP');
+  static const ChannelPlatform CHANNEL_PLATFORM_TEAMS =
+      ChannelPlatform._(4, _omitEnumNames ? '' : 'CHANNEL_PLATFORM_TEAMS');
 
   static const $core.List<ChannelPlatform> values = <ChannelPlatform>[
     CHANNEL_PLATFORM_UNSPECIFIED,
     CHANNEL_PLATFORM_SLACK,
     CHANNEL_PLATFORM_TELEGRAM,
+    CHANNEL_PLATFORM_WHATSAPP,
+    CHANNEL_PLATFORM_TEAMS,
   ];
 
   static final $core.List<ChannelPlatform?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 2);
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
   static ChannelPlatform? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

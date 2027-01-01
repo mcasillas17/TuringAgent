@@ -46,6 +46,9 @@ const (
 	defaultMaxConcurrentCalls = 8
 	defaultMaxBusyResponses   = 4
 	defaultAuditTimeout       = 2 * time.Second
+	defaultWebhookQueueDepth  = 64
+	defaultWebhookRetryDelay  = 100 * time.Millisecond
+	maxWebhookRetryDelay      = 1 * time.Second
 )
 
 type AuditRecorder interface {
@@ -61,6 +64,7 @@ type Options struct {
 	PeersFile             string
 	MCPHandler            http.Handler
 	A2AHandler            http.Handler
+	WebhookHandler        http.Handler
 	GRPCDispatcher        *UnaryGRPCDispatcher
 	Audit                 AuditRecorder
 	HTTPClient            *http.Client
@@ -75,6 +79,7 @@ type Options struct {
 	OutageThreshold       int
 	MaxConcurrentCalls    int
 	MaxPerPeerCalls       int
+	WebhookRetryDelay     time.Duration
 	Now                   func() time.Time
 }
 
@@ -90,27 +95,32 @@ const (
 // Bridge polls a configured blind relay and forwards verified E2E-encrypted
 // requests to local orchestrator handlers.
 type Bridge struct {
-	client          *blindrelay.Client
-	hubIdentity     *blindrelay.Identity
-	hubID           string
-	relayHost       string
-	peersFile       string
-	mcpHandler      http.Handler
-	a2aHandler      http.Handler
-	grpcDispatcher  *UnaryGRPCDispatcher
-	audit           AuditRecorder
-	pollInterval    time.Duration
-	requestTimeout  time.Duration
-	sendTimeout     time.Duration
-	envelopeTTL     time.Duration
-	maxPayloadBytes int
-	maxPerPeerCalls int
-	now             func() time.Time
-	sem             chan struct{}
-	busySem         chan struct{}
+	client            *blindrelay.Client
+	hubIdentity       *blindrelay.Identity
+	hubID             string
+	relayHost         string
+	peersFile         string
+	mcpHandler        http.Handler
+	a2aHandler        http.Handler
+	webhookHandler    http.Handler
+	grpcDispatcher    *UnaryGRPCDispatcher
+	audit             AuditRecorder
+	pollInterval      time.Duration
+	requestTimeout    time.Duration
+	sendTimeout       time.Duration
+	envelopeTTL       time.Duration
+	maxPayloadBytes   int
+	maxPerPeerCalls   int
+	webhookRetryDelay time.Duration
+	now               func() time.Time
+	sem               chan struct{}
+	busySem           chan struct{}
 
 	inflightMu      sync.Mutex
 	perPeerInflight map[string]int
+
+	webhookMu     sync.Mutex
+	webhookQueues map[string]*peerWebhookQueue
 
 	peersMu          sync.RWMutex
 	peers            map[string]blindrelay.ParsedPeer
@@ -233,32 +243,40 @@ func New(opts Options) (*Bridge, error) {
 		}
 	}
 
+	webhookRetryDelay := opts.WebhookRetryDelay
+	if webhookRetryDelay <= 0 {
+		webhookRetryDelay = defaultWebhookRetryDelay
+	}
+
 	return &Bridge{
-		client:           client,
-		hubIdentity:      opts.HubIdentity,
-		hubID:            opts.HubIdentity.ID,
-		relayHost:        strings.ToLower(parsedURL.Host),
-		peersFile:        strings.TrimSpace(opts.PeersFile),
-		mcpHandler:       opts.MCPHandler,
-		a2aHandler:       opts.A2AHandler,
-		grpcDispatcher:   opts.GRPCDispatcher,
-		audit:            opts.Audit,
-		pollInterval:     pollInterval,
-		requestTimeout:   reqTimeout,
-		sendTimeout:      sendTimeout,
-		envelopeTTL:      envTTL,
-		maxPayloadBytes:  maxPayload,
-		maxPerPeerCalls:  maxPerPeer,
-		now:              nowFn,
-		sem:              make(chan struct{}, maxConcurrent),
-		busySem:          make(chan struct{}, defaultMaxBusyResponses),
-		perPeerInflight:  make(map[string]int),
-		peers:            peersMap,
-		revokedSticky:    revokedSticky,
-		peersFileModTime: peersModTime,
-		peersFileSize:    peersSize,
-		peersFileLoaded:  peersLoaded,
-		lastConnectState: blindrelay.StateUnknown,
+		client:            client,
+		hubIdentity:       opts.HubIdentity,
+		hubID:             opts.HubIdentity.ID,
+		relayHost:         strings.ToLower(parsedURL.Host),
+		peersFile:         strings.TrimSpace(opts.PeersFile),
+		mcpHandler:        opts.MCPHandler,
+		a2aHandler:        opts.A2AHandler,
+		webhookHandler:    opts.WebhookHandler,
+		grpcDispatcher:    opts.GRPCDispatcher,
+		audit:             opts.Audit,
+		pollInterval:      pollInterval,
+		requestTimeout:    reqTimeout,
+		sendTimeout:       sendTimeout,
+		envelopeTTL:       envTTL,
+		maxPayloadBytes:   maxPayload,
+		maxPerPeerCalls:   maxPerPeer,
+		webhookRetryDelay: webhookRetryDelay,
+		now:               nowFn,
+		sem:               make(chan struct{}, maxConcurrent),
+		busySem:           make(chan struct{}, defaultMaxBusyResponses),
+		perPeerInflight:   make(map[string]int),
+		webhookQueues:     make(map[string]*peerWebhookQueue),
+		peers:             peersMap,
+		revokedSticky:     revokedSticky,
+		peersFileModTime:  peersModTime,
+		peersFileSize:     peersSize,
+		peersFileLoaded:   peersLoaded,
+		lastConnectState:  blindrelay.StateUnknown,
 	}, nil
 }
 
@@ -574,6 +592,14 @@ func (b *Bridge) dispatchBatch(ctx context.Context, msgs []blindrelay.ReceivedMe
 		if ctx.Err() != nil {
 			return
 		}
+		// One-way webhook-ingress envelopes have already been acknowledged with
+		// HTTP 200 to the vendor and removed from the blind relay; route them
+		// through a per-peer FIFO queue rather than dropping bursts on hub_busy
+		// or reordering consecutive DMs.
+		if isWebhookRequestEnvelope(msg.Plaintext) {
+			b.enqueueWebhookMessage(ctx, msg)
+			continue
+		}
 		if !b.tryAcquireDispatchSlot(msg.SenderID) {
 			b.rejectBusyMessage(ctx, msg)
 			continue
@@ -585,6 +611,65 @@ func (b *Bridge) dispatchBatch(ctx context.Context, msgs []blindrelay.ReceivedMe
 			defer b.releaseDispatchSlot(m.SenderID)
 			b.handleReceivedMessage(ctx, m)
 		}()
+	}
+}
+
+type peerWebhookQueue struct {
+	items []blindrelay.ReceivedMessage
+	space chan struct{}
+}
+
+func (b *Bridge) enqueueWebhookMessage(ctx context.Context, msg blindrelay.ReceivedMessage) {
+	for {
+		b.webhookMu.Lock()
+		q, ok := b.webhookQueues[msg.SenderID]
+		if !ok {
+			q = &peerWebhookQueue{
+				items: []blindrelay.ReceivedMessage{msg},
+				space: make(chan struct{}, 1),
+			}
+			b.webhookQueues[msg.SenderID] = q
+			b.wg.Add(1)
+			go b.drainWebhookQueue(ctx, msg.SenderID, q)
+			b.webhookMu.Unlock()
+			return
+		}
+		if len(q.items) < defaultWebhookQueueDepth {
+			q.items = append(q.items, msg)
+			b.webhookMu.Unlock()
+			return
+		}
+		spaceCh := q.space
+		b.webhookMu.Unlock()
+
+		// Backpressure: wait until the FIFO worker frees a slot rather than
+		// dropping a vendor-acknowledged webhook envelope.
+		select {
+		case <-ctx.Done():
+			return
+		case <-spaceCh:
+		}
+	}
+}
+
+func (b *Bridge) drainWebhookQueue(ctx context.Context, senderID string, q *peerWebhookQueue) {
+	defer b.wg.Done()
+	for {
+		b.webhookMu.Lock()
+		if len(q.items) == 0 || ctx.Err() != nil {
+			delete(b.webhookQueues, senderID)
+			b.webhookMu.Unlock()
+			return
+		}
+		item := q.items[0]
+		q.items = q.items[1:]
+		select {
+		case q.space <- struct{}{}:
+		default:
+		}
+		b.webhookMu.Unlock()
+
+		b.handleReceivedMessage(ctx, item)
 	}
 }
 

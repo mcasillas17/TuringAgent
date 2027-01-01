@@ -184,7 +184,9 @@ void main() {
         // Honest third-party custody notice (never claims E2E encryption).
         expect(find.byKey(const Key('channelsCustodyNotice')), findsOneWidget);
         expect(
-          find.textContaining('never claims end-to-end encryption over Slack'),
+          find.textContaining(
+            'never claims consumer end-to-end encryption over any third-party messaging platform',
+          ),
           findsOneWidget,
         );
 
@@ -359,7 +361,10 @@ void main() {
         );
 
         await _pumpOnIntegrationsPage(tester, _UnsupportedChannelsApi());
-        expect(find.text('Channels (Slack & Telegram)'), findsNothing);
+        expect(
+          find.text('Channels (Slack, Telegram, WhatsApp & Teams)'),
+          findsNothing,
+        );
         expect(find.text('Could not load channel bindings'), findsNothing);
       },
     );
@@ -1009,6 +1014,248 @@ void main() {
         await tester.tap(find.byKey(const Key('channelsConfirmRevoke')));
         await tester.pumpAndSettle();
         expect(api.revokedBindingIds, ['chb_tg']);
+      },
+    );
+
+    testWidgets(
+      'creates, rotates, revokes WhatsApp Cloud DM binding with honest Meta custody disclaimer and delivery ledger',
+      (tester) async {
+        const waAccessToken = 'EAAGm0PX4ZCpsBA_WHATSAPP_ACCESS_1234';
+        const waAppSecret = 'meta-whatsapp-app-secret-5678';
+        final api = _ChannelsApi(
+          deliveries: [
+            ChannelDelivery(
+              deliveryId: 'chd_wa_1',
+              bindingId: 'chb_1',
+              sessionId: 'sess_auto_1',
+              reason: ChannelDeliveryReason.turnReply,
+              status: ChannelDeliveryStatus.sent,
+              sequence: 1,
+              generation: 1,
+              attemptCount: 1,
+              maxAttempts: 3,
+              payloadText: 'WhatsApp reply sent.',
+              platformMessageId: 'wamid.out.101',
+            ),
+          ],
+        );
+        await _pumpSection(tester, api);
+
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('channelsAddBindingButton')),
+        );
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('channelsCreatePlatform-whatsapp')),
+        );
+
+        // Honest Meta custody notice explicitly disclaims consumer E2E encryption.
+        expect(
+          find.textContaining('Turing does NOT claim consumer end-to-end encryption'),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('channelsCreateAppToken')), findsNothing);
+        expect(find.byKey(const Key('channelsCreateDmChannelId')), findsNothing);
+
+        await _tapVisible(tester, find.byKey(const Key('channelsCreateConsent')));
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateDisplayName')),
+          'Owner WhatsApp DM',
+        );
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateWorkspaceId')),
+          '106540352242922',
+        );
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateOwnerUserId')),
+          '15551234567',
+        );
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateBotToken')),
+          waAccessToken,
+        );
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateSigningSecret')),
+          waAppSecret,
+        );
+        await _tapVisible(tester, find.byKey(const Key('channelsCreateSubmit')));
+
+        expect(api.createCalls, hasLength(1));
+        final call = api.createCalls.single;
+        expect(call.platform, ChannelPlatform.whatsapp);
+        expect(call.workspaceId, '106540352242922');
+        expect(call.ownerUserId, '15551234567');
+        expect(call.dmChannelId, '15551234567');
+        expect(call.appToken, isEmpty);
+        expect(call.botToken, waAccessToken);
+        expect(call.signingSecret, waAppSecret);
+        expect(call.consentAcknowledged, isTrue);
+
+        expect(find.text('WhatsApp Cloud DM'), findsOneWidget);
+        expect(find.text('Phone Number ID: 106540352242922'), findsOneWidget);
+        expect(find.text('Owner WhatsApp ID: 15551234567'), findsOneWidget);
+        expect(find.text('WhatsApp message ID: wamid.out.101'), findsOneWidget);
+        expect(find.text(waAccessToken), findsNothing);
+        expect(find.text(waAppSecret), findsNothing);
+
+        // Rotate WhatsApp access token & app secret.
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('channelsRotateTokens-chb_1')),
+        );
+        expect(find.byKey(const Key('channelsRotateAppToken')), findsNothing);
+        await tester.enterText(
+          find.byKey(const Key('channelsRotateBotToken')),
+          'EAAGm0PX4ZCpsBA_ROTATED_TOKEN_9999',
+        );
+        await _tapVisible(tester, find.byKey(const Key('channelsRotateSubmit')));
+        expect(api.rotateCalls, hasLength(1));
+        expect(api.rotateCalls.single.appToken, isEmpty);
+
+        // Revoke dialog shows honest Meta Business Manager disclaimer.
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('channelsRevokeBinding-chb_1')),
+        );
+        expect(find.textContaining('Meta Business Manager'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('channelsConfirmRevoke')));
+        await tester.pumpAndSettle();
+        expect(api.revokedBindingIds, ['chb_1']);
+      },
+    );
+
+    testWidgets(
+      'creates, validates, rotates, and revokes Microsoft Teams 1:1 DM binding with honest Entra disclaimer',
+      (tester) async {
+        const tenantId = '11111111-1111-1111-1111-111111111111';
+        const ownerAad = '22222222-2222-2222-2222-222222222222';
+        const appId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+        const clientSecret = 'entra-client-secret-topsecret-1234';
+        final api = _ChannelsApi(
+          deliveries: [
+            ChannelDelivery(
+              deliveryId: 'chd_teams_1',
+              bindingId: 'chb_1',
+              sessionId: 'sess_auto_1',
+              reason: ChannelDeliveryReason.turnReply,
+              status: ChannelDeliveryStatus.sent,
+              sequence: 1,
+              generation: 1,
+              attemptCount: 1,
+              maxAttempts: 3,
+              payloadText: 'Teams reply sent.',
+              platformMessageId: 'teams-act-77',
+            ),
+          ],
+        );
+        await _pumpSection(tester, api);
+
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('channelsAddBindingButton')),
+        );
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('channelsCreatePlatform-teams')),
+        );
+
+        expect(
+          find.textContaining('tenant installation alone grants no access'),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('channelsCreateSigningSecret')),
+          findsNothing,
+        );
+
+        await _tapVisible(tester, find.byKey(const Key('channelsCreateConsent')));
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateDisplayName')),
+          'Owner Teams DM',
+        );
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateWorkspaceId')),
+          tenantId,
+        );
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateOwnerUserId')),
+          ownerAad,
+        );
+        // Reject Teams channel thread ID before RPC.
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateDmChannelId')),
+          '19:abc@thread.tacv2',
+        );
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateAppToken')),
+          appId,
+        );
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateBotToken')),
+          clientSecret,
+        );
+        await _tapVisible(tester, find.byKey(const Key('channelsCreateSubmit')));
+        expect(
+          find.textContaining('team channels (@thread.tacv2)'),
+          findsOneWidget,
+        );
+        expect(api.createCalls, isEmpty);
+
+        // Submit valid 1:1 personal conversation ID.
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateDmChannelId')),
+          'a:1personal-dm-id',
+        );
+        await _tapVisible(tester, find.byKey(const Key('channelsCreateSubmit')));
+
+        expect(api.createCalls, hasLength(1));
+        final call = api.createCalls.single;
+        expect(call.platform, ChannelPlatform.teams);
+        expect(call.workspaceId, tenantId);
+        expect(call.ownerUserId, ownerAad);
+        expect(call.dmChannelId, 'a:1personal-dm-id');
+        expect(call.appToken, appId);
+        expect(call.botToken, clientSecret);
+        expect(call.signingSecret, isEmpty);
+        expect(call.consentAcknowledged, isTrue);
+
+        expect(find.text('Microsoft Teams 1:1 DM'), findsOneWidget);
+        expect(find.text('Entra tenant: $tenantId'), findsOneWidget);
+        expect(find.text('Owner AAD ID: $ownerAad'), findsOneWidget);
+        expect(
+          find.text('1:1 conversation: a:1personal-dm-id'),
+          findsOneWidget,
+        );
+        expect(find.text('Teams activity ID: teams-act-77'), findsOneWidget);
+        expect(find.text(clientSecret), findsNothing);
+
+        // Rotate Teams Entra client secret.
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('channelsRotateTokens-chb_1')),
+        );
+        expect(
+          find.byKey(const Key('channelsRotateSigningSecret')),
+          findsNothing,
+        );
+        await tester.enterText(
+          find.byKey(const Key('channelsRotateBotToken')),
+          'entra-rotated-secret-8888',
+        );
+        await _tapVisible(tester, find.byKey(const Key('channelsRotateSubmit')));
+        expect(api.rotateCalls, hasLength(1));
+        expect(api.rotateCalls.single.signingSecret, isEmpty);
+
+        // Revoke dialog shows honest Microsoft Entra / Teams admin disclaimer.
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('channelsRevokeBinding-chb_1')),
+        );
+        expect(find.textContaining('Microsoft Entra / Teams admin'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('channelsConfirmRevoke')));
+        await tester.pumpAndSettle();
+        expect(api.revokedBindingIds, ['chb_1']);
       },
     );
 
