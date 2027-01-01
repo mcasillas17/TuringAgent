@@ -1110,7 +1110,7 @@ func TestHelpListsEveryEngineCommand(t *testing.T) {
 		"engine detect [--url URL]",
 		"engine use <ollama|ds4|openai> [--url URL] [--model M] [--context N] [--label L]",
 		"[--api-key-stdin] [--yes] [--no-apply]",
-		"engine check",
+		"engine check [--engine ollama|ds4|openai|all]",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("help does not mention %q:\n%s", want, out)
@@ -1120,5 +1120,161 @@ func TestHelpListsEveryEngineCommand(t *testing.T) {
 		if strings.HasPrefix(strings.TrimSpace(line), "engine") && strings.Contains(line, "coming in a later version") {
 			t.Errorf("help says an engine command is still coming: %q", line)
 		}
+	}
+}
+
+func TestEngineCheckSupportsTargetEngineFlag(t *testing.T) {
+	for _, tc := range []struct {
+		flagArg    string
+		wantEnvArg string
+		wantStdout string
+		replyOut   string
+	}{
+		{
+			"ds4",
+			"TURING_CHECK_ENGINE_ID=ds4",
+			"Checking local engine ds4 from inside the runtime",
+			"==> Checking local engine ds4 (secondary, http://host.docker.internal:8000/v1, model deepseek-chat)\n" + engineUsable,
+		},
+		{
+			"ollama",
+			"TURING_CHECK_ENGINE_ID=ollama",
+			"Checking local engine ollama from inside the runtime",
+			"==> Checking local engine ollama (default, http://host.docker.internal:11434, model qwen2.5:7b)\n" + engineUsable,
+		},
+		{
+			"openai",
+			"TURING_CHECK_ENGINE_ID=openai",
+			"Checking local engine openai from inside the runtime",
+			"==> Checking local engine openai (default, http://host.docker.internal:9000/v1, model local)\n" + engineUsable,
+		},
+		{
+			"all",
+			"TURING_CHECK_ENGINE_ID=all",
+			"Checking all configured local engines from inside the runtime",
+			"==> Checking local engine ollama (default, http://host.docker.internal:11434, model qwen2.5:7b)\n" + engineUsable,
+		},
+		{
+			"DS4",
+			"TURING_CHECK_ENGINE_ID=ds4",
+			"Checking local engine ds4 from inside the runtime",
+			"==> Checking local engine ds4 (secondary, http://host.docker.internal:8000/v1, model deepseek-chat)\n" + engineUsable,
+		},
+	} {
+		t.Run(tc.flagArg, func(t *testing.T) {
+			h := newConfigHarness(t)
+			h.Environ = []string{"PATH=/usr/bin:/bin", "OPENAI_API_KEY=sk-exported"}
+			targetedCall := composeCall("run", "--rm", "--no-deps", "-e", tc.wantEnvArg, "turing-agent-runtime-general", "check-engine")
+			h.runner.on(targetedCall, fakeReply{stdout: tc.replyOut})
+
+			if code := h.runEngine("check", "--engine", tc.flagArg); code != 0 {
+				t.Fatalf("exit = %d; stdout=%q stderr=%q", code, h.out, h.errOut)
+			}
+			want := []string{
+				"docker info --format {{.ServerVersion}}",
+				"compose config --images turing-agent-runtime-general",
+				"docker image inspect --format " + labelFormat + " " + imageOf("turing-agent-runtime-general"),
+				"compose run --rm --no-deps -e " + tc.wantEnvArg + " turing-agent-runtime-general check-engine",
+			}
+			if got := h.runner.commands(); !slices.Equal(got, want) {
+				t.Fatalf("commands =\n%q\nwant\n%q", got, want)
+			}
+			call := h.engineCheckCalls()[0]
+			if !slices.Equal(call.Env, []string{"PATH=/usr/bin:/bin"}) {
+				t.Fatalf("env = %q, want shell settings stripped", call.Env)
+			}
+			if !strings.Contains(h.out.String(), tc.wantStdout) {
+				t.Fatalf("stdout = %q, want %q", h.out, tc.wantStdout)
+			}
+		})
+	}
+}
+
+func TestEngineCheckTargetFailsOnStaleImageIgnoringEngineID(t *testing.T) {
+	for _, target := range []string{"ds4", "all"} {
+		t.Run(target, func(t *testing.T) {
+			h := newConfigHarness(t)
+			targetedCall := composeCall("run", "--rm", "--no-deps", "-e", "TURING_CHECK_ENGINE_ID="+target, "turing-agent-runtime-general", "check-engine")
+			// Older runtime images ignore TURING_CHECK_ENGINE_ID and emit header-less output.
+			h.runner.on(targetedCall, fakeReply{stdout: engineUsable})
+
+			if code := h.runEngine("check", "--engine", target); code != 1 {
+				t.Fatalf("exit = %d, want 1 for stale runtime image", code)
+			}
+			if got := h.errOut.String(); got != imagesPredateEngine+"\n" {
+				t.Fatalf("stderr = %q, want %q", got, imagesPredateEngine+"\n")
+			}
+		})
+	}
+}
+
+func TestEngineCheckTargetNonPassPathsNameTargetFlag(t *testing.T) {
+	t.Run("docker down names --engine ds4", func(t *testing.T) {
+		h := newConfigHarness(t)
+		h.GOOS = "darwin"
+		h.dockerDown()
+
+		if code := h.runEngine("check", "--engine", "ds4"); code != 1 {
+			t.Fatalf("exit = %d, want 1", code)
+		}
+		if got := h.errOut.String(); !strings.Contains(got, "./turing engine check --engine ds4") {
+			t.Fatalf("stderr = %q, want ./turing engine check --engine ds4", got)
+		}
+	})
+
+	t.Run("compose daemon failure names --engine ds4", func(t *testing.T) {
+		h := newConfigHarness(t)
+		targetedCall := composeCall("run", "--rm", "--no-deps", "-e", "TURING_CHECK_ENGINE_ID=ds4", "turing-agent-runtime-general", "check-engine")
+		h.runner.on(targetedCall, fakeReply{stderr: "Error response from daemon: no such image\n", code: 125})
+
+		if code := h.runEngine("check", "--engine", "ds4"); code != 1 {
+			t.Fatalf("exit = %d, want 1", code)
+		}
+		if got := h.errOut.String(); !strings.Contains(got, "not checked") || !strings.Contains(got, "./turing engine check --engine ds4") {
+			t.Fatalf("stderr = %q, want not checked and ./turing engine check --engine ds4", got)
+		}
+	})
+}
+
+func TestEngineCheckRejectsInvalidEngineFlagWithoutEchoingValue(t *testing.T) {
+	for _, args := range [][]string{
+		{"check", "--engine", "sk-CANARY-ENGINE"},
+		{"check", "--engine=sk-CANARY-ENGINE"},
+		{"check", "--engine", "ds4", "extra"},
+	} {
+		h := newConfigHarness(t)
+		if code := h.run(append([]string{"engine"}, args...)...); code != 2 {
+			t.Fatalf("%q: exit = %d, want 2", args, code)
+		}
+		if len(h.runner.calls) != 0 || strings.Contains(h.errOut.String(), "CANARY") || !strings.Contains(h.errOut.String(), "./turing help") {
+			t.Fatalf("%q: ran %q; stderr = %q", args, h.runner.commands(), h.errOut)
+		}
+	}
+}
+
+func TestEngineCheckTargetOnLinuxNamesSecondaryBindFix(t *testing.T) {
+	for _, target := range []string{"ds4", "all"} {
+		t.Run(target, func(t *testing.T) {
+			h := newConfigHarness(t)
+			h.writeEnv(fullEnv(
+				"TURING_LOCAL_ENGINE=ollama",
+				"TURING_DS4_URL=http://host.docker.internal:8000/v1",
+			))
+			h.gateway = "172.17.0.1"
+			h.engine.serve("172.17.0.1:11434", 200, ollamaTags)
+			h.engine.serve("127.0.0.1:8000", 200, openAIModels)
+			targetedCall := composeCall("run", "--rm", "--no-deps", "-e", "TURING_CHECK_ENGINE_ID="+target, "turing-agent-runtime-general", "check-engine")
+			h.runner.on(targetedCall, fakeReply{stderr: "engine ds4: step 1/4 (reachable) failed: cannot reach the engine\n", code: 1})
+
+			if code := h.runEngine("check", "--engine", target); code != 1 {
+				t.Fatalf("exit = %d, want 1", code)
+			}
+			last := lastLine(h.errOut.String())
+			if !strings.Contains(last, "the ds4 engine listens only on 127.0.0.1") ||
+				!strings.Contains(last, "start it with --host 172.17.0.1") ||
+				!strings.HasSuffix(last, ", then run ./turing engine check --engine "+target+".") {
+				t.Fatalf("last stderr line = %q", last)
+			}
+		})
 	}
 }

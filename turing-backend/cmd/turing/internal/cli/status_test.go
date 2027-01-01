@@ -681,8 +681,18 @@ func TestStatusWarnsAboutRegistryNamesTheShellExports(t *testing.T) {
 
 func TestStatusNeverPrintsASecret(t *testing.T) {
 	s := newStatusHarness(t)
-	s.writeEnv(fullEnv("TURING_LOCAL_ENGINE=openai", "TURING_LOCAL_ENGINE_URL=http://host.docker.internal:8000/v1",
-		"TURING_LOCAL_ENGINE_API_KEY=CANARY-ENGINE", "OLLAMA_MODEL=llama3"))
+	s.writeEnv(fullEnv(
+		"TURING_LOCAL_ENGINE=openai",
+		"TURING_LOCAL_ENGINE_URL=http://host.docker.internal:8000/v1",
+		"TURING_LOCAL_ENGINE_API_KEY=CANARY-ENGINE",
+		"TURING_DS4_URL=http://host.docker.internal:8001/v1",
+		"TURING_DS4_API_KEY=CANARY-DS4-SECRET",
+		"TURING_AGENT_HARNESS_ENABLED=true",
+		`TURING_HARNESS_PROFILES_JSON=[{"profile_id":"claude-local","vendor":"claude","display_name":"Claude","transport":"cli_exec","command":"/secret/CANARY-CMD/claude","fixed_args":["--token","CANARY-FIXED-ARG"]}]`,
+		"TURING_HARNESS_MCP_BRIDGE_TOKEN=CANARY-BRIDGE-TOKEN",
+		"OLLAMA_MODEL=llama3",
+	))
+	s.LookPath = func(string) (string, error) { return "", errors.New("not found") }
 	s.Environ = []string{"PATH=/usr/bin", "OPENAI_API_KEY=CANARY-EXPORTED", "TURING_CLIENT_API_KEY=CANARY-EXPORTED"}
 	s.healthErr = func(int) error { return host.ErrUnauthenticated }
 	s.engine.serve("172.17.0.1:8000", 200, openAIModels)
@@ -692,7 +702,10 @@ func TestStatusNeverPrintsASecret(t *testing.T) {
 		t.Fatalf("exit = %d, want 1", code)
 	}
 	s.noSecrets()
-	for _, secret := range []string{canaryOpenAI, canaryGen, "CANARY-ENGINE", "CANARY-EXPORTED"} {
+	for _, secret := range []string{
+		canaryOpenAI, canaryGen, "CANARY-ENGINE", "CANARY-EXPORTED",
+		"CANARY-DS4-SECRET", "CANARY-CMD", "CANARY-FIXED-ARG", "CANARY-BRIDGE-TOKEN",
+	} {
 		if strings.Contains(s.out.String(), secret) || strings.Contains(s.errOut.String(), secret) {
 			t.Errorf("the output shows %q:\n%s", secret, s.out)
 		}
@@ -763,7 +776,7 @@ func TestStatusAsksComposeWithoutTheShellsExports(t *testing.T) {
 	}
 }
 
-var statusLineShape = regexp.MustCompile(`^(Setup|Docker|Services|App port|Engine|Agent team) +\S`)
+var statusLineShape = regexp.MustCompile(`^(Setup|Docker|Services|App port|Engine|Engine \([^)]+\)|Agent team|Harnesses) +\S`)
 
 func TestStatusPrintsOneLinePerCheckThenWarnings(t *testing.T) {
 	s := newStatusHarness(t)
@@ -773,18 +786,18 @@ func TestStatusPrintsOneLinePerCheckThenWarnings(t *testing.T) {
 	s.status()
 
 	lines := strings.Split(strings.TrimRight(s.out.String(), "\n"), "\n")
-	if len(lines) < 8 {
+	if len(lines) < 9 {
 		t.Fatalf("output has %d lines:\n%s", len(lines), s.out)
 	}
-	for i, want := range []string{"Setup", "Docker", "Services", "App port", "Engine", "Agent team"} {
+	for i, want := range []string{"Setup", "Docker", "Services", "App port", "Engine", "Agent team", "Harnesses"} {
 		if !strings.HasPrefix(lines[i], want+" ") || !statusLineShape.MatchString(lines[i]) {
 			t.Errorf("line %d = %q, want the %s line", i, lines[i], want)
 		}
 	}
-	if lines[6] != "" || lines[7] != "Warnings:" {
-		t.Errorf("lines 6 and 7 = %q and %q, want a blank line and the Warnings heading", lines[6], lines[7])
+	if lines[7] != "" || lines[8] != "Warnings:" {
+		t.Errorf("lines 7 and 8 = %q and %q, want a blank line and the Warnings heading", lines[7], lines[8])
 	}
-	for _, line := range lines[8:] {
+	for _, line := range lines[9:] {
 		if !strings.HasPrefix(line, "  - ") {
 			t.Errorf("warning line %q does not start with a bullet", line)
 		}
@@ -864,4 +877,240 @@ func TestStatusExitsZeroWhenStructuredReadinessIsReadyWithOwnerPausedComponent(t
 	if line := s.line("Queue"); !strings.Contains(line, "0 queued, 0 running/1 limit, 1 worker connected") {
 		t.Errorf("Queue line = %q", line)
 	}
+}
+
+func TestStatusProbesConfiguredSecondaryLocalEngines(t *testing.T) {
+	t.Run("primary ollama with healthy secondary ds4 using known alias", func(t *testing.T) {
+		s := newStatusHarness(t)
+		s.engine.serve("172.17.0.1:8000", 200, `{"object":"list","data":[{"id":"deepseek-v4-flash","owned_by":"ds4.c"}]}`)
+		s.writeEnv(fullEnv(
+			"TURING_LOCAL_ENGINE=ollama",
+			"TURING_DS4_URL=http://host.docker.internal:8000/v1",
+			"TURING_DS4_MODEL=deepseek-chat",
+			"TURING_DS4_API_KEY=CANARY-DS4-KEY",
+		))
+
+		if code := s.status(); code != 0 {
+			t.Fatalf("exit = %d, want 0; out:\n%s", code, s.out)
+		}
+		s.wantOK("Engine")
+		s.wantOK("Engine (ds4)")
+		ds4Line := s.line("Engine (ds4)")
+		for _, want := range []string{"ds4", "http://host.docker.internal:8000/v1", "1 model", "deepseek-chat is a known direct alias", "--engine ds4"} {
+			if !strings.Contains(ds4Line, want) {
+				t.Errorf("Engine (ds4) line = %q, want %q", ds4Line, want)
+			}
+		}
+		if strings.Contains(s.out.String(), "Warnings:") {
+			t.Errorf("unexpected warnings:\n%s", s.out)
+		}
+		s.noOutputContains("CANARY-DS4-KEY")
+		var sawDS4Auth bool
+		for _, req := range s.engine.requests {
+			if req.URL.Host == "172.17.0.1:8000" && req.Header.Get("Authorization") == "Bearer CANARY-DS4-KEY" {
+				sawDS4Auth = true
+			}
+		}
+		if !sawDS4Auth {
+			t.Fatal("secondary ds4 probe did not send TURING_DS4_API_KEY")
+		}
+	})
+
+	t.Run("primary ds4 with healthy secondary ollama and unlisted model warns", func(t *testing.T) {
+		s := newStatusHarness(t)
+		s.engine.serve("172.17.0.1:8000", 200, openAIModels)
+		s.engine.serve("172.17.0.1:11434", 200, ollamaTags)
+		s.writeEnv(fullEnv(
+			"TURING_LOCAL_ENGINE=ds4",
+			"TURING_LOCAL_ENGINE_URL=http://host.docker.internal:8000/v1",
+			"TURING_LOCAL_MODEL=deepseek-chat",
+			"TURING_OLLAMA_URL=http://host.docker.internal:11434",
+			"TURING_OLLAMA_MODEL=mistral",
+		))
+
+		if code := s.status(); code != 0 {
+			t.Fatalf("exit = %d, want 0; out:\n%s", code, s.out)
+		}
+		s.wantOK("Engine")
+		s.wantOK("Engine (ollama)")
+		if line := s.line("Engine (ollama)"); !strings.Contains(line, "mistral is not listed") || !strings.Contains(line, "--engine ollama") {
+			t.Errorf("Engine (ollama) line = %q", line)
+		}
+		if warnings := s.warnings(); !strings.Contains(warnings, "ollama pull mistral") || !strings.Contains(warnings, "TURING_OLLAMA_MODEL") {
+			t.Errorf("warnings = %q, want ollama pull and TURING_OLLAMA_MODEL", warnings)
+		}
+	})
+
+	t.Run("primary openai with both secondary ds4 and secondary ollama", func(t *testing.T) {
+		s := newStatusHarness(t)
+		s.engine.serve("172.17.0.1:9000", 200, `{"object":"list","data":[{"id":"local-llm"}]}`)
+		s.engine.serve("172.17.0.1:8000", 200, openAIModels)
+		s.engine.serve("172.17.0.1:11434", 200, ollamaTags)
+		s.writeEnv(fullEnv(
+			"TURING_LOCAL_ENGINE=openai",
+			"TURING_LOCAL_ENGINE_URL=http://host.docker.internal:9000/v1",
+			"TURING_LOCAL_MODEL=local-llm",
+			"TURING_DS4_URL=http://host.docker.internal:8000/v1",
+			"TURING_OLLAMA_URL=http://host.docker.internal:11434",
+		))
+
+		if code := s.status(); code != 0 {
+			t.Fatalf("exit = %d, want 0; out:\n%s", code, s.out)
+		}
+		s.wantOK("Engine")
+		s.wantOK("Engine (ds4)")
+		s.wantOK("Engine (ollama)")
+	})
+
+	t.Run("unreachable secondary ds4 fails status and names TURING_DS4_URL", func(t *testing.T) {
+		s := newStatusHarness(t)
+		s.writeEnv(fullEnv(
+			"TURING_LOCAL_ENGINE=ollama",
+			"TURING_DS4_URL=http://host.docker.internal:8000/v1",
+		))
+
+		if code := s.status(); code != 1 {
+			t.Fatalf("exit = %d, want 1; out:\n%s", code, s.out)
+		}
+		s.wantOK("Engine")
+		s.wantFailed("Engine (ds4)", "TURING_DS4_URL")
+	})
+
+	t.Run("secondary ds4 on Linux bound to loopback fails with bind warning", func(t *testing.T) {
+		s := newStatusHarness(t)
+		s.engine.serve("127.0.0.1:8000", 200, openAIModels)
+		s.writeEnv(fullEnv(
+			"TURING_LOCAL_ENGINE=ollama",
+			"TURING_DS4_URL=http://host.docker.internal:8000/v1",
+		))
+
+		if code := s.status(); code != 1 {
+			t.Fatalf("exit = %d, want 1; out:\n%s", code, s.out)
+		}
+		s.wantOK("Engine")
+		s.wantFailed("Engine (ds4)", "172.17.0.1:8000")
+		if warnings := s.warnings(); !strings.Contains(warnings, "the ds4 engine listens only on 127.0.0.1") || !strings.Contains(warnings, "--host 172.17.0.1") {
+			t.Errorf("warnings = %q, want ds4 loopback warning", warnings)
+		}
+	})
+
+	t.Run("secondary ds4 naming localhost fails without sending request", func(t *testing.T) {
+		s := newStatusHarness(t)
+		s.engine.serveEverywhere()
+		s.writeEnv(fullEnv(
+			"TURING_LOCAL_ENGINE=ollama",
+			"TURING_DS4_URL=http://localhost:8000/v1",
+			"TURING_DS4_API_KEY=CANARY-DS4-LOCALHOST",
+		))
+
+		if code := s.status(); code != 1 {
+			t.Fatalf("exit = %d, want 1; out:\n%s", code, s.out)
+		}
+		s.wantFailed("Engine (ds4)", "TURING_DS4_URL=http://host.docker.internal:8000/v1")
+		s.noOutputContains("CANARY-DS4-LOCALHOST")
+	})
+}
+
+func TestStatusHarnessesLine(t *testing.T) {
+	t.Run("off with configured profiles reports count without warnings", func(t *testing.T) {
+		s := newStatusHarness(t)
+		s.writeEnv(fullEnv(
+			"TURING_AGENT_HARNESS_ENABLED=false",
+			`TURING_HARNESS_PROFILES_JSON=[{"profile_id":"claude-local","vendor":"claude","display_name":"Claude","transport":"cli_exec","command":"/usr/local/bin/claude"}]`,
+		))
+
+		if code := s.status(); code != 0 {
+			t.Fatalf("exit = %d, want 0; out:\n%s", code, s.out)
+		}
+		if line := s.line("Harnesses"); !strings.Contains(line, "off (1 profile configured)") {
+			t.Errorf("Harnesses line = %q, want off (1 profile configured)", line)
+		}
+		if strings.Contains(s.out.String(), "/usr/local/bin/claude") {
+			t.Errorf("status leaked profile command:\n%s", s.out)
+		}
+		if strings.Contains(s.out.String(), "Warnings:") {
+			t.Errorf("unexpected warnings:\n%s", s.out)
+		}
+	})
+
+	t.Run("on with configured profiles notes detected host CLIs on PATH", func(t *testing.T) {
+		s := newStatusHarness(t)
+		s.LookPath = func(name string) (string, error) {
+			switch name {
+			case "claude":
+				return "/usr/local/bin/claude", nil
+			case "copilot":
+				return "/opt/homebrew/bin/copilot", nil
+			default:
+				return "", errors.New("not found")
+			}
+		}
+		s.writeEnv(fullEnv(
+			"TURING_AGENT_HARNESS_ENABLED=true",
+			`TURING_HARNESS_PROFILES_JSON=[{"profile_id":"claude-local","vendor":"claude","display_name":"Claude","transport":"cli_exec","command":"claude"},{"profile_id":"copilot-local","vendor":"copilot","display_name":"Copilot","transport":"acp_stdio","command":"copilot"}]`,
+		))
+
+		if code := s.status(); code != 0 {
+			t.Fatalf("exit = %d, want 0; out:\n%s", code, s.out)
+		}
+		line := s.line("Harnesses")
+		for _, want := range []string{"on", "2 profiles configured", "host CLIs on PATH: claude, copilot"} {
+			if !strings.Contains(line, want) {
+				t.Errorf("Harnesses line = %q, want %q", line, want)
+			}
+		}
+		if strings.Contains(s.out.String(), "/usr/local/bin/claude") || strings.Contains(s.out.String(), "/opt/homebrew/bin/copilot") {
+			t.Errorf("status printed raw CLI paths:\n%s", s.out)
+		}
+	})
+
+	t.Run("on with zero profiles warns clearly", func(t *testing.T) {
+		s := newStatusHarness(t)
+		s.LookPath = func(string) (string, error) { return "", errors.New("not found") }
+		s.writeEnv(fullEnv("TURING_AGENT_HARNESS_ENABLED=true"))
+
+		if code := s.status(); code != 0 {
+			t.Fatalf("exit = %d, want 0; out:\n%s", code, s.out)
+		}
+		if line := s.line("Harnesses"); !strings.Contains(line, "on (0 profiles configured; no host CLIs detected on PATH)") {
+			t.Errorf("Harnesses line = %q", line)
+		}
+		if warnings := s.warnings(); !strings.Contains(warnings, "0 profiles configured") || !strings.Contains(warnings, "./turing harness status") {
+			t.Errorf("warnings = %q, want zero-profiles warning", warnings)
+		}
+	})
+
+	t.Run("invalid TURING_HARNESS_PROFILES_JSON warns clearly", func(t *testing.T) {
+		s := newStatusHarness(t)
+		s.writeEnv(fullEnv("TURING_HARNESS_PROFILES_JSON={not-json"))
+
+		if code := s.status(); code != 0 {
+			t.Fatalf("exit = %d, want 0; out:\n%s", code, s.out)
+		}
+		if line := s.line("Harnesses"); !strings.Contains(line, "off (invalid TURING_HARNESS_PROFILES_JSON)") {
+			t.Errorf("Harnesses line = %q", line)
+		}
+		if warnings := s.warnings(); !strings.Contains(warnings, "TURING_HARNESS_PROFILES_JSON is invalid") {
+			t.Errorf("warnings = %q", warnings)
+		}
+	})
+
+	t.Run("non-canonical or malformed TURING_AGENT_HARNESS_ENABLED warns", func(t *testing.T) {
+		for _, val := range []string{"TRUE", "True", "sometimes"} {
+			t.Run(val, func(t *testing.T) {
+				s := newStatusHarness(t)
+				s.writeEnv(fullEnv("TURING_AGENT_HARNESS_ENABLED=" + val))
+
+				if code := s.status(); code != 0 {
+					t.Fatalf("exit = %d, want 0; out:\n%s", code, s.out)
+				}
+				if line := s.line("Harnesses"); !strings.Contains(line, "invalid (0 profiles configured)") {
+					t.Errorf("Harnesses line = %q, want invalid (0 profiles configured)", line)
+				}
+				if warnings := s.warnings(); !strings.Contains(warnings, "TURING_AGENT_HARNESS_ENABLED must be true or false") {
+					t.Errorf("warnings = %q", warnings)
+				}
+			})
+		}
+	})
 }

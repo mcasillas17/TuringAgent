@@ -29,10 +29,16 @@ const (
 )
 
 const (
-	stepCount       = 4
-	maxListingBytes = 4 << 20
-	maxDetailRunes  = 200
-	aliasNote       = "TURING_LOCAL_MODEL is not listed; treating it as an alias"
+	stepCount        = 4
+	maxListingBytes  = 4 << 20
+	maxDetailRunes   = 200
+	aliasNote        = "TURING_LOCAL_MODEL is not listed; treating it as an alias"
+	checkEngineIDEnv = "TURING_CHECK_ENGINE_ID"
+
+	defaultURLKey     = "TURING_LOCAL_ENGINE_URL"
+	defaultModelKey   = "TURING_LOCAL_MODEL"
+	defaultAPIKeyEnv  = "TURING_LOCAL_ENGINE_API_KEY"
+	defaultContextKey = "TURING_LOCAL_CONTEXT_WINDOW_TOKENS"
 )
 
 // What a step may take. The completions get far longer than the listings
@@ -48,9 +54,14 @@ type failure struct{ reason, fix string }
 
 func (f failure) Error() string { return f.reason + "; " + f.fix }
 
-// engineProbe is the configured local engine, as the four steps see it.
+// engineProbe is one configured local engine, as the four steps see it.
 type engineProbe struct {
 	engine              string
+	isDefault           bool
+	urlKey              string
+	modelKey            string
+	apiKeyEnv           string
+	contextKey          string
 	baseURL             string
 	apiKey              string
 	model               string
@@ -59,27 +70,145 @@ type engineProbe struct {
 	provider            llm.Provider
 }
 
-// checkEngine proves the configured local engine is usable for Turing in four
-// steps, stopping at the first that fails. Unlike check-config it reaches the
-// network, but only the engine: it never dials the orchestrator.
+// checkEngine proves the configured local engine (or the engine(s) selected by
+// TURING_CHECK_ENGINE_ID) is usable for Turing in four steps, stopping a given
+// engine at the first step that fails. Unlike check-config it reaches the
+// network, but only the engine(s): it never dials the orchestrator.
 func checkEngine(environ []string, progress io.Writer) ([]string, error) {
 	env := servicecmd.EnvMap(environ)
 	cfg, err := config.LoadFromEnv(func(key string) string { return env[key] })
 	if err != nil {
 		return nil, err
 	}
-	client := newEngineClient()
-	defer client.CloseIdleConnections()
-	provider, err := newLocalProvider(cfg, client)
+	rawTarget := env[checkEngineIDEnv]
+	target := strings.ToLower(strings.TrimSpace(rawTarget))
+	targets, err := selectEnginesToCheck(cfg, rawTarget)
 	if err != nil {
 		return nil, err
 	}
+	client := newEngineClient()
+	defer client.CloseIdleConnections()
+	providers, err := buildLocalProviders(cfg, client)
+	if err != nil {
+		return nil, err
+	}
+
+	showHeaders := target != ""
+	modeAll := target == "all"
+	var failures []string
+	for _, eng := range targets {
+		if showHeaders {
+			writeEngineHeader(progress, eng)
+		}
+		if err := probeLocalEngine(eng, providers[eng.EngineID], client, progress); err != nil {
+			if !modeAll {
+				if showHeaders {
+					return nil, fmt.Errorf("engine %s: %w", eng.EngineID, err)
+				}
+				return nil, err
+			}
+			_, _ = fmt.Fprintf(progress, "FAILED: %v\n", err)
+			failures = append(failures, fmt.Sprintf("engine %s: %v", eng.EngineID, err))
+		}
+	}
+	if len(failures) > 0 {
+		return nil, errors.New(strings.Join(failures, "\n"))
+	}
+	return cfg.DeprecatedKeys, nil
+}
+
+func writeEngineHeader(progress io.Writer, eng config.LocalEngineConfig) {
+	role := "secondary"
+	if eng.IsDefault {
+		role = "default"
+	}
+	_, _ = fmt.Fprintf(progress, "==> Checking local engine %s (%s, %s, model %s)\n", eng.EngineID, role, eng.URL, eng.Model)
+}
+
+// selectEnginesToCheck resolves TURING_CHECK_ENGINE_ID against cfg's
+// configured local engines in deterministic order (default first, then
+// secondary engines, as ResolvedLocalEngines returns them).
+func selectEnginesToCheck(cfg config.Config, rawTarget string) ([]config.LocalEngineConfig, error) {
+	engines := cfg.ResolvedLocalEngines()
+	target := strings.ToLower(strings.TrimSpace(rawTarget))
+	switch target {
+	case "":
+		return engines[:1], nil
+	case "all":
+		return engines, nil
+	case llm.LocalEngineOllama, llm.LocalEngineDS4, llm.LocalEngineOpenAI:
+		for _, eng := range engines {
+			if eng.EngineID == target {
+				return []config.LocalEngineConfig{eng}, nil
+			}
+		}
+		return nil, unconfiguredEngineError(target, engines)
+	default:
+		return nil, fmt.Errorf(
+			"unknown %s %q; must be ollama, ds4, openai, or all (configured local engines: %s)",
+			checkEngineIDEnv,
+			oneLine(rawTarget, 64),
+			strings.Join(configuredEngineIDs(engines), ", "),
+		)
+	}
+}
+
+func configuredEngineIDs(engines []config.LocalEngineConfig) []string {
+	ids := make([]string, len(engines))
+	for i, eng := range engines {
+		ids[i] = eng.EngineID
+	}
+	return ids
+}
+
+func unconfiguredEngineError(target string, engines []config.LocalEngineConfig) error {
+	var fix string
+	switch target {
+	case llm.LocalEngineDS4:
+		fix = "set TURING_DS4_URL or TURING_LOCAL_ENGINE=ds4 in .env"
+	case llm.LocalEngineOllama:
+		fix = "set TURING_OLLAMA_URL or TURING_LOCAL_ENGINE=ollama in .env"
+	default:
+		fix = "set TURING_LOCAL_ENGINE=openai and TURING_LOCAL_ENGINE_URL in .env"
+	}
+	return fmt.Errorf(
+		"local engine %q is not configured (configured local engines: %s); %s",
+		target,
+		strings.Join(configuredEngineIDs(engines), ", "),
+		fix,
+	)
+}
+
+func engineSettingKeys(eng config.LocalEngineConfig) (urlKey, modelKey, apiKeyEnv, contextKey string) {
+	if eng.IsDefault {
+		return defaultURLKey, defaultModelKey, defaultAPIKeyEnv, defaultContextKey
+	}
+	switch eng.EngineID {
+	case llm.LocalEngineDS4:
+		return "TURING_DS4_URL", "TURING_DS4_MODEL", "TURING_DS4_API_KEY", "TURING_DS4_CONTEXT_WINDOW_TOKENS"
+	case llm.LocalEngineOllama:
+		return "TURING_OLLAMA_URL", "TURING_OLLAMA_MODEL", "", "TURING_OLLAMA_CONTEXT_WINDOW_TOKENS"
+	default:
+		return defaultURLKey, defaultModelKey, defaultAPIKeyEnv, defaultContextKey
+	}
+}
+
+func probeLocalEngine(eng config.LocalEngineConfig, provider llm.Provider, client *http.Client, progress io.Writer) error {
+	if provider == nil {
+		return fmt.Errorf("local engine %q has no provider configured", eng.EngineID)
+	}
+	urlKey, modelKey, apiKeyEnv, contextKey := engineSettingKeys(eng)
 	probe := &engineProbe{
-		engine:              cfg.LocalEngine,
-		baseURL:             strings.TrimRight(cfg.LocalEngineURL, "/"),
-		apiKey:              cfg.LocalEngineAPIKey,
-		model:               cfg.LocalModel,
-		contextWindowTokens: cfg.LocalContextWindowTokens,
+		engine:              eng.Protocol,
+		isDefault:           eng.IsDefault,
+		urlKey:              urlKey,
+		modelKey:            modelKey,
+		apiKeyEnv:           apiKeyEnv,
+		contextKey:          contextKey,
+		baseURL:             strings.TrimRight(eng.URL, "/"),
+		apiKey:              eng.APIKey,
+		model:               eng.Model,
+		contextWindowTokens: eng.ContextWindowTokens,
 		client:              backendegress.NoRedirectClient(client),
 		provider:            provider,
 	}
@@ -98,14 +227,14 @@ func checkEngine(environ []string, progress io.Writer) ([]string, error) {
 		note, err := step.run(ctx)
 		cancel()
 		if err != nil {
-			return nil, fmt.Errorf("step %d/%d (%s) failed: %w", i+1, stepCount, step.name, err)
+			return fmt.Errorf("step %d/%d (%s) failed: %w", i+1, stepCount, step.name, err)
 		}
 		if note != "" {
 			note = " (" + note + ")"
 		}
 		_, _ = fmt.Fprintf(progress, "%d/%d %s: ok%s\n", i+1, stepCount, step.name, note)
 	}
-	return cfg.DeprecatedKeys, nil
+	return nil
 }
 
 // newEngineClient reaches the engine directly: a proxy configured for the
@@ -132,7 +261,7 @@ func (p *engineProbe) reachable(ctx context.Context) (string, error) {
 	return "", err
 }
 
-// modelPresent checks the engine lists TURING_LOCAL_MODEL.
+// modelPresent checks the engine lists the configured model.
 func (p *engineProbe) modelPresent(ctx context.Context) (string, error) {
 	path := "/models"
 	if p.engine == llm.LocalEngineOllama {
@@ -144,9 +273,13 @@ func (p *engineProbe) modelPresent(ctx context.Context) (string, error) {
 	}
 	models, err := listedModels(p.engine, body)
 	if err != nil {
+		fix := fmt.Sprintf("check that TURING_LOCAL_ENGINE matches the server at %s", p.urlKey)
+		if !p.isDefault {
+			fix = fmt.Sprintf("check that the server at %s speaks the %q API", p.urlKey, p.engine)
+		}
 		return "", failure{
 			reason: fmt.Sprintf("the engine's model list is not in the %q format", p.engine),
-			fix:    "check that TURING_LOCAL_ENGINE matches the server at TURING_LOCAL_ENGINE_URL",
+			fix:    fix,
 		}
 	}
 	names := make([]string, len(models))
@@ -158,23 +291,27 @@ func (p *engineProbe) modelPresent(ctx context.Context) (string, error) {
 		if p.engine == llm.LocalEngineOllama {
 			return "", failure{
 				reason: fmt.Sprintf("the model %q is not installed in Ollama", p.model),
-				fix:    fmt.Sprintf("run ollama pull %s, or set TURING_LOCAL_MODEL to a model ollama list shows", p.model),
+				fix:    fmt.Sprintf("run ollama pull %s, or set %s to a model ollama list shows", p.model, p.modelKey),
 			}
 		}
 		return "", failure{
 			reason: "the engine lists no models",
-			fix:    "load a model in the server and run the check again, or check TURING_LOCAL_ENGINE_URL",
+			fix:    fmt.Sprintf("load a model in the server and run the check again, or check %s", p.urlKey),
 		}
 	}
 	var notes []string
 	if alias {
-		notes = append(notes, aliasNote)
+		if p.modelKey == defaultModelKey {
+			notes = append(notes, aliasNote)
+		} else {
+			notes = append(notes, fmt.Sprintf("%s is not listed; treating it as an alias", p.modelKey))
+		}
 	}
 	if p.engine == llm.LocalEngineOpenAI || p.engine == llm.LocalEngineDS4 {
 		if serverCtx := reportedContextLength(models, p.model, listed); serverCtx > 0 && p.contextWindowTokens > serverCtx {
 			notes = append(notes, fmt.Sprintf(
-				"server context_length is %d, below TURING_LOCAL_CONTEXT_WINDOW_TOKENS=%d; lower TURING_LOCAL_CONTEXT_WINDOW_TOKENS or start the server with a larger context",
-				serverCtx, p.contextWindowTokens,
+				"server context_length is %d, below %s=%d; lower %s or start the server with a larger context",
+				serverCtx, p.contextKey, p.contextWindowTokens, p.contextKey,
 			))
 		}
 	}
@@ -197,7 +334,7 @@ func (p *engineProbe) streaming(ctx context.Context) (string, error) {
 		case "delta":
 			text = text || strings.TrimSpace(event.Text) != ""
 		case "error":
-			return "", p.streamFailure(event, "see the engine's log for the cause, and check that TURING_LOCAL_MODEL is a model it can load")
+			return "", p.streamFailure(event, fmt.Sprintf("see the engine's log for the cause, and check that %s is a model it can load", p.modelKey))
 		case "completed":
 			if !text {
 				return "", failure{
@@ -274,12 +411,12 @@ func (p *engineProbe) toolCallFailure(calls []llm.ToolCall) error {
 	if len(calls) == 0 {
 		return failure{
 			reason: "the model or server does not do tool calling: it answered in text instead of calling the tool",
-			fix:    "set TURING_LOCAL_MODEL to a model with tool support, and enable tool calling in the server if it has an option for it",
+			fix:    fmt.Sprintf("set %s to a model with tool support, and enable tool calling in the server if it has an option for it", p.modelKey),
 		}
 	}
 	return failure{
 		reason: fmt.Sprintf("the model called %q instead of %s", p.serverText(other), probeToolName),
-		fix:    "this model does not follow tool definitions reliably; set TURING_LOCAL_MODEL to another",
+		fix:    fmt.Sprintf("this model does not follow tool definitions reliably; set %s to another", p.modelKey),
 	}
 }
 
@@ -317,39 +454,47 @@ func (p *engineProbe) unreachable(err error, limit time.Duration) failure {
 	}
 	return failure{
 		reason: fmt.Sprintf("cannot reach the engine at %s: %s", p.baseURL, p.serverText(err.Error())),
-		fix:    "start the engine, and check that TURING_LOCAL_ENGINE_URL is an address the runtime container can reach",
+		fix:    fmt.Sprintf("start the engine, and check that %s is an address the runtime container can reach", p.urlKey),
 	}
 }
 
 func (p *engineProbe) timedOut(limit time.Duration) failure {
 	return failure{
 		reason: fmt.Sprintf("no complete answer from %s within %s", p.baseURL, limit),
-		fix:    "the engine may be busy or still loading the model; run the check again once it is ready, or check TURING_LOCAL_ENGINE_URL",
+		fix:    fmt.Sprintf("the engine may be busy or still loading the model; run the check again once it is ready, or check %s", p.urlKey),
 	}
 }
 
 func (p *engineProbe) refused(path string, status int) failure {
 	if status != http.StatusUnauthorized && status != http.StatusForbidden {
+		fix := fmt.Sprintf("check that TURING_LOCAL_ENGINE matches the server, that %s is its address, and that it is healthy", p.urlKey)
+		if !p.isDefault {
+			fix = fmt.Sprintf("check that the server at %s speaks the %q API and is healthy", p.urlKey, p.engine)
+		}
 		return failure{
 			reason: fmt.Sprintf("the engine answered %d to %s", status, path),
-			fix:    "check that TURING_LOCAL_ENGINE matches the server, that TURING_LOCAL_ENGINE_URL is its address, and that it is healthy",
+			fix:    fix,
 		}
 	}
 	switch {
 	case p.engine != llm.LocalEngineOpenAI && p.engine != llm.LocalEngineDS4:
+		fix := fmt.Sprintf("check that %s points at Ollama, or set TURING_LOCAL_ENGINE=openai (or ds4) and %s for a server that needs a key", p.urlKey, p.apiKeyEnv)
+		if !p.isDefault || p.apiKeyEnv == "" {
+			fix = fmt.Sprintf("check that %s points at Ollama, not an authenticating proxy", p.urlKey)
+		}
 		return failure{
 			reason: fmt.Sprintf("the engine answered %d, which Ollama itself does not", status),
-			fix:    "check that TURING_LOCAL_ENGINE_URL points at Ollama, or set TURING_LOCAL_ENGINE=openai (or ds4) and TURING_LOCAL_ENGINE_API_KEY for a server that needs a key",
+			fix:    fix,
 		}
 	case p.apiKey == "":
 		return failure{
 			reason: fmt.Sprintf("the engine answered %d: it wants an API key", status),
-			fix:    "set TURING_LOCAL_ENGINE_API_KEY to the key the server expects",
+			fix:    fmt.Sprintf("set %s to the key the server expects", p.apiKeyEnv),
 		}
 	default:
 		return failure{
 			reason: fmt.Sprintf("the engine answered %d: it refused the API key", status),
-			fix:    "correct TURING_LOCAL_ENGINE_API_KEY",
+			fix:    fmt.Sprintf("correct %s", p.apiKeyEnv),
 		}
 	}
 }
@@ -363,7 +508,11 @@ func (p *engineProbe) streamFailure(event llm.StreamEvent, fix string) failure {
 		reason += ": " + message
 	}
 	if event.Code == "model_auth_failed" {
-		fix = "set TURING_LOCAL_ENGINE_API_KEY to the key the engine expects"
+		if p.apiKeyEnv != "" {
+			fix = fmt.Sprintf("set %s to the key the engine expects", p.apiKeyEnv)
+		} else {
+			fix = fmt.Sprintf("check that %s points at Ollama, not an authenticating proxy", p.urlKey)
+		}
 	}
 	return failure{reason: reason, fix: fix}
 }
