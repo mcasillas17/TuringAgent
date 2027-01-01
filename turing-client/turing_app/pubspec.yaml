@@ -101,11 +101,16 @@ flutter:
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
 
+# Platform icons (macOS HIG squircles, opaque RGB iOS icons, Android densities,
+# Web favicon/PWA/maskable icons, and multi-resolution Windows ICO) are
+# generated directly from `assets/icon/sovereign_shutter_dark.svg` via
+# `python3 tool/generate_icons.py`.
 flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
+  remove_alpha_ios: true
   image_path: "assets/icon/app_icon.png"
-  min_sdk_android: 21 # Required for adaptive icons
+  min_sdk_android: 21
   macos:
     generate: true
     image_path: "assets/icon/app_icon.png"
