@@ -63,18 +63,29 @@ func (e Env) engine(ctx context.Context, args []string) int {
 }
 
 func (e Env) engineCheckCommand(ctx context.Context, args []string) int {
-	if code, ok := e.parseFlags(e.flagSet("engine check"), args); !ok {
+	set := e.flagSet("engine check")
+	target := set.String("engine", "", "")
+	if code, ok := e.parseFlags(set, args); !ok {
 		return code
+	}
+	engineTarget := strings.ToLower(strings.TrimSpace(*target))
+	switch engineTarget {
+	case "", engineOllama, engineDS4, engineOpenAI, "all":
+	default:
+		return e.usageError("--engine must be ollama, ds4, openai, or all; run ./turing help")
 	}
 	if _, err := e.readDotEnv(); err != nil {
 		return e.fail("%v", err)
 	}
-	result := e.engineCheck(ctx)
+	result := e.engineCheckTarget(ctx, engineTarget)
 	switch {
 	case result.passed:
 		return 0
 	case result.stepFailed:
-		if fix := e.bindFix(ctx); fix != "" {
+		if fix := e.bindFixForTarget(ctx, engineTarget); fix != "" {
+			if engineTarget != "" {
+				return e.fail("The engine check failed because %s, then run ./turing engine check --engine %s.", fix, engineTarget)
+			}
 			return e.fail("The engine check failed because %s, then run ./turing engine check.", fix)
 		}
 		return 1
@@ -112,6 +123,10 @@ func (e Env) checkEngineOnceRunning(ctx context.Context) int {
 // loopback, and the runtime's own sentence cannot see this machine's
 // loopback, so the host asks.
 func (e Env) bindFix(ctx context.Context) string {
+	return e.bindFixForTarget(ctx, "")
+}
+
+func (e Env) bindFixForTarget(ctx context.Context, target string) string {
 	if e.GOOS != "linux" {
 		return ""
 	}
@@ -119,7 +134,23 @@ func (e Env) bindFix(ctx context.Context) string {
 	if err != nil {
 		return ""
 	}
-	return e.engineProbe(ctx, file).Warning
+	if target == "" {
+		return e.engineProbe(ctx, file).Warning
+	}
+	primary, err := resolveEngine(file)
+	if err != nil {
+		return ""
+	}
+	candidates := append([]engineSettings{primary}, resolveSecondaryEngines(file, primary)...)
+	for _, cand := range candidates {
+		if target != "all" && cand.engine != target {
+			continue
+		}
+		if warning := e.engineProbeSettings(ctx, cand).Warning; warning != "" {
+			return warning
+		}
+	}
+	return ""
 }
 
 // engineCheckResult is how an engine check ended. passed is every step
@@ -139,42 +170,78 @@ type engineCheckResult struct {
 // say, by its label, that it knows check-engine is never run with it. The
 // caller says what the result means for what it was doing.
 func (e Env) engineCheck(ctx context.Context) engineCheckResult {
+	return e.engineCheckTarget(ctx, "")
+}
+
+func (e Env) engineCheckTarget(ctx context.Context, target string) engineCheckResult {
+	checkCmd := "./turing engine check"
+	if target != "" {
+		checkCmd += " --engine " + target
+	}
 	if !e.dockerRunning(ctx) {
-		return engineCheckResult{problem: "Docker is not running", next: e.startDockerHint() + ", then run ./turing engine check"}
+		return engineCheckResult{problem: "Docker is not running", next: e.startDockerHint() + ", then run " + checkCmd}
 	}
 	compose := e.compose()
 	checks, err := host.ImageChecks(ctx, compose, runtimeService)
 	switch {
 	case err != nil && !errors.Is(err, host.ErrImageMissing):
-		return e.engineNotChecked("the runtime image's checks could not be read", err.Error())
+		return e.engineNotCheckedFor("the runtime image's checks could not be read", err.Error(), checkCmd)
 	case err != nil || !slices.Contains(checks, engineCheckName):
 		return engineCheckResult{problem: imagesTooOldForEngine, next: rebuildFirst}
 	}
 
-	_, _ = fmt.Fprintln(e.Stdout, "Checking the engine from inside the runtime; a model that is still loading can take a few minutes...")
+	switch target {
+	case "":
+		_, _ = fmt.Fprintln(e.Stdout, "Checking the engine from inside the runtime; a model that is still loading can take a few minutes...")
+	case "all":
+		_, _ = fmt.Fprintln(e.Stdout, "Checking all configured local engines from inside the runtime; a model that is still loading can take a few minutes...")
+	default:
+		_, _ = fmt.Fprintf(e.Stdout, "Checking local engine %s from inside the runtime; a model that is still loading can take a few minutes...\n", target)
+	}
 	output := &tailBuffer{}
-	code, err := compose.Run(ctx, nil, nil, io.MultiWriter(e.Stdout, output), io.MultiWriter(e.Stderr, output),
-		"run", "--rm", "--no-deps", runtimeService, servicecmd.Subcommand(engineCheckName))
+	runArgs := []string{"run", "--rm", "--no-deps"}
+	if target != "" {
+		runArgs = append(runArgs, "-e", "TURING_CHECK_ENGINE_ID="+target)
+	}
+	runArgs = append(runArgs, runtimeService, servicecmd.Subcommand(engineCheckName))
+	code, err := compose.Run(ctx, nil, nil, io.MultiWriter(e.Stdout, output), io.MultiWriter(e.Stderr, output), runArgs...)
 	switch {
 	case err != nil:
-		return e.engineNotChecked("the engine check could not start", err.Error())
+		return e.engineNotCheckedFor("the engine check could not start", err.Error(), checkCmd)
 	case code == 0:
+		if !targetEngineHeaderSeen(target, output.String()) {
+			return engineCheckResult{problem: imagesTooOldForEngine, next: rebuildFirst}
+		}
 		return engineCheckResult{passed: true}
 	case code == 1 && !containsAny(output.String(), infrastructureMarkers):
 		// The runtime's own sentence, naming the step and what to change, is
 		// already on the terminal.
 		return engineCheckResult{stepFailed: true}
 	default:
-		return e.engineNotChecked(fmt.Sprintf("the engine check did not run to the end (exit status %d)", code), output.String())
+		return e.engineNotCheckedFor(fmt.Sprintf("the engine check did not run to the end (exit status %d)", code), output.String(), checkCmd)
 	}
 }
 
-// engineNotChecked shows why an engine check could not run, with the last
+// targetEngineHeaderSeen confirms that a runtime container honoured
+// TURING_CHECK_ENGINE_ID instead of silently ignoring it on an older image and
+// only checking the primary engine.
+func targetEngineHeaderSeen(target, out string) bool {
+	switch target {
+	case "":
+		return true
+	case "all":
+		return strings.Contains(out, "==> Checking local engine ")
+	default:
+		return strings.Contains(out, "==> Checking local engine "+target+" (")
+	}
+}
+
+// engineNotCheckedFor shows why an engine check could not run, with the last
 // lines of what it printed.
-func (e Env) engineNotChecked(what, detail string) engineCheckResult {
+func (e Env) engineNotCheckedFor(what, detail, checkCmd string) engineCheckResult {
 	_, _ = fmt.Fprintf(e.Stderr, "not checked: %s:\n", what)
 	e.indented(host.LastLines(detail, 5))
-	return engineCheckResult{next: fixThenCheckEngine}
+	return engineCheckResult{next: "fix that, then run " + checkCmd}
 }
 
 // tailBuffer keeps the last maxCheckOutput bytes a command prints on both its

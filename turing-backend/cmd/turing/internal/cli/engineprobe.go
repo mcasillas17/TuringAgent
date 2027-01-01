@@ -67,9 +67,10 @@ type engineResult struct {
 
 func (r engineResult) ok() bool { return r.Problem == "" }
 
-// engineSettings is the local engine as the services resolve it from .env.
+// engineSettings is one local engine as the services resolve it from .env.
 type engineSettings struct {
-	engine, urlKey, url, model, apiKey string
+	engine, urlKey, url, modelKey, model, apiKey string
+	secondary                                    bool
 }
 
 func engineUsesOpenAIProtocol(engine string) bool {
@@ -87,9 +88,10 @@ func resolveEngine(file *envfile.File) (engineSettings, error) {
 		return value
 	}
 	settings := engineSettings{
-		engine: get("TURING_LOCAL_ENGINE"),
-		urlKey: engineURLKey,
-		apiKey: get("TURING_LOCAL_ENGINE_API_KEY"),
+		engine:   get("TURING_LOCAL_ENGINE"),
+		urlKey:   engineURLKey,
+		modelKey: "TURING_LOCAL_MODEL",
+		apiKey:   get("TURING_LOCAL_ENGINE_API_KEY"),
 	}
 	if settings.engine == "" {
 		settings.engine = engineOllama
@@ -155,6 +157,39 @@ func resolveEngine(file *envfile.File) (engineSettings, error) {
 	return settings, nil
 }
 
+// resolveSecondaryEngines returns any side-by-side local engines configured
+// alongside primary (TURING_DS4_URL and/or TURING_OLLAMA_URL) in the same
+// deterministic order as the runtime (ds4, then ollama).
+func resolveSecondaryEngines(file *envfile.File, primary engineSettings) []engineSettings {
+	var secondary []engineSettings
+	if primary.engine != engineDS4 {
+		if ds4URL := envValue(file, "TURING_DS4_URL"); ds4URL != "" {
+			secondary = append(secondary, engineSettings{
+				engine:    engineDS4,
+				urlKey:    "TURING_DS4_URL",
+				url:       ds4URL,
+				modelKey:  "TURING_DS4_MODEL",
+				model:     cmp.Or(envValue(file, "TURING_DS4_MODEL"), defaultDS4Model),
+				apiKey:    envValue(file, "TURING_DS4_API_KEY"),
+				secondary: true,
+			})
+		}
+	}
+	if primary.engine != engineOllama {
+		if ollamaURL := envValue(file, "TURING_OLLAMA_URL"); ollamaURL != "" {
+			secondary = append(secondary, engineSettings{
+				engine:    engineOllama,
+				urlKey:    "TURING_OLLAMA_URL",
+				url:       ollamaURL,
+				modelKey:  "TURING_OLLAMA_MODEL",
+				model:     cmp.Or(envValue(file, "TURING_OLLAMA_MODEL"), defaultLocalModel),
+				secondary: true,
+			})
+		}
+	}
+	return secondary
+}
+
 // engineProbe asks the local engine for its models from this machine, at the
 // address the containers use: host.docker.internal is this machine's loopback
 // under Docker Desktop and Docker's bridge gateway on Linux. A URL the runtime
@@ -162,11 +197,14 @@ func resolveEngine(file *envfile.File) (engineSettings, error) {
 // asking anything.
 func (e Env) engineProbe(ctx context.Context, file *envfile.File) engineResult {
 	settings, err := resolveEngine(file)
-	result := engineResult{Engine: settings.engine, Model: settings.model}
 	if err != nil {
-		result.Problem = err.Error()
-		return result
+		return engineResult{Engine: settings.engine, Model: settings.model, Problem: err.Error()}
 	}
+	return e.engineProbeSettings(ctx, settings)
+}
+
+func (e Env) engineProbeSettings(ctx context.Context, settings engineSettings) engineResult {
+	result := engineResult{Engine: settings.engine, Model: settings.model}
 	// The runtime refuses any URL ParseLocalEndpoint refuses, so asking it
 	// would test an engine the runtime never uses, and could hand its key to
 	// another machine.
@@ -176,18 +214,30 @@ func (e Env) engineProbe(ctx context.Context, file *envfile.File) engineResult {
 		configured, err = url.Parse(endpoint.Canonical)
 	}
 	if err != nil {
-		result.Problem = fmt.Sprintf("the runtime refuses %s: it takes only an http or https URL on this machine, with no user, password, query or fragment, "+
-			"and the containers reach this machine at %s; run ./turing config set %s http://%s:PORT with the engine's port (and its path, such as /v1), then ./turing status",
-			settings.urlKey, dockerInternalHost, engineURLKey, dockerInternalHost)
+		if settings.secondary {
+			result.Problem = fmt.Sprintf("the runtime refuses %s: it takes only an http or https URL on this machine, with no user, password, query or fragment, "+
+				"and the containers reach this machine at %s; correct %s in .env to http://%s:PORT (with its path, such as /v1), then run ./turing status",
+				settings.urlKey, dockerInternalHost, settings.urlKey, dockerInternalHost)
+		} else {
+			result.Problem = fmt.Sprintf("the runtime refuses %s: it takes only an http or https URL on this machine, with no user, password, query or fragment, "+
+				"and the containers reach this machine at %s; run ./turing config set %s http://%s:PORT with the engine's port (and its path, such as /v1), then ./turing status",
+				settings.urlKey, dockerInternalHost, engineURLKey, dockerInternalHost)
+		}
 		return result
 	}
 	result.URL = settings.url
 	if namesTheContainer(configured.Hostname()) {
 		instead := *configured
 		instead.Host = joinHostPort(dockerInternalHost, configured.Port())
-		result.Problem = fmt.Sprintf("%s names %s, which inside the runtime's container is the container itself, so the engine on this machine cannot be reached there; "+
-			"run ./turing config set %s %s, then ./turing status",
-			settings.urlKey, configured.Hostname(), engineURLKey, instead.String())
+		if settings.secondary {
+			result.Problem = fmt.Sprintf("%s names %s, which inside the runtime's container is the container itself, so the engine on this machine cannot be reached there; "+
+				"set %s=%s in .env, then run ./turing status",
+				settings.urlKey, configured.Hostname(), settings.urlKey, instead.String())
+		} else {
+			result.Problem = fmt.Sprintf("%s names %s, which inside the runtime's container is the container itself, so the engine on this machine cannot be reached there; "+
+				"run ./turing config set %s %s, then ./turing status",
+				settings.urlKey, configured.Hostname(), engineURLKey, instead.String())
+		}
 		return result
 	}
 
@@ -219,14 +269,25 @@ func (e Env) engineProbe(ctx context.Context, file *envfile.File) engineResult {
 
 	if onLinuxBridge && failure.noAnswer {
 		if _, again := e.listModels(ctx, settings, configured, loopback); again == nil {
-			result.Warning = fmt.Sprintf("the engine listens only on %s, which the containers cannot reach: it answered there but not on %s, where they reach this machine; %s",
-				loopback, target, bindAdvice(settings.engine, target))
-			result.Problem = fmt.Sprintf("the engine %s, though it answers on %s (the fix is under Warnings); then run ./turing status", failure.clause, loopback)
+			if settings.secondary {
+				result.Warning = fmt.Sprintf("the %s engine listens only on %s, which the containers cannot reach: it answered there but not on %s, where they reach this machine; %s",
+					settings.engine, loopback, target, bindAdvice(settings.engine, target))
+				result.Problem = fmt.Sprintf("the %s engine %s, though it answers on %s (the fix is under Warnings); then run ./turing status", settings.engine, failure.clause, loopback)
+			} else {
+				result.Warning = fmt.Sprintf("the engine listens only on %s, which the containers cannot reach: it answered there but not on %s, where they reach this machine; %s",
+					loopback, target, bindAdvice(settings.engine, target))
+				result.Problem = fmt.Sprintf("the engine %s, though it answers on %s (the fix is under Warnings); then run ./turing status", failure.clause, loopback)
+			}
 			return result
 		}
 	}
-	result.Problem = fmt.Sprintf("the engine %s; start it on this machine, or correct TURING_LOCAL_ENGINE and %s in .env, then run ./turing status",
-		failure.clause, settings.urlKey)
+	if settings.secondary {
+		result.Problem = fmt.Sprintf("the %s engine %s; start it on this machine, or correct or remove %s in .env, then run ./turing status",
+			settings.engine, failure.clause, settings.urlKey)
+	} else {
+		result.Problem = fmt.Sprintf("the engine %s; start it on this machine, or correct TURING_LOCAL_ENGINE and %s in .env, then run ./turing status",
+			failure.clause, settings.urlKey)
+	}
 	return result
 }
 

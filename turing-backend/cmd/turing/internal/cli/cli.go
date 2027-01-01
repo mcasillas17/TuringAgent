@@ -78,11 +78,17 @@ Commands:
                              for ds4 or openai on port 8000; --context sets the context window in tokens; the
                              engine's API key is never taken on the command line: --api-key-stdin reads
                              it from standard input, or asks with typing hidden at a terminal)
-  engine check               prove the configured engine works for Turing from inside the runtime:
+  engine check [--engine ollama|ds4|openai|all]
+                             prove a configured local engine works for Turing from inside the runtime:
                              it answers, lists the model, streams a reply and calls a tool
+                             (--engine selects one configured engine or all configured engines;
+                             default is the primary local engine)
   harness detect [--json]    discover installed external agent harness CLIs (claude, codex, copilot,
                              antigravity) on this machine without executing them and print example
                              TURING_HARNESS_PROFILES_JSON configuration
+  harness status             show external agent harness routing state, validate configured profiles
+                             and MCP bridge settings without printing secrets, and cross-reference
+                             installed host CLIs on PATH
   export --out PATH [--session ID] [--no-sessions] [--no-memory] [--include-inbox] [--key-stdin]
                              stream allowlisted chat sessions and memory vault files to an open
                              JSONL file (mode 0600) with no secrets, tokens, or approval IDs

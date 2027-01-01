@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/harnessprofile"
 	"github.com/mcasillas17/TuringAgent/turing-backend/cmd/turing/internal/envfile"
 	"github.com/mcasillas17/TuringAgent/turing-backend/cmd/turing/internal/host"
 	"github.com/mcasillas17/TuringAgent/turing-backend/cmd/turing/internal/registry"
@@ -67,6 +68,7 @@ func (e Env) status(ctx context.Context, args []string) int {
 	e.checkAppPort(ctx, report, file, fileErr, servicesOK)
 	e.checkEngine(ctx, report, file, fileErr)
 	checkAgentTeam(report, file, fileErr)
+	e.checkAgentHarnesses(report, file, fileErr)
 	e.warnAboutSettings(report, file, fileErr)
 	report.printWarnings()
 
@@ -349,12 +351,24 @@ func (e Env) checkEngine(ctx context.Context, r *statusReport, file *envfile.Fil
 		r.fail("Engine", dotEnvUnreadable)
 		return
 	}
-	result := e.engineProbe(ctx, file)
+	primary, err := resolveEngine(file)
+	if err != nil {
+		r.fail("Engine", err.Error())
+		return
+	}
+	reportEngineProbe(r, "Engine", primary, e.engineProbeSettings(ctx, primary), engineCheckNote)
+	for _, sec := range resolveSecondaryEngines(file, primary) {
+		secNote := fmt.Sprintf("(run ./turing engine check --engine %s to prove it from inside the runtime)", sec.engine)
+		reportEngineProbe(r, fmt.Sprintf("Engine (%s)", sec.engine), sec, e.engineProbeSettings(ctx, sec), secNote)
+	}
+}
+
+func reportEngineProbe(r *statusReport, label string, settings engineSettings, result engineResult, checkNote string) {
 	if result.Warning != "" {
 		r.warn("%s", result.Warning)
 	}
 	if !result.ok() {
-		r.fail("Engine", result.Problem)
+		r.fail(label, result.Problem)
 		return
 	}
 	count := fmt.Sprintf("%d models", len(result.Models))
@@ -368,13 +382,17 @@ func (e Env) checkEngine(ctx context.Context, r *statusReport, file *envfile.Fil
 		verdict = fmt.Sprintf("and %s is a known direct alias", result.Model)
 	default:
 		verdict = fmt.Sprintf("but %s is not listed", result.Model)
-		fix := "correct TURING_LOCAL_MODEL in .env to a model it lists"
+		fix := fmt.Sprintf("correct %s in .env to a model it lists", settings.modelKey)
 		if result.Engine == engineOllama {
-			fix = fmt.Sprintf("run ollama pull %s, or correct TURING_LOCAL_MODEL in .env", result.Model)
+			fix = fmt.Sprintf("run ollama pull %s, or correct %s in .env", result.Model, settings.modelKey)
 		}
-		r.warn("the local model %s is not among the models the engine lists, so a reply will fail; %s", result.Model, fix)
+		if settings.secondary {
+			r.warn("the %s model %s is not among the models the engine lists, so a reply will fail; %s", result.Engine, result.Model, fix)
+		} else {
+			r.warn("the local model %s is not among the models the engine lists, so a reply will fail; %s", result.Model, fix)
+		}
 	}
-	r.ok("Engine", fmt.Sprintf("%s at %s lists %s, %s %s", result.Engine, result.URL, count, verdict, engineCheckNote))
+	r.ok(label, fmt.Sprintf("%s at %s lists %s, %s %s", result.Engine, result.URL, count, verdict, checkNote))
 }
 
 func checkAgentTeam(r *statusReport, file *envfile.File, fileErr error) {
@@ -385,6 +403,54 @@ func checkAgentTeam(r *statusReport, file *envfile.File, fileErr error) {
 		r.line("Agent team", "on (experimental) [.env baseline; app settings may override]")
 	default:
 		r.line("Agent team", "off [.env baseline; app settings may override]")
+	}
+}
+
+func (e Env) checkAgentHarnesses(r *statusReport, file *envfile.File, fileErr error) {
+	if fileErr != nil {
+		r.line("Harnesses", "not known: .env cannot be read")
+		return
+	}
+	enabled, enabledMalformed := parseHarnessEnabled(envValue(file, "TURING_AGENT_HARNESS_ENABLED"))
+	profiles, parseErr := harnessprofile.ParseProfilesJSON(envValue(file, "TURING_HARNESS_PROFILES_JSON"))
+
+	stateWord := "off"
+	if enabled {
+		stateWord = "on"
+	} else if enabledMalformed {
+		stateWord = "invalid"
+		r.warn("TURING_AGENT_HARNESS_ENABLED must be true or false; fix it in .env or run ./turing harness status")
+	}
+
+	if parseErr != nil {
+		r.line("Harnesses", fmt.Sprintf("%s (invalid TURING_HARNESS_PROFILES_JSON)", stateWord))
+		r.warn("TURING_HARNESS_PROFILES_JSON is invalid; run ./turing harness status to inspect and fix it")
+		return
+	}
+
+	profileCount := fmt.Sprintf("%d profiles configured", len(profiles))
+	if len(profiles) == 1 {
+		profileCount = "1 profile configured"
+	}
+	if !enabled {
+		r.line("Harnesses", fmt.Sprintf("%s (%s)", stateWord, profileCount))
+		return
+	}
+
+	detected := harnessprofile.DetectInstalledHarnesses(e.LookPath)
+	var cliNote string
+	if len(detected) > 0 {
+		names := make([]string, len(detected))
+		for i, item := range detected {
+			names[i] = item.BinaryName
+		}
+		cliNote = "host CLIs on PATH: " + strings.Join(names, ", ")
+	} else {
+		cliNote = "no host CLIs detected on PATH"
+	}
+	r.line("Harnesses", fmt.Sprintf("on (%s; %s)", profileCount, cliNote))
+	if len(profiles) == 0 {
+		r.warn("TURING_AGENT_HARNESS_ENABLED=true, but TURING_HARNESS_PROFILES_JSON has 0 profiles configured; run ./turing harness detect or ./turing harness status")
 	}
 }
 

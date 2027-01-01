@@ -902,8 +902,15 @@ func (s stubProvider) StreamChat(context.Context, llm.ChatRequest) (<-chan llm.S
 
 func stubbedProbe(events []llm.StreamEvent, err error) *engineProbe {
 	return &engineProbe{
-		engine: llm.LocalEngineOpenAI, baseURL: "http://127.0.0.1:1/v1", model: "m",
-		provider: stubProvider{events: events, err: err},
+		engine:     llm.LocalEngineOpenAI,
+		isDefault:  true,
+		urlKey:     defaultURLKey,
+		modelKey:   defaultModelKey,
+		apiKeyEnv:  defaultAPIKeyEnv,
+		contextKey: defaultContextKey,
+		baseURL:    "http://127.0.0.1:1/v1",
+		model:      "m",
+		provider:   stubProvider{events: events, err: err},
 	}
 }
 
@@ -1188,4 +1195,265 @@ func TestCheckEngineSurfacesOllamaHTTPErrorDetailAtStepFour(t *testing.T) {
 	h.assertNothingDialed()
 	requireStepFailure(t, code, stdout.String(), stderr.String(), 4, "tool calling",
 		"model_request_failed", "Ollama returned 400: registry.ollama.ai/library/qwen2.5:7b does not support tools")
+}
+
+func TestCheckEngineTargetsSecondaryDS4(t *testing.T) {
+	const ds4Key = "sk-ds4-SECONDARY-SECRET"
+	primary := newFakeEngine(t, llm.LocalEngineOllama)
+	primary.server.Close() // Primary is stopped; targeting ds4 must not touch it.
+
+	ds4 := newFakeEngine(t, llm.LocalEngineOpenAI, "deepseek-v4-flash")
+	ds4.model = "deepseek-v4-flash"
+	ds4.requireKey = ds4Key
+
+	code, stdout, stderr := runCheckEngine(t, primary,
+		"TURING_DS4_URL="+ds4.url(),
+		"TURING_DS4_MODEL=deepseek-v4-flash",
+		"TURING_DS4_API_KEY="+ds4Key,
+		"TURING_CHECK_ENGINE_ID=ds4",
+	)
+	if code != 0 || stderr != "" {
+		t.Fatalf("code = %d, stdout = %q, stderr = %q; want 0", code, stdout, stderr)
+	}
+	if !strings.Contains(stdout, "==> Checking local engine ds4 (secondary, "+ds4.url()+", model deepseek-v4-flash)\n") {
+		t.Fatalf("stdout missing ds4 header:\n%s", stdout)
+	}
+	for _, step := range stepLines {
+		if !strings.Contains(stdout, step) {
+			t.Fatalf("stdout missing step %q:\n%s", step, stdout)
+		}
+	}
+	if len(primary.recorded()) != 0 {
+		t.Fatalf("primary engine saw %d requests when targeting ds4", len(primary.recorded()))
+	}
+	if len(ds4.recorded()) == 0 {
+		t.Fatal("ds4 engine saw no requests")
+	}
+	for _, req := range ds4.recorded() {
+		if req.Authorization != "Bearer "+ds4Key {
+			t.Errorf("ds4 %s %s Authorization = %q, want Bearer key", req.Method, req.Path, req.Authorization)
+		}
+	}
+	if strings.Contains(stdout+stderr, "SECONDARY-SECRET") {
+		t.Fatalf("output leaked TURING_DS4_API_KEY: stdout=%q stderr=%q", stdout, stderr)
+	}
+
+	// Auth failure on secondary ds4 must name TURING_DS4_API_KEY and never leak the key.
+	ds4.requireKey = "different-key"
+	code, stdout, stderr = runCheckEngine(t, primary,
+		"TURING_DS4_URL="+ds4.url(),
+		"TURING_DS4_MODEL=deepseek-v4-flash",
+		"TURING_DS4_API_KEY="+ds4Key,
+		"TURING_CHECK_ENGINE_ID=ds4",
+	)
+	if code != 1 || !strings.Contains(stderr, "engine ds4:") || !strings.Contains(stderr, "TURING_DS4_API_KEY") {
+		t.Fatalf("code = %d, stdout = %q, stderr = %q; want exit 1 naming engine ds4 and TURING_DS4_API_KEY", code, stdout, stderr)
+	}
+	if strings.Contains(stdout+stderr, "SECONDARY-SECRET") {
+		t.Fatalf("failure output leaked TURING_DS4_API_KEY: stdout=%q stderr=%q", stdout, stderr)
+	}
+}
+
+func TestCheckEngineTargetsSecondaryOllama(t *testing.T) {
+	primary := newFakeEngine(t, llm.LocalEngineOpenAI)
+	primary.engine = llm.LocalEngineDS4
+	primary.server.Close() // Primary ds4 is stopped; targeting ollama must not touch it.
+
+	ollama := newFakeEngine(t, llm.LocalEngineOllama, "llama3:latest")
+	ollama.model = "llama3"
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	h := &offlineHarness{t: t, orchestrator: listener.(*net.TCPListener), engineURL: primary.server.URL + "/v1"}
+	environ := append(h.environ(),
+		"TURING_LOCAL_ENGINE=ds4",
+		"TURING_LOCAL_MODEL=deepseek-chat",
+		"TURING_OLLAMA_URL="+ollama.url(),
+		"TURING_OLLAMA_MODEL=llama3",
+		"TURING_CHECK_ENGINE_ID=ollama",
+	)
+	var stdout, stderr bytes.Buffer
+	code := servicecmd.Main([]string{"check-engine"}, environ, checks, failServe(t), &stdout, &stderr)
+	h.assertNothingDialed()
+	if code != 0 || stderr.Len() != 0 {
+		t.Fatalf("code = %d, stdout = %q, stderr = %q; want 0", code, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "==> Checking local engine ollama (secondary, "+ollama.url()+", model llama3)\n") {
+		t.Fatalf("stdout missing ollama header:\n%s", stdout.String())
+	}
+	if len(primary.recorded()) != 0 {
+		t.Fatalf("primary ds4 saw %d requests when targeting secondary ollama", len(primary.recorded()))
+	}
+
+	// Missing model on secondary ollama must name TURING_OLLAMA_MODEL.
+	environ = append(environ, "TURING_OLLAMA_MODEL=missing-model")
+	stdout.Reset()
+	stderr.Reset()
+	code = servicecmd.Main([]string{"check-engine"}, environ, checks, failServe(t), &stdout, &stderr)
+	if code != 1 || !strings.Contains(stderr.String(), "TURING_OLLAMA_MODEL") || !strings.Contains(stderr.String(), "ollama pull missing-model") {
+		t.Fatalf("code = %d, stderr = %q; want TURING_OLLAMA_MODEL and ollama pull hint", code, stderr.String())
+	}
+}
+
+func TestCheckEngineAllChecksEveryConfiguredEngineInOrder(t *testing.T) {
+	t.Run("all engines healthy in deterministic default-then-secondary order", func(t *testing.T) {
+		primary := newFakeEngine(t, llm.LocalEngineOpenAI, "custom-model")
+		primary.model = "custom-model"
+		ds4 := newFakeEngine(t, llm.LocalEngineOpenAI, "deepseek-chat")
+		ollama := newFakeEngine(t, llm.LocalEngineOllama, "qwen2.5:7b")
+
+		code, stdout, stderr := runCheckEngine(t, primary,
+			"TURING_DS4_URL="+ds4.url(),
+			"TURING_DS4_MODEL=deepseek-chat",
+			"TURING_OLLAMA_URL="+ollama.url(),
+			"TURING_OLLAMA_MODEL=qwen2.5:7b",
+			"TURING_CHECK_ENGINE_ID=all",
+		)
+		if code != 0 || stderr != "" {
+			t.Fatalf("code = %d, stdout = %q, stderr = %q; want 0", code, stdout, stderr)
+		}
+		hOpenAI := strings.Index(stdout, "==> Checking local engine openai (default,")
+		hDS4 := strings.Index(stdout, "==> Checking local engine ds4 (secondary,")
+		hOllama := strings.Index(stdout, "==> Checking local engine ollama (secondary,")
+		if hOpenAI < 0 || hDS4 <= hOpenAI || hOllama <= hDS4 {
+			t.Fatalf("headers out of order (openai=%d, ds4=%d, ollama=%d):\n%s", hOpenAI, hDS4, hOllama, stdout)
+		}
+		if !strings.HasSuffix(stdout, "the engine is usable for Turing\n") {
+			t.Fatalf("stdout missing final success line:\n%s", stdout)
+		}
+	})
+
+	t.Run("all fails when any engine fails while still checking remaining engines", func(t *testing.T) {
+		primary := newFakeEngine(t, llm.LocalEngineOllama)
+		primary.server.Close() // Primary fails at step 1.
+		ds4 := newFakeEngine(t, llm.LocalEngineOpenAI, "deepseek-chat")
+
+		code, stdout, stderr := runCheckEngine(t, primary,
+			"TURING_DS4_URL="+ds4.url(),
+			"TURING_DS4_MODEL=deepseek-chat",
+			"TURING_CHECK_ENGINE_ID=all",
+		)
+		if code != 1 {
+			t.Fatalf("code = %d, want 1; stdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+		}
+		if !strings.Contains(stdout, "==> Checking local engine ollama (default,") ||
+			!strings.Contains(stdout, "FAILED: step 1/4 (reachable) failed:") ||
+			!strings.Contains(stdout, "==> Checking local engine ds4 (secondary,") ||
+			!strings.Contains(stdout, "4/4 tool calling: ok\n") {
+			t.Fatalf("stdout should show ollama failure and ds4 success:\n%s", stdout)
+		}
+		if !strings.Contains(stderr, "engine ollama:") {
+			t.Fatalf("stderr = %q, want failing engine ollama named", stderr)
+		}
+		if strings.Contains(stderr, "engine ds4:") {
+			t.Fatalf("stderr = %q, ds4 succeeded so must not appear in failures", stderr)
+		}
+	})
+
+	t.Run("all checks both when primary passes and secondary fails", func(t *testing.T) {
+		primary := newFakeEngine(t, llm.LocalEngineOllama)
+		ds4 := newFakeEngine(t, llm.LocalEngineOpenAI, "deepseek-chat")
+		ds4.server.Close() // Secondary fails at step 1.
+
+		code, stdout, stderr := runCheckEngine(t, primary,
+			"TURING_DS4_URL="+ds4.url(),
+			"TURING_DS4_MODEL=deepseek-chat",
+			"TURING_CHECK_ENGINE_ID=all",
+		)
+		if code != 1 {
+			t.Fatalf("code = %d, want 1; stdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+		}
+		if !strings.Contains(stdout, "==> Checking local engine ollama (default,") ||
+			!strings.Contains(stdout, "4/4 tool calling: ok\n") ||
+			!strings.Contains(stdout, "==> Checking local engine ds4 (secondary,") ||
+			!strings.Contains(stdout, "FAILED: step 1/4 (reachable) failed:") {
+			t.Fatalf("stdout should show ollama success and ds4 failure:\n%s", stdout)
+		}
+		if !strings.Contains(stderr, "engine ds4:") || !strings.Contains(stderr, "TURING_DS4_URL") {
+			t.Fatalf("stderr = %q, want failing secondary ds4 and TURING_DS4_URL", stderr)
+		}
+		if strings.Contains(stderr, "engine ollama:") {
+			t.Fatalf("stderr = %q, primary ollama succeeded so must not appear in failures", stderr)
+		}
+	})
+}
+
+func TestCheckEngineTargetsDefaultExplicitlyAndNormalizesEngineID(t *testing.T) {
+	t.Run("explicit default engine prints default header", func(t *testing.T) {
+		primary := newFakeEngine(t, llm.LocalEngineOllama)
+		code, stdout, stderr := runCheckEngine(t, primary, "TURING_CHECK_ENGINE_ID=ollama")
+		if code != 0 || stderr != "" {
+			t.Fatalf("code = %d, stdout = %q, stderr = %q; want 0", code, stdout, stderr)
+		}
+		if !strings.Contains(stdout, "==> Checking local engine ollama (default, "+primary.url()+", model "+primary.model+")\n") {
+			t.Fatalf("stdout missing default header:\n%s", stdout)
+		}
+	})
+
+	t.Run("mixed case and surrounding whitespace are normalized", func(t *testing.T) {
+		primary := newFakeEngine(t, llm.LocalEngineOllama)
+		ds4 := newFakeEngine(t, llm.LocalEngineOpenAI, "deepseek-chat")
+		code, stdout, stderr := runCheckEngine(t, primary,
+			"TURING_DS4_URL="+ds4.url(),
+			"TURING_CHECK_ENGINE_ID=  DS4 \t",
+		)
+		if code != 0 || stderr != "" {
+			t.Fatalf("code = %d, stdout = %q, stderr = %q; want 0", code, stdout, stderr)
+		}
+		if !strings.Contains(stdout, "==> Checking local engine ds4 (secondary, "+ds4.url()+", model deepseek-chat)\n") {
+			t.Fatalf("stdout missing normalized ds4 header:\n%s", stdout)
+		}
+	})
+
+	t.Run("secondary ollama model_auth_failed names TURING_OLLAMA_URL, not TURING_LOCAL_ENGINE_API_KEY", func(t *testing.T) {
+		probe := &engineProbe{
+			engine:     llm.LocalEngineOllama,
+			isDefault:  false,
+			urlKey:     "TURING_OLLAMA_URL",
+			modelKey:   "TURING_OLLAMA_MODEL",
+			apiKeyEnv:  "",
+			contextKey: "TURING_OLLAMA_CONTEXT_WINDOW_TOKENS",
+			baseURL:    "http://127.0.0.1:11434",
+			model:      "qwen2.5:7b",
+			provider: stubProvider{events: []llm.StreamEvent{
+				{Type: "error", Code: "model_auth_failed", Message: "401 unauthorized"},
+			}},
+		}
+		_, err := probe.streaming(context.Background())
+		if err == nil || !strings.Contains(err.Error(), "TURING_OLLAMA_URL") || strings.Contains(err.Error(), "TURING_LOCAL_ENGINE_API_KEY") {
+			t.Fatalf("streaming err = %v, want TURING_OLLAMA_URL without TURING_LOCAL_ENGINE_API_KEY", err)
+		}
+	})
+}
+
+func TestCheckEngineRejectsUnconfiguredOrUnknownEngineID(t *testing.T) {
+	tests := []struct {
+		name     string
+		target   string
+		wantText []string
+	}{
+		{"unconfigured ds4", "ds4", []string{`local engine "ds4" is not configured`, "configured local engines: ollama", "TURING_DS4_URL"}},
+		{"unconfigured openai", "openai", []string{`local engine "openai" is not configured`, "TURING_LOCAL_ENGINE=openai"}},
+		{"unknown engine id", "vllm", []string{"unknown TURING_CHECK_ENGINE_ID", "ollama, ds4, openai, or all", "configured local engines: ollama"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFakeEngine(t, llm.LocalEngineOllama)
+			code, stdout, stderr := runCheckEngine(t, f, "TURING_CHECK_ENGINE_ID="+tt.target)
+			if code != 1 || stdout != "" {
+				t.Fatalf("code = %d, stdout = %q, stderr = %q; want 1 and empty stdout", code, stdout, stderr)
+			}
+			for _, want := range tt.wantText {
+				if !strings.Contains(stderr, want) {
+					t.Errorf("stderr = %q, want %q", stderr, want)
+				}
+			}
+			if len(f.recorded()) != 0 {
+				t.Fatalf("engine saw %d requests, want 0", len(f.recorded()))
+			}
+		})
+	}
 }
