@@ -1714,7 +1714,7 @@ func TestGoSDKConformanceModernAndLegacy(t *testing.T) {
 		SessionID: sess.SessionID,
 		Kind:      "belief",
 		Title:     "SDK Belief",
-		Body:      "User tests conformance with go-sdk v1.9.0.",
+		Body:      "User tests conformance with go-sdk v1.9.1.",
 	})
 	if err != nil {
 		t.Fatal(err)
