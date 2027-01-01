@@ -7951,6 +7951,88 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Same-UID subprocess · ephemeral 0700 workspace'**
   String get xtoolSandboxSubprocessChip;
+
+  /// No description provided for @egressDialogAgentHarnessHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent provider (harness):'**
+  String get egressDialogAgentHarnessHeading;
+
+  /// No description provided for @egressDialogAgentHarnessDefaultModel.
+  ///
+  /// In en, this message translates to:
+  /// **'host profile default'**
+  String get egressDialogAgentHarnessDefaultModel;
+
+  /// No description provided for @egressDialogAgentHarnessProfileLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{vendor} · profile {profileId} · {transport}'**
+  String egressDialogAgentHarnessProfileLine(
+    String vendor,
+    String profileId,
+    String transport,
+  );
+
+  /// No description provided for @egressDialogAgentHarnessGovernanceTuringMcpOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Governance: Turing MCP only — Turing governs tool permissions.'**
+  String get egressDialogAgentHarnessGovernanceTuringMcpOnly;
+
+  /// No description provided for @egressDialogAgentHarnessGovernanceElevatedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Elevated authority: Harness-managed (disclosed)'**
+  String get egressDialogAgentHarnessGovernanceElevatedTitle;
+
+  /// No description provided for @egressDialogAgentHarnessGovernanceElevatedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'This external agent harness may invoke its own built-in tools outside Turing\'s per-call approval gate. Tool schemas, arguments, and results may leave your machine.'**
+  String get egressDialogAgentHarnessGovernanceElevatedDetail;
+
+  /// No description provided for @egressDialogAgentHarnessGovernanceUnknownTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unrecognised governance mode: {mode}'**
+  String egressDialogAgentHarnessGovernanceUnknownTitle(String mode);
+
+  /// No description provided for @egressDialogAgentHarnessGovernanceUnknownDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'This harness governance mode is not recognised by this app version; treat tool execution authority as elevated.'**
+  String get egressDialogAgentHarnessGovernanceUnknownDetail;
+
+  /// No description provided for @egressDialogAgentHarnessMcpBridgeEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Turing MCP bridge: Enabled — Turing MCP tool schemas, arguments, and results may be shared with this harness.'**
+  String get egressDialogAgentHarnessMcpBridgeEnabled;
+
+  /// No description provided for @egressDialogAgentHarnessMcpBridgeDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Turing MCP bridge: Disabled'**
+  String get egressDialogAgentHarnessMcpBridgeDisabled;
+
+  /// No description provided for @egressDialogAgentHarnessEphemeral.
+  ///
+  /// In en, this message translates to:
+  /// **'Session persistence: Ephemeral per-turn — no persistent vendor harness session.'**
+  String get egressDialogAgentHarnessEphemeral;
+
+  /// No description provided for @egressDialogAgentHarnessPersistentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vendor session state may persist outside Turing'**
+  String get egressDialogAgentHarnessPersistentTitle;
+
+  /// No description provided for @egressDialogAgentHarnessPersistentDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Ephemeral session mode is off. The vendor harness may retain conversation state outside Turing\'s DeleteSession withdrawal lifecycle.'**
+  String get egressDialogAgentHarnessPersistentDetail;
 }
 
 class _AppLocalizationsDelegate

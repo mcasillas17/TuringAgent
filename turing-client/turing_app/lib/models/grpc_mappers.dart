@@ -21,6 +21,7 @@ import '../generated/turing/v1/common.pb.dart' as commonpb;
 import '../generated/turing/v1/database_security.pb.dart' as dbsecpb;
 import '../generated/turing/v1/devices.pb.dart' as devicepb;
 import '../generated/turing/v1/events.pb.dart' as eventpb;
+import '../generated/turing/v1/harnesses.pb.dart' as harnesspb;
 import '../generated/turing/v1/health.pb.dart' as healthpb;
 import '../generated/turing/v1/inbound_a2a.pb.dart' as inbounda2apb;
 import '../generated/turing/v1/inbound_mcp.pb.dart' as inboundmcppb;
@@ -40,6 +41,7 @@ import '../utils/protobuf_enum.dart';
 import 'model_provider.dart';
 import 'a2a_peer.dart' as model_a2a;
 import 'agent_descriptor.dart' as model_agent;
+import 'agent_harness.dart' as model_agent_harness;
 import 'agent_profile.dart' as model_agent_profile;
 import 'approval.dart' as model_approval;
 import 'attachment.dart' as model_attachment;
@@ -448,6 +450,200 @@ class GrpcMappers {
         return agentpb
             .ExternalAgentProvider
             .EXTERNAL_AGENT_PROVIDER_UNSPECIFIED;
+    }
+  }
+
+  static model_agent_harness.AgentHarness agentHarnessToModel(
+    harnesspb.AgentHarness harness,
+  ) {
+    return model_agent_harness.AgentHarness(
+      harnessId: harness.harnessId,
+      displayName: harness.displayName,
+      vendor: decodeClosedEnum(
+        message: harness,
+        fieldNumber: 3,
+        unknownValue: model_agent_harness.AgentHarnessVendor.unknown,
+        readValue: () => agentHarnessVendorToModel(harness.vendor),
+      ),
+      transport: decodeClosedEnum(
+        message: harness,
+        fieldNumber: 4,
+        unknownValue: model_agent_harness.AgentHarnessTransport.unknown,
+        readValue: () => agentHarnessTransportToModel(harness.transport),
+      ),
+      profileId: harness.profileId,
+      modelOverride: harness.modelOverride,
+      governanceMode: decodeClosedEnum(
+        message: harness,
+        fieldNumber: 7,
+        unknownValue: model_agent_harness.AgentHarnessGovernanceMode.unknown,
+        readValue: () =>
+            agentHarnessGovernanceModeToModel(harness.governanceMode),
+      ),
+      turingMcpBridgeEnabled: harness.turingMcpBridgeEnabled,
+      ephemeralSessionMode: harness.ephemeralSessionMode,
+      enabled: harness.enabled,
+      profileAvailable: harness.profileAvailable,
+      createdAt: harness.hasCreatedAt()
+          ? harness.createdAt.toDateTime().toUtc()
+          : null,
+      updatedAt: harness.hasUpdatedAt()
+          ? harness.updatedAt.toDateTime().toUtc()
+          : null,
+    );
+  }
+
+  static model_agent_harness.AdvertisedHarnessProfile
+  advertisedHarnessProfileToModel(harnesspb.AdvertisedHarnessProfile profile) {
+    return model_agent_harness.AdvertisedHarnessProfile(
+      profileId: profile.profileId,
+      vendor: decodeClosedEnum(
+        message: profile,
+        fieldNumber: 2,
+        unknownValue: model_agent_harness.AgentHarnessVendor.unknown,
+        readValue: () => agentHarnessVendorToModel(profile.vendor),
+      ),
+      transport: decodeClosedEnum(
+        message: profile,
+        fieldNumber: 3,
+        unknownValue: model_agent_harness.AgentHarnessTransport.unknown,
+        readValue: () => agentHarnessTransportToModel(profile.transport),
+      ),
+      displayName: profile.displayName,
+      defaultModel: profile.defaultModel,
+      supportsTuringMcpOnly: profile.supportsTuringMcpOnly,
+      endpointHost: profile.endpointHost,
+    );
+  }
+
+  static model_agent_harness.AgentHarnessListResult
+  agentHarnessListResultToModel(harnesspb.ListAgentHarnessesResponse response) {
+    return model_agent_harness.AgentHarnessListResult(
+      harnesses: List.unmodifiable(
+        response.harnesses.map(agentHarnessToModel),
+      ),
+      featureEnabled: response.featureEnabled,
+    );
+  }
+
+  static model_agent_harness.AvailableHarnessProfilesResult
+  availableHarnessProfilesResultToModel(
+    harnesspb.ListAvailableHarnessProfilesResponse response,
+  ) {
+    return model_agent_harness.AvailableHarnessProfilesResult(
+      profiles: List.unmodifiable(
+        response.profiles.map(advertisedHarnessProfileToModel),
+      ),
+      featureEnabled: response.featureEnabled,
+    );
+  }
+
+  static model_agent_harness.AgentHarnessVendor agentHarnessVendorToModel(
+    harnesspb.AgentHarnessVendor vendor,
+  ) {
+    switch (vendor) {
+      case harnesspb.AgentHarnessVendor.AGENT_HARNESS_VENDOR_CLAUDE:
+        return model_agent_harness.AgentHarnessVendor.claude;
+      case harnesspb.AgentHarnessVendor.AGENT_HARNESS_VENDOR_CODEX:
+        return model_agent_harness.AgentHarnessVendor.codex;
+      case harnesspb.AgentHarnessVendor.AGENT_HARNESS_VENDOR_COPILOT:
+        return model_agent_harness.AgentHarnessVendor.copilot;
+      case harnesspb.AgentHarnessVendor.AGENT_HARNESS_VENDOR_ANTIGRAVITY:
+        return model_agent_harness.AgentHarnessVendor.antigravity;
+      case harnesspb.AgentHarnessVendor.AGENT_HARNESS_VENDOR_ACP_CUSTOM:
+        return model_agent_harness.AgentHarnessVendor.acpCustom;
+      default:
+        return model_agent_harness.AgentHarnessVendor.unknown;
+    }
+  }
+
+  static harnesspb.AgentHarnessVendor agentHarnessVendorToProto(
+    model_agent_harness.AgentHarnessVendor vendor,
+  ) {
+    switch (vendor) {
+      case model_agent_harness.AgentHarnessVendor.claude:
+        return harnesspb.AgentHarnessVendor.AGENT_HARNESS_VENDOR_CLAUDE;
+      case model_agent_harness.AgentHarnessVendor.codex:
+        return harnesspb.AgentHarnessVendor.AGENT_HARNESS_VENDOR_CODEX;
+      case model_agent_harness.AgentHarnessVendor.copilot:
+        return harnesspb.AgentHarnessVendor.AGENT_HARNESS_VENDOR_COPILOT;
+      case model_agent_harness.AgentHarnessVendor.antigravity:
+        return harnesspb.AgentHarnessVendor.AGENT_HARNESS_VENDOR_ANTIGRAVITY;
+      case model_agent_harness.AgentHarnessVendor.acpCustom:
+        return harnesspb.AgentHarnessVendor.AGENT_HARNESS_VENDOR_ACP_CUSTOM;
+      case model_agent_harness.AgentHarnessVendor.unknown:
+        return harnesspb.AgentHarnessVendor.AGENT_HARNESS_VENDOR_UNSPECIFIED;
+    }
+  }
+
+  static model_agent_harness.AgentHarnessTransport agentHarnessTransportToModel(
+    harnesspb.AgentHarnessTransport transport,
+  ) {
+    switch (transport) {
+      case harnesspb.AgentHarnessTransport.AGENT_HARNESS_TRANSPORT_ACP_STDIO:
+        return model_agent_harness.AgentHarnessTransport.acpStdio;
+      case harnesspb.AgentHarnessTransport.AGENT_HARNESS_TRANSPORT_CLI_EXEC:
+        return model_agent_harness.AgentHarnessTransport.cliExec;
+      case harnesspb.AgentHarnessTransport.AGENT_HARNESS_TRANSPORT_HTTP_ACP:
+        return model_agent_harness.AgentHarnessTransport.httpAcp;
+      default:
+        return model_agent_harness.AgentHarnessTransport.unknown;
+    }
+  }
+
+  static harnesspb.AgentHarnessTransport agentHarnessTransportToProto(
+    model_agent_harness.AgentHarnessTransport transport,
+  ) {
+    switch (transport) {
+      case model_agent_harness.AgentHarnessTransport.acpStdio:
+        return harnesspb.AgentHarnessTransport.AGENT_HARNESS_TRANSPORT_ACP_STDIO;
+      case model_agent_harness.AgentHarnessTransport.cliExec:
+        return harnesspb.AgentHarnessTransport.AGENT_HARNESS_TRANSPORT_CLI_EXEC;
+      case model_agent_harness.AgentHarnessTransport.httpAcp:
+        return harnesspb.AgentHarnessTransport.AGENT_HARNESS_TRANSPORT_HTTP_ACP;
+      case model_agent_harness.AgentHarnessTransport.unknown:
+        return harnesspb
+            .AgentHarnessTransport
+            .AGENT_HARNESS_TRANSPORT_UNSPECIFIED;
+    }
+  }
+
+  static model_agent_harness.AgentHarnessGovernanceMode
+  agentHarnessGovernanceModeToModel(harnesspb.AgentHarnessGovernanceMode mode) {
+    switch (mode) {
+      case harnesspb
+          .AgentHarnessGovernanceMode
+          .AGENT_HARNESS_GOVERNANCE_MODE_TURING_MCP_ONLY:
+        return model_agent_harness.AgentHarnessGovernanceMode.turingMcpOnly;
+      case harnesspb
+          .AgentHarnessGovernanceMode
+          .AGENT_HARNESS_GOVERNANCE_MODE_HARNESS_MANAGED_DISCLOSED:
+        return model_agent_harness
+            .AgentHarnessGovernanceMode
+            .harnessManagedDisclosed;
+      default:
+        return model_agent_harness.AgentHarnessGovernanceMode.unknown;
+    }
+  }
+
+  static harnesspb.AgentHarnessGovernanceMode agentHarnessGovernanceModeToProto(
+    model_agent_harness.AgentHarnessGovernanceMode mode,
+  ) {
+    switch (mode) {
+      case model_agent_harness.AgentHarnessGovernanceMode.turingMcpOnly:
+        return harnesspb
+            .AgentHarnessGovernanceMode
+            .AGENT_HARNESS_GOVERNANCE_MODE_TURING_MCP_ONLY;
+      case model_agent_harness
+          .AgentHarnessGovernanceMode
+          .harnessManagedDisclosed:
+        return harnesspb
+            .AgentHarnessGovernanceMode
+            .AGENT_HARNESS_GOVERNANCE_MODE_HARNESS_MANAGED_DISCLOSED;
+      case model_agent_harness.AgentHarnessGovernanceMode.unknown:
+        return harnesspb
+            .AgentHarnessGovernanceMode
+            .AGENT_HARNESS_GOVERNANCE_MODE_UNSPECIFIED;
     }
   }
 

@@ -1695,9 +1695,10 @@ class _ResponsiveShellState extends State<ResponsiveShell>
       );
     }
     final routing = _sessionRouting[sessionId];
+    final isNonLocal = routing != null && routing.isNonLocal;
     final hasPinnedLocalEngine =
         routing != null &&
-        !routing.isExternalAgent &&
+        !isNonLocal &&
         routing.pinnedLocalEngineId.isNotEmpty;
     // An explicit local engine pin on this session always keeps this
     // conversation local, even when Settings uses the global cloud fallback.
@@ -1708,7 +1709,7 @@ class _ResponsiveShellState extends State<ResponsiveShell>
                 _preferredLocalEngineId != null &&
                 _preferredLocalEngineId!.isNotEmpty &&
                 routing != null &&
-                !routing.isExternalAgent &&
+                !isNonLocal &&
                 routing.localEngineKnown &&
                 routing.pinnedLocalEngineId.isEmpty
             ? _preferredLocalEngineId
@@ -1736,6 +1737,7 @@ class _ResponsiveShellState extends State<ResponsiveShell>
             final previous = _sessionRouting[sessionId];
             if (previous != null &&
                 previous.isExternalAgent == info.isExternalAgent &&
+                previous.isAgentHarness == info.isAgentHarness &&
                 previous.pinnedLocalEngineId == info.pinnedLocalEngineId &&
                 previous.effectiveLocalEngineId ==
                     info.effectiveLocalEngineId &&
@@ -1756,6 +1758,9 @@ class _ResponsiveShellState extends State<ResponsiveShell>
             embedded: true,
             modelProvider: effectiveModelProvider,
             localEngineId: forwardedLocalEngineId,
+            routingKnown: routing != null,
+            isNonLocalRouted: isNonLocal,
+            isAgentHarness: routing?.isAgentHarness ?? false,
             onSessionUpdated: (event) => _applySessionUpdated(event),
             onSessionDeleted: _applySessionDeleted,
             onInspectAudit: _openAuditForCorrelation,

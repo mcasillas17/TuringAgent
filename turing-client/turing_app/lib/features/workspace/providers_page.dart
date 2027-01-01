@@ -3,15 +3,19 @@ import 'package:material_ui/material_ui.dart';
 import '../../constants/app_colors.dart';
 import '../../models/model_provider.dart';
 import '../../networking/api_client.dart';
+import 'agent_harnesses_section.dart';
 import 'agents_page.dart' show CloudModelProvidersSection;
 import 'provider_section_header.dart';
 import 'workspace_pages.dart';
 
+export 'agent_harnesses_section.dart'
+    show AgentHarnessEditor, CloudAgentHarnessesSection;
 export 'agents_page.dart' show CloudModelProvidersSection, ExternalAgentEditor;
 export 'provider_section_header.dart'
     show ProviderStatusChip, ProvidersSectionHeader, formatProviderTokenCount;
 
-/// Dedicated workspace surface for the model providers powering Turing itself.
+/// Dedicated workspace surface for the model and agent providers powering
+/// Turing itself.
 ///
 /// Splits providers strictly into:
 /// 1. [LocalModelProvidersSection] — local engines running on this machine
@@ -19,13 +23,11 @@ export 'provider_section_header.dart'
 /// 2. [CloudModelProvidersSection] — non-local cloud LLM APIs (Anthropic,
 ///    OpenAI, Google Gemini, xAI, Other OpenAI-compatible) where routed
 ///    conversations leave this machine.
+/// 3. [CloudAgentHarnessesSection] — external cloud agent harnesses (Claude,
+///    Codex, Copilot, Antigravity, Custom ACP) backed by host-vetted profiles.
 ///
 /// Integrations with other standalone agents (A2A peers, OpenAI Dots, Claude
 /// Duet, Grok Bots, Gemini Spark) live separately under `Agents` and `MCPs`.
-///
-/// Wave 3A extension point: pass or insert a third section (e.g.
-/// `CloudAgentHarnessesSection`) directly after [CloudModelProvidersSection]
-/// via [additionalSections] or below it in [build].
 class ProvidersPage extends StatelessWidget {
   const ProvidersPage({
     super.key,
@@ -36,8 +38,7 @@ class ProvidersPage extends StatelessWidget {
   final TuringApi apiClient;
 
   /// Optional extra provider sections rendered below
-  /// [CloudModelProvidersSection] (for example Wave 3A's Cloud Agent
-  /// Providers / Harnesses section).
+  /// [CloudAgentHarnessesSection].
   final List<Widget> additionalSections;
 
   @override
@@ -45,10 +46,10 @@ class ProvidersPage extends StatelessWidget {
     return WorkspacePage(
       title: 'Providers',
       subtitle:
-          'What powers Turing itself. Local model providers run on this '
-          'machine with zero remote egress. Cloud model providers send routed '
-          'conversations to an external LLM API. Integrations with other '
-          'standalone agents live under Agents.',
+          'What powers Turing itself: local engines on this machine, cloud '
+          'model APIs, and cloud agent harnesses (Claude, Codex, Copilot, '
+          'Antigravity). Integrations with other standalone agents live under '
+          'Agents.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -61,8 +62,11 @@ class ProvidersPage extends StatelessWidget {
             key: const Key('providers-cloud-section'),
             apiClient: apiClient,
           ),
-          // Wave 3A extension point: Cloud Agent Providers (Harnesses: Claude,
-          // Codex, Copilot, Antigravity, ACP) mount directly below here.
+          const SizedBox(height: 28),
+          CloudAgentHarnessesSection(
+            key: const Key('providers-harnesses-section'),
+            apiClient: apiClient,
+          ),
           for (final section in additionalSections) ...[
             const SizedBox(height: 28),
             section,

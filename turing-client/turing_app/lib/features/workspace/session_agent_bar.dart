@@ -1,7 +1,7 @@
-import 'package:grpc/grpc.dart' show GrpcError, StatusCode;
 import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
+import '../../models/agent_harness.dart';
 import '../../models/external_agent.dart';
 import '../../models/memory.dart';
 import '../../models/model_provider.dart';
@@ -11,12 +11,14 @@ import '../../networking/api_client.dart';
 class SessionRoutingInfo {
   const SessionRoutingInfo({
     required this.isExternalAgent,
+    this.isAgentHarness = false,
     required this.pinnedLocalEngineId,
     required this.effectiveLocalEngineId,
     this.localEngineKnown = true,
   });
 
   final bool isExternalAgent;
+  final bool isAgentHarness;
   final String pinnedLocalEngineId;
   final String effectiveLocalEngineId;
 
@@ -24,16 +26,10 @@ class SessionRoutingInfo {
   /// error, meaning the shell must not forward a global preference that could
   /// override an unread per-session pin.
   final bool localEngineKnown;
-}
 
-bool _isLocalEngineUnsupported(Object error) {
-  if (error is GrpcError && error.code == StatusCode.unimplemented) return true;
-  if (error is TuringApiException &&
-      (error.code == 'unimplemented' ||
-          error.code == 'local_engine_unsupported')) {
-    return true;
-  }
-  return error is UnimplementedError || error is UnsupportedError;
+  /// True when the conversation is routed to either a cloud model provider
+  /// (`ExternalAgent`) or an external agent harness (`AgentHarness`).
+  bool get isNonLocal => isExternalAgent || isAgentHarness;
 }
 
 /// A strip above the conversation naming where its messages go.
@@ -76,6 +72,7 @@ class SessionAgentBar extends StatefulWidget {
 
 class _SessionAgentBarState extends State<SessionAgentBar> {
   ExternalAgent? _agent;
+  AgentHarness? _harness;
   SessionLocalEngine _localEngine = const SessionLocalEngine();
   bool _localEngineKnown = true;
   bool _loading = true;
@@ -94,10 +91,27 @@ class _SessionAgentBarState extends State<SessionAgentBar> {
       );
       return (result, true);
     } catch (error) {
-      if (_isLocalEngineUnsupported(error)) {
+      if (isUnsupportedRpcError(error, clientCode: 'local_engine_unsupported')) {
         return (const SessionLocalEngine(), true);
       }
       return (const SessionLocalEngine(), false);
+    }
+  }
+
+  Future<(AgentHarness?, Object?)> _loadAgentHarnessSafely() async {
+    try {
+      final result = await widget.apiClient.getSessionAgentHarness(
+        sessionId: widget.sessionId,
+      );
+      return (result, null);
+    } catch (error) {
+      if (isUnsupportedRpcError(
+        error,
+        clientCode: 'agent_harness_unsupported',
+      )) {
+        return (null, null);
+      }
+      return (null, error);
     }
   }
 
@@ -106,12 +120,23 @@ class _SessionAgentBarState extends State<SessionAgentBar> {
       final agentFuture = widget.apiClient.getSessionAgent(
         sessionId: widget.sessionId,
       );
+      final harnessFuture = _loadAgentHarnessSafely();
       final localEngineFuture = _loadLocalEngineSafely();
       final agent = await agentFuture;
+      final (harness, harnessError) = await harnessFuture;
       final (localEngine, localEngineKnown) = await localEngineFuture;
+      if (harnessError != null) {
+        if (harnessError is Exception) throw harnessError;
+        throw TuringApiException(
+          code: 'agent_harness_load_failed',
+          message: '$harnessError',
+        );
+      }
       if (!mounted) return;
+      final isNonLocal = agent != null || harness != null;
       setState(() {
         _agent = agent;
+        _harness = harness;
         _localEngine = localEngine;
         _localEngineKnown = localEngineKnown;
         _loading = false;
@@ -120,10 +145,12 @@ class _SessionAgentBarState extends State<SessionAgentBar> {
       widget.onRoutingChanged?.call(
         SessionRoutingInfo(
           isExternalAgent: agent != null,
-          pinnedLocalEngineId: agent == null ? localEngine.localEngineId : '',
-          effectiveLocalEngineId:
-              agent == null ? localEngine.effectiveLocalEngineId : '',
-          localEngineKnown: agent != null || localEngineKnown,
+          isAgentHarness: harness != null,
+          pinnedLocalEngineId: isNonLocal ? '' : localEngine.localEngineId,
+          effectiveLocalEngineId: isNonLocal
+              ? ''
+              : localEngine.effectiveLocalEngineId,
+          localEngineKnown: isNonLocal || localEngineKnown,
         ),
       );
     } on Exception {
@@ -147,6 +174,7 @@ class _SessionAgentBarState extends State<SessionAgentBar> {
         apiClient: widget.apiClient,
         sessionId: widget.sessionId,
         currentExternalAgent: _agent,
+        currentAgentHarness: _harness,
         currentLocalEngine: _localEngine,
         currentLocalEngineKnown: _localEngineKnown,
         globalModelProvider: widget.globalModelProvider,
@@ -167,6 +195,7 @@ class _SessionAgentBarState extends State<SessionAgentBar> {
         apiClient: widget.apiClient,
         sessionId: widget.sessionId,
         isExternalAgent: _agent != null,
+        isAgentHarness: _harness != null,
       ),
     );
   }
@@ -198,6 +227,33 @@ class _SessionAgentBarState extends State<SessionAgentBar> {
         label: 'Could not tell where this conversation goes',
         labelColor: palette.textMuted,
         action: 'Retry',
+      );
+    }
+    final harness = _harness;
+    if (harness != null) {
+      final qualifiers = <String>[
+        harness.vendor.label,
+        if (harness.governanceMode ==
+            AgentHarnessGovernanceMode.harnessManagedDisclosed)
+          'harness-managed'
+        else if (harness.governanceMode == AgentHarnessGovernanceMode.unknown)
+          'unrecognised governance',
+        if (!harness.enabled) 'disabled',
+      ].join(', ');
+      return _BarShell(
+        palette: palette,
+        onTap: _openPicker,
+        onMemoryTap: _openMemoryControls,
+        background: palette.warning.withValues(
+          alpha: palette.isDark ? 0.14 : 0.10,
+        ),
+        icon: Icons.terminal_outlined,
+        iconColor: palette.warning,
+        label:
+            'Agent provider: ${harness.displayName} ($qualifiers) — '
+            'messages leave your machine',
+        labelColor: palette.text,
+        action: 'Change',
       );
     }
     final agent = _agent;
@@ -302,7 +358,7 @@ class _BarShell extends StatelessWidget {
                   Expanded(
                     child: Text(
                       label,
-                      maxLines: 1,
+                      maxLines: background != null ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 12.5, color: labelColor),
                     ),
@@ -355,6 +411,7 @@ class _DestinationPicker extends StatefulWidget {
     required this.apiClient,
     required this.sessionId,
     required this.currentExternalAgent,
+    this.currentAgentHarness,
     required this.currentLocalEngine,
     required this.currentLocalEngineKnown,
     this.globalModelProvider = localModelProvider,
@@ -364,6 +421,7 @@ class _DestinationPicker extends StatefulWidget {
   final TuringApi apiClient;
   final String sessionId;
   final ExternalAgent? currentExternalAgent;
+  final AgentHarness? currentAgentHarness;
   final SessionLocalEngine currentLocalEngine;
   final bool currentLocalEngineKnown;
   final String globalModelProvider;
@@ -375,8 +433,12 @@ class _DestinationPicker extends StatefulWidget {
 
 class _DestinationPickerState extends State<_DestinationPicker> {
   List<ExternalAgent> _agents = const [];
+  List<AgentHarness> _harnesses = const [];
+  bool _harnessesFeatureEnabled = false;
+  bool _harnessesFailed = false;
   LocalEnginesConfig _localConfig = const LocalEnginesConfig();
   String? _selectedExternalId;
+  String? _selectedHarnessId;
   String _selectedLocalEngineId = '';
   bool _localEngineKnown = true;
   bool _loading = true;
@@ -389,7 +451,10 @@ class _DestinationPickerState extends State<_DestinationPicker> {
   void initState() {
     super.initState();
     _selectedExternalId = widget.currentExternalAgent?.agentId;
-    _selectedLocalEngineId = widget.currentExternalAgent == null
+    _selectedHarnessId = widget.currentAgentHarness?.harnessId;
+    _selectedLocalEngineId =
+        widget.currentExternalAgent == null &&
+            widget.currentAgentHarness == null
         ? widget.currentLocalEngine.localEngineId
         : '';
     _localEngineKnown = widget.currentLocalEngineKnown;
@@ -400,12 +465,30 @@ class _DestinationPickerState extends State<_DestinationPicker> {
     LocalEnginesConfig localConfig = const LocalEnginesConfig();
     List<ExternalAgent> agents = const [];
     var externalFailed = false;
+    var harnesses = const <AgentHarness>[];
+    var harnessesFeatureEnabled = false;
+    var harnessesFailed = false;
 
     Future<void> loadExternal() async {
       try {
         agents = await widget.apiClient.listExternalAgents();
       } catch (_) {
         externalFailed = true;
+      }
+    }
+
+    Future<void> loadHarnesses() async {
+      try {
+        final result = await widget.apiClient.listAgentHarnesses();
+        harnesses = result.harnesses;
+        harnessesFeatureEnabled = result.featureEnabled;
+      } catch (error) {
+        if (!isUnsupportedRpcError(
+          error,
+          clientCode: 'agent_harness_unsupported',
+        )) {
+          harnessesFailed = true;
+        }
       }
     }
 
@@ -417,10 +500,13 @@ class _DestinationPickerState extends State<_DestinationPicker> {
       }
     }
 
-    await Future.wait([loadExternal(), loadLocal()]);
+    await Future.wait([loadExternal(), loadHarnesses(), loadLocal()]);
     if (!mounted) return;
     setState(() {
       _agents = agents;
+      _harnesses = harnesses;
+      _harnessesFeatureEnabled = harnessesFeatureEnabled;
+      _harnessesFailed = harnessesFailed;
       _localConfig = localConfig;
       _externalFailed = externalFailed;
       _loading = false;
@@ -430,19 +516,34 @@ class _DestinationPickerState extends State<_DestinationPicker> {
   Future<void> _selectDefaultLocal() async {
     if (_busy) return;
     if (_selectedExternalId == null &&
+        _selectedHarnessId == null &&
         _selectedLocalEngineId.isEmpty &&
         _localEngineKnown) {
       return;
     }
     setState(() => _busy = true);
     try {
-      if (_selectedExternalId != null) {
+      if (_selectedHarnessId != null) {
+        final result = await widget.apiClient.clearSessionAgentHarness(
+          sessionId: widget.sessionId,
+        );
+        if (!mounted) return;
+        setState(() {
+          _selectedHarnessId = result?.harnessId;
+          _selectedExternalId = null;
+          _selectedLocalEngineId = '';
+          _localEngineKnown = true;
+          _changed = true;
+          _error = null;
+        });
+      } else if (_selectedExternalId != null) {
         final result = await widget.apiClient.clearSessionAgent(
           sessionId: widget.sessionId,
         );
         if (!mounted) return;
         setState(() {
           _selectedExternalId = result?.agentId;
+          _selectedHarnessId = null;
           _selectedLocalEngineId = '';
           _localEngineKnown = true;
           _changed = true;
@@ -455,6 +556,7 @@ class _DestinationPickerState extends State<_DestinationPicker> {
         if (!mounted) return;
         setState(() {
           _selectedExternalId = null;
+          _selectedHarnessId = null;
           _selectedLocalEngineId = result.localEngineId;
           _localEngineKnown = true;
           _changed = true;
@@ -472,6 +574,7 @@ class _DestinationPickerState extends State<_DestinationPicker> {
   Future<void> _selectLocalEngine(String engineId) async {
     if (_busy) return;
     if (_selectedExternalId == null &&
+        _selectedHarnessId == null &&
         _localEngineKnown &&
         _selectedLocalEngineId == engineId) {
       return;
@@ -485,6 +588,7 @@ class _DestinationPickerState extends State<_DestinationPicker> {
       if (!mounted) return;
       setState(() {
         _selectedExternalId = null;
+        _selectedHarnessId = null;
         _selectedLocalEngineId = result.localEngineId.isNotEmpty
             ? result.localEngineId
             : engineId;
@@ -511,6 +615,7 @@ class _DestinationPickerState extends State<_DestinationPicker> {
       if (!mounted) return;
       setState(() {
         _selectedExternalId = result?.agentId;
+        _selectedHarnessId = null;
         _selectedLocalEngineId = '';
         _localEngineKnown = true;
         _changed = true;
@@ -521,6 +626,31 @@ class _DestinationPickerState extends State<_DestinationPicker> {
       // Shown inside the sheet, not via ScaffoldMessenger: a snackbar renders
       // in the Scaffold underneath this modal, so the user would see the
       // selection fail to move and be told nothing.
+      setState(() => _error = 'Could not change that: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _selectAgentHarness(String harnessId) async {
+    if (_busy || harnessId == _selectedHarnessId) return;
+    setState(() => _busy = true);
+    try {
+      final result = await widget.apiClient.setSessionAgentHarness(
+        sessionId: widget.sessionId,
+        harnessId: harnessId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _selectedHarnessId = result?.harnessId ?? harnessId;
+        _selectedExternalId = null;
+        _selectedLocalEngineId = '';
+        _localEngineKnown = true;
+        _changed = true;
+        _error = null;
+      });
+    } on Exception catch (error) {
+      if (!mounted) return;
       setState(() => _error = 'Could not change that: $error');
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -548,6 +678,75 @@ class _DestinationPickerState extends State<_DestinationPicker> {
           '). Nothing leaves your computer.';
     }
     return 'The default. Nothing leaves your computer.';
+  }
+
+  List<Widget> _buildHarnessTiles(AppPalette palette) {
+    final visible = _harnesses
+        .where((h) => h.enabled || h.harnessId == _selectedHarnessId)
+        .toList(growable: false);
+    if (visible.isEmpty) {
+      return [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
+          child: Text(
+            _harnessesFeatureEnabled
+                ? 'No enabled cloud agent providers configured. Add Claude, '
+                      'Codex, Copilot, Antigravity, or custom ACP on the '
+                      'Providers page.'
+                : 'No cloud agent providers enabled (external harnesses are '
+                      'opt-in on the host; manage them on the Providers page).',
+            style: TextStyle(
+              fontSize: 13.5,
+              height: 1.55,
+              color: palette.textMuted,
+            ),
+          ),
+        ),
+      ];
+    }
+    return [
+      if (!_harnessesFeatureEnabled)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 4),
+          child: Text(
+            'External agent harnesses are off on this host '
+            '(set TURING_AGENT_HARNESS_ENABLED=true to route chats here).',
+            style: TextStyle(
+              fontSize: 12.5,
+              height: 1.45,
+              color: palette.warning,
+            ),
+          ),
+        ),
+      for (final harness in visible)
+        _DestinationTile(
+          key: Key('destination-harness-${harness.harnessId}'),
+          selected: _selectedHarnessId == harness.harnessId,
+          enabled: _harnessesFeatureEnabled && harness.enabled,
+          onTap: (_harnessesFeatureEnabled && harness.enabled)
+              ? () => _selectAgentHarness(harness.harnessId)
+              : null,
+          title: harness.displayName,
+          subtitle: _harnessSubtitle(harness),
+        ),
+    ];
+  }
+
+  String _harnessSubtitle(AgentHarness harness) {
+    final base =
+        '${harness.vendor.label} · ${harness.profileId} · '
+        '${harness.governanceMode.label}';
+    if (!_harnessesFeatureEnabled) {
+      return '$base · feature disabled on host';
+    }
+    if (!harness.enabled) {
+      return '$base · disabled';
+    }
+    if (!harness.profileAvailable) {
+      return 'Leaves your machine · $base · profile unavailable or '
+          'incompatible on host — runs will fail until resolved';
+    }
+    return 'Leaves your machine · $base · profile available';
   }
 
   @override
@@ -625,6 +824,7 @@ class _DestinationPickerState extends State<_DestinationPicker> {
                       key: const Key('destination-local-default'),
                       selected:
                           _selectedExternalId == null &&
+                          _selectedHarnessId == null &&
                           _localEngineKnown &&
                           _selectedLocalEngineId.isEmpty,
                       onTap: _selectDefaultLocal,
@@ -637,6 +837,7 @@ class _DestinationPickerState extends State<_DestinationPicker> {
                           key: Key('destination-local-${engine.engineId}'),
                           selected:
                               _selectedExternalId == null &&
+                              _selectedHarnessId == null &&
                               _localEngineKnown &&
                               _selectedLocalEngineId == engine.engineId,
                           onTap: () => _selectLocalEngine(engine.engineId),
@@ -703,9 +904,29 @@ class _DestinationPickerState extends State<_DestinationPicker> {
                                     '"${agent.credentialRef}" — this will '
                                     'fail until one is configured',
                         ),
-                    // Wave 3A extension point: add a third labeled group here
-                    // for Cloud Agent Providers (Harnesses: Claude, Codex,
-                    // Copilot, Antigravity, ACP).
+                    const SizedBox(height: 6),
+                    _PickerGroupHeader(
+                      icon: Icons.terminal_outlined,
+                      color: palette.warning,
+                      label:
+                          'CLOUD AGENT PROVIDERS (HARNESSES) · VENDOR AGENT RUNS THIS CHAT',
+                    ),
+                    if (_harnessesFailed)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
+                        child: Text(
+                          'Could not load your cloud agent providers. The '
+                          'backend may not be running, so configured harnesses '
+                          'are not listed here.',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            height: 1.55,
+                            color: palette.danger,
+                          ),
+                        ),
+                      )
+                    else
+                      ..._buildHarnessTiles(palette),
                   ],
                 ),
               ),
@@ -819,11 +1040,13 @@ class _SessionMemorySheet extends StatefulWidget {
     required this.apiClient,
     required this.sessionId,
     this.isExternalAgent = false,
+    this.isAgentHarness = false,
   });
 
   final TuringApi apiClient;
   final String sessionId;
   final bool isExternalAgent;
+  final bool isAgentHarness;
 
   @override
   State<_SessionMemorySheet> createState() => _SessionMemorySheetState();
@@ -1030,6 +1253,7 @@ class _SessionMemorySheetState extends State<_SessionMemorySheet> {
                     : (v) => setState(() => _recallEnabled = v),
               ),
               if (widget.isExternalAgent ||
+                  widget.isAgentHarness ||
                   _externalRecallEnabled ||
                   _externalDelegationEnabled) ...[
                 const Divider(height: 20),
@@ -1043,8 +1267,13 @@ class _SessionMemorySheetState extends State<_SessionMemorySheet> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Off by default. Both require explicit confirmation before '
-                  'each send.',
+                  widget.isAgentHarness
+                      ? 'Off by default. Cross-session recall requires '
+                            'explicit confirmation before each send; local '
+                            'specialist delegation is omitted on agent '
+                            'harness runs.'
+                      : 'Off by default. Both require explicit confirmation '
+                            'before each send.',
                   style: TextStyle(fontSize: 12, color: palette.textMuted),
                 ),
                 SwitchListTile(
@@ -1066,22 +1295,23 @@ class _SessionMemorySheetState extends State<_SessionMemorySheet> {
                       ? null
                       : (v) => setState(() => _externalRecallEnabled = v),
                 ),
-                SwitchListTile(
-                  key: const Key('session-external-delegation-toggle'),
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text(
-                    'Allow local-only specialist delegation',
+                if (!widget.isAgentHarness || _externalDelegationEnabled)
+                  SwitchListTile(
+                    key: const Key('session-external-delegation-toggle'),
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Allow local-only specialist delegation',
+                    ),
+                    subtitle: const Text(
+                      'Lets this agent delegate to local-only specialists; '
+                      'specialist work and results stay on this machine.',
+                    ),
+                    value: _externalDelegationEnabled,
+                    onChanged: _saving
+                        ? null
+                        : (v) => setState(() => _externalDelegationEnabled = v),
                   ),
-                  subtitle: const Text(
-                    'Lets this agent delegate to local-only specialists; '
-                    'specialist work and results stay on this machine.',
-                  ),
-                  value: _externalDelegationEnabled,
-                  onChanged: _saving
-                      ? null
-                      : (v) => setState(() => _externalDelegationEnabled = v),
-                ),
               ],
             ],
             if (!_loadFailed && _error != null) ...[

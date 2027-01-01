@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:grpc/grpc.dart' show GrpcError, StatusCode;
+
 import '../models/a2a_peer.dart';
 import '../models/agent_descriptor.dart';
+import '../models/agent_harness.dart';
 import '../models/attachment.dart';
 import '../models/backend_health.dart';
 
@@ -1585,6 +1588,84 @@ abstract class TuringApi implements RemoteEgressApi {
   /// Returns a conversation to the local assistant.
   Future<ExternalAgent?> clearSessionAgent({required String sessionId});
 
+  /// Configured external agent harnesses (Claude, Codex, Copilot, Antigravity,
+  /// Custom ACP) plus whether the host feature flag is enabled.
+  Future<AgentHarnessListResult> listAgentHarnesses() async =>
+      const AgentHarnessListResult();
+
+  /// Live host-configured harness profiles advertised by connected workers.
+  Future<AvailableHarnessProfilesResult> listAvailableHarnessProfiles() async =>
+      const AvailableHarnessProfilesResult();
+
+  Future<AgentHarness> createAgentHarness({
+    required String displayName,
+    required AgentHarnessVendor vendor,
+    required AgentHarnessTransport transport,
+    required String profileId,
+    String modelOverride = '',
+    AgentHarnessGovernanceMode governanceMode =
+        AgentHarnessGovernanceMode.turingMcpOnly,
+    bool turingMcpBridgeEnabled = false,
+    bool ephemeralSessionMode = true,
+    bool enabled = true,
+  }) {
+    throw const TuringApiException(
+      code: 'agent_harness_unsupported',
+      message: 'This client cannot create agent harnesses',
+    );
+  }
+
+  Future<AgentHarness> updateAgentHarness({
+    required String harnessId,
+    required String displayName,
+    required AgentHarnessVendor vendor,
+    required AgentHarnessTransport transport,
+    required String profileId,
+    String modelOverride = '',
+    AgentHarnessGovernanceMode governanceMode =
+        AgentHarnessGovernanceMode.turingMcpOnly,
+    bool turingMcpBridgeEnabled = false,
+    bool ephemeralSessionMode = true,
+    bool enabled = true,
+  }) {
+    throw const TuringApiException(
+      code: 'agent_harness_unsupported',
+      message: 'This client cannot update agent harnesses',
+    );
+  }
+
+  Future<void> deleteAgentHarness({required String harnessId}) {
+    throw const TuringApiException(
+      code: 'agent_harness_unsupported',
+      message: 'This client cannot delete agent harnesses',
+    );
+  }
+
+  /// Active external agent harness pinned to [sessionId], or null when none.
+  Future<AgentHarness?> getSessionAgentHarness({
+    required String sessionId,
+  }) async => null;
+
+  /// Routes [sessionId] to an external agent harness, clearing any external
+  /// model provider or local engine override transactionally on the backend.
+  Future<AgentHarness?> setSessionAgentHarness({
+    required String sessionId,
+    required String harnessId,
+  }) {
+    throw const TuringApiException(
+      code: 'agent_harness_unsupported',
+      message: 'This client cannot route conversations to an agent harness',
+    );
+  }
+
+  /// Clears any external agent harness routing on [sessionId].
+  Future<AgentHarness?> clearSessionAgentHarness({required String sessionId}) {
+    throw const TuringApiException(
+      code: 'agent_harness_unsupported',
+      message: 'This client cannot clear a conversation agent harness',
+    );
+  }
+
   /// What can be connected, what cannot, what each kind of credential grants,
   /// and whether this backend is set up to store one at all. Served by the
   /// backend so the client does not have its own idea of what connecting
@@ -2647,4 +2728,15 @@ class TuringApiException implements Exception {
     final suffix = requestId == null ? '' : ' ($requestId)';
     return 'TuringApiException: $message$suffix';
   }
+}
+
+/// Returns true when [error] indicates an older backend or fake client does
+/// not implement an optional RPC identified by [clientCode].
+bool isUnsupportedRpcError(Object error, {required String clientCode}) {
+  if (error is GrpcError && error.code == StatusCode.unimplemented) return true;
+  if (error is TuringApiException &&
+      (error.code == 'unimplemented' || error.code == clientCode)) {
+    return true;
+  }
+  return error is UnimplementedError || error is UnsupportedError;
 }

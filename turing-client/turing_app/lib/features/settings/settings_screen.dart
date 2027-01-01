@@ -1093,7 +1093,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Cloud Model Providers (per conversation)',
+                'Cloud Model & Agent Providers (per conversation)',
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
@@ -1102,9 +1102,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Configure Anthropic (Claude), OpenAI, Google Gemini, xAI, or '
-                'other external LLM endpoints on the Providers page, then '
-                'route individual conversations from the chat bar.',
+                'Local engines (DS4, Ollama), cloud model providers '
+                '(Anthropic, OpenAI, Google Gemini, xAI), and cloud agent '
+                'providers (Claude, Codex, Copilot, Antigravity) are managed '
+                'on the Providers page, then routed per conversation from the '
+                'chat bar.',
                 style: TextStyle(
                   fontSize: 12,
                   height: 1.45,
@@ -1122,7 +1124,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     widget.onOpenProviders?.call();
                   },
                   icon: const Icon(Icons.open_in_new, size: 15),
-                  label: const Text('Manage cloud providers'),
+                  label: const Text('Manage providers'),
                 ),
               ],
             ],
