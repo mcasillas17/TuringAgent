@@ -17,6 +17,12 @@ class _AuthStorage implements ClientAuthStorage {
   Future<void> saveModelProvider(String provider) async {}
 
   @override
+  Future<String?> readLocalEngineId() async => null;
+
+  @override
+  Future<void> saveLocalEngineId(String? engineId) async {}
+
+  @override
   Future<String?> readApiKey() async => 'key';
 
   @override
@@ -102,13 +108,249 @@ void main() {
 
     await tester.tap(find.byType(DropdownButton<String>));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('OpenAI-compatible').last);
+    await tester.tap(find.text('Cloud · OpenAI-compatible').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Save'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(saved, 'openai_compatible');
   });
+
+  testWidgets(
+    'settings splits Local (DS4, Ollama) from Cloud and saves chosen local engine',
+    (tester) async {
+      String? savedProvider;
+      String? savedLocalEngine = 'unset';
+      final storage = _RecordingLocalEngineAuthStorage(
+        onSaveProvider: (provider) => savedProvider = provider,
+        onSaveLocalEngine: (engineId) => savedLocalEngine = engineId,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SettingsScreen(
+            authStorage: storage,
+            loadLocalEnginesConfig: () async => const LocalEnginesConfig(
+              defaultEngineId: localEngineIdOllama,
+              engines: [
+                LocalEngineDescriptor(
+                  engineId: localEngineIdOllama,
+                  kind: LocalEngineKind.ollama,
+                  displayName: 'Ollama',
+                  model: 'qwen2.5:7b',
+                  available: true,
+                  isDefault: true,
+                  maxContextTokens: 32768,
+                ),
+                LocalEngineDescriptor(
+                  engineId: localEngineIdDs4,
+                  kind: LocalEngineKind.ds4,
+                  displayName: 'DS4',
+                  model: 'deepseek-r1',
+                  available: true,
+                  maxContextTokens: 65536,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Local · runs on this machine'), findsOneWidget);
+      expect(find.text('Cloud · non-local'), findsOneWidget);
+      expect(find.text('DS4'), findsOneWidget);
+      expect(find.text('Ollama'), findsOneWidget);
+      expect(find.textContaining('deepseek-r1 · 65,536 ctx'), findsOneWidget);
+
+      await tester.ensureVisible(
+        find.byKey(const Key('settings-local-engine-ds4')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings-local-engine-ds4')));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Save'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(savedProvider, localModelProvider);
+      expect(savedLocalEngine, localEngineIdDs4);
+
+      // Tapping the host default tile (Ollama) returns to following host
+      // default (null) rather than hard-pinning.
+      await tester.ensureVisible(
+        find.byKey(const Key('settings-local-engine-ollama')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings-local-engine-ollama')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Save'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(savedProvider, localModelProvider);
+      expect(savedLocalEngine, isNull);
+    },
+  );
+
+  testWidgets(
+    'settings restores saved local engine, clears it on cloud fallback, and navigates to Providers',
+    (tester) async {
+      String? savedProvider;
+      String? savedLocalEngine = localEngineIdDs4;
+      var openedProviders = false;
+      final storage = _RecordingLocalEngineAuthStorage(
+        initialLocalEngine: localEngineIdDs4,
+        onSaveProvider: (provider) => savedProvider = provider,
+        onSaveLocalEngine: (engineId) => savedLocalEngine = engineId,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SettingsScreen(
+            authStorage: storage,
+            onOpenProviders: () => openedProviders = true,
+            loadLocalEnginesConfig: () async => const LocalEnginesConfig(
+              defaultEngineId: localEngineIdOllama,
+              engines: [
+                LocalEngineDescriptor(
+                  engineId: localEngineIdOllama,
+                  kind: LocalEngineKind.ollama,
+                  displayName: 'Ollama',
+                  model: 'qwen2.5:7b',
+                  available: true,
+                  isDefault: true,
+                ),
+                LocalEngineDescriptor(
+                  engineId: localEngineIdDs4,
+                  kind: LocalEngineKind.ds4,
+                  displayName: 'DS4',
+                  model: 'deepseek-r1',
+                  available: true,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Restored DS4 engine is reflected in the summary note.
+      expect(
+        find.textContaining('DS4 serving deepseek-r1'),
+        findsOneWidget,
+      );
+
+      // Selecting the cloud fallback tile clears saved local engine on Save.
+      await tester.ensureVisible(
+        find.byKey(const Key('settings-cloud-openai-compatible')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const Key('settings-cloud-openai-compatible')),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Save'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(savedProvider, cloudOpenAiCompatibleProvider);
+      expect(savedLocalEngine, isNull);
+
+      // Manage cloud providers button triggers onOpenProviders.
+      await tester.ensureVisible(
+        find.byKey(const Key('settings-open-providers')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings-open-providers')));
+      await tester.pumpAndSettle();
+      expect(openedProviders, isTrue);
+    },
+  );
+
+  testWidgets(
+    'settings lists unavailable DS4 with switch and side-by-side .env hints when only Ollama runs',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SettingsScreen(
+            authStorage: _AuthStorage(),
+            loadLocalEnginesConfig: () async => const LocalEnginesConfig(
+              defaultEngineId: localEngineIdOllama,
+              engines: [
+                LocalEngineDescriptor(
+                  engineId: localEngineIdOllama,
+                  kind: LocalEngineKind.ollama,
+                  displayName: 'Ollama',
+                  model: 'qwen2.5:7b',
+                  available: true,
+                  isDefault: true,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('DS4'), findsOneWidget);
+      expect(
+        find.textContaining('./turing engine use ds4 --model <model>'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('TURING_DS4_URL / TURING_DS4_MODEL'),
+        findsOneWidget,
+      );
+      expect(find.text('Not available'), findsOneWidget);
+    },
+  );
+
+  for (final size in const [
+    Size(360, 780),
+    Size(390, 844),
+    Size(740, 360),
+  ]) {
+    testWidgets(
+      'settings local/cloud providers card fits compact viewport ${size.width}x${size.height}',
+      (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: SettingsScreen(
+              authStorage: _AuthStorage(),
+              onOpenProviders: () {},
+              loadLocalEnginesConfig: () async => const LocalEnginesConfig(
+                defaultEngineId: localEngineIdDs4,
+                engines: [
+                  LocalEngineDescriptor(
+                    engineId: localEngineIdDs4,
+                    kind: LocalEngineKind.ds4,
+                    displayName: 'DS4',
+                    model: 'deepseek-r1',
+                    available: true,
+                    isDefault: true,
+                    maxContextTokens: 65536,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets('API key field toggles visibility on demand', (tester) async {
     await tester.pumpWidget(
@@ -470,4 +712,27 @@ class _RecordingAuthStorage extends _AuthStorage {
 
   @override
   Future<void> saveModelProvider(String provider) async => onSave(provider);
+}
+
+class _RecordingLocalEngineAuthStorage extends _AuthStorage {
+  _RecordingLocalEngineAuthStorage({
+    this.initialLocalEngine,
+    required this.onSaveProvider,
+    required this.onSaveLocalEngine,
+  });
+
+  final String? initialLocalEngine;
+  final void Function(String provider) onSaveProvider;
+  final void Function(String? engineId) onSaveLocalEngine;
+
+  @override
+  Future<String?> readLocalEngineId() async => initialLocalEngine;
+
+  @override
+  Future<void> saveModelProvider(String provider) async =>
+      onSaveProvider(provider);
+
+  @override
+  Future<void> saveLocalEngineId(String? engineId) async =>
+      onSaveLocalEngine(engineId);
 }

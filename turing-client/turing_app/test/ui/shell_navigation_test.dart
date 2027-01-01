@@ -8,6 +8,7 @@ import 'package:turing_flutter_app/features/search/search_screen.dart';
 import 'package:turing_flutter_app/features/settings/settings_screen.dart';
 import 'package:turing_flutter_app/ui/widgets/turing_mark.dart';
 import 'package:turing_flutter_app/features/workspace/agents_page.dart';
+import 'package:turing_flutter_app/features/workspace/providers_page.dart';
 import 'package:turing_flutter_app/features/workspace/audit_page.dart';
 import 'package:turing_flutter_app/features/workspace/session_agent_bar.dart';
 import 'package:turing_flutter_app/features/workspace/integrations_page.dart';
@@ -21,6 +22,7 @@ import 'package:turing_flutter_app/models/attention.dart';
 import 'package:turing_flutter_app/models/external_agent.dart';
 import 'package:turing_flutter_app/models/automation.dart';
 import 'package:turing_flutter_app/models/message.dart';
+import 'package:turing_flutter_app/models/model_provider.dart';
 import 'package:turing_flutter_app/models/mcp_server.dart';
 import 'package:turing_flutter_app/models/search_hit.dart';
 import 'package:turing_flutter_app/models/session.dart';
@@ -229,16 +231,10 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Agents lists the local assistant and what you added', (
+    testWidgets('Providers separates Local engines and Cloud model providers', (
       tester,
     ) async {
       final api = _FakeApi()
-        ..agents = const [
-          AgentDescriptor(
-            id: 'AGENT_ID_GENERAL_ASSISTANT',
-            displayName: 'General Assistant',
-          ),
-        ]
         ..externalAgents.add(
           const ExternalAgent(
             agentId: 'agent_1',
@@ -252,16 +248,44 @@ void main() {
         );
       await _pumpShell(tester, api: api, size: _desktop);
 
-      await tester.tap(find.text('Agents'));
+      await tester.tap(find.text('Providers'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(AgentsPage), findsOneWidget);
-      expect(find.text('General Assistant'), findsOneWidget);
+      expect(find.byType(ProvidersPage), findsOneWidget);
+      expect(find.text('Local Model Providers'), findsOneWidget);
+      expect(find.text('DS4'), findsOneWidget);
+      expect(find.text('Ollama'), findsOneWidget);
+      expect(find.text('Cloud Model Providers'), findsOneWidget);
       expect(find.text('Claude'), findsOneWidget);
-      // The two kinds are not interchangeable rows in one list, and the page
-      // has to say which is which.
       expect(find.text('These receive whatever you send them'), findsOneWidget);
     });
+
+    testWidgets(
+      'Agents lists Turing, specialist team, and integrations with other agents',
+      (tester) async {
+        final api = _FakeApi()
+          ..agents = const [
+            AgentDescriptor(
+              id: 'AGENT_ID_GENERAL_ASSISTANT',
+              displayName: 'General Assistant',
+            ),
+          ];
+        await _pumpShell(tester, api: api, size: _desktop);
+
+        await tester.tap(find.text('Agents'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AgentsPage), findsOneWidget);
+        expect(find.text('General Assistant'), findsOneWidget);
+        expect(find.text('Integrations with Other Agents'), findsOneWidget);
+        expect(find.text('Always-On Agent Bridges'), findsOneWidget);
+        expect(find.text('OpenAI Dots'), findsOneWidget);
+        expect(find.text('Claude Duet'), findsOneWidget);
+        expect(find.text('Grok Bots'), findsOneWidget);
+        expect(find.text('Gemini Spark'), findsOneWidget);
+        expect(find.text('Add cloud provider'), findsNothing);
+      },
+    );
 
     testWidgets('a backend failure offers a retry instead of an empty page', (
       tester,
@@ -2218,6 +2242,8 @@ void main() {
     // same sizes again with it there, plus one just above the height at which
     // the rail is pinned.
     for (final size in const [
+      Size(360, 780),
+      Size(390, 844),
       Size(568, 320),
       Size(740, 360),
       Size(844, 390),
@@ -2225,6 +2251,7 @@ void main() {
       Size(1000, 545),
       Size(1000, 585),
       Size(1000, 610),
+      Size(1000, 650),
     ]) {
       testWidgets(
         'no overflow at ${size.width}x${size.height} with Needs you shown',
@@ -2439,6 +2466,179 @@ void main() {
       expect(find.text('What can I help with?'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'forwards preferred localEngineId on unpinned chats and respects per-session local engine pin',
+      (tester) async {
+        final api = _FakeApi()
+          ..sessions = [
+            Session(
+              sessionId: 'sess_unpinned',
+              title: 'Unpinned chat',
+              updatedAt: DateTime.utc(2026, 5, 11),
+            ),
+            Session(
+              sessionId: 'sess_pinned',
+              title: 'Pinned chat',
+              updatedAt: DateTime.utc(2026, 5, 10),
+            ),
+          ]
+          ..sessionLocalEngines['sess_pinned'] = const SessionLocalEngine(
+            localEngineId: localEngineIdOllama,
+            effectiveLocalEngineId: localEngineIdOllama,
+            engine: LocalEngineDescriptor(
+              engineId: localEngineIdOllama,
+              kind: LocalEngineKind.ollama,
+              displayName: 'Ollama',
+              available: true,
+            ),
+          );
+        final storage = _FakeAuthStorage(preferredLocalEngineId: localEngineIdDs4);
+        await _pumpShell(
+          tester,
+          api: api,
+          size: _desktop,
+          authStorage: storage,
+        );
+
+        await tester.tap(find.text('Unpinned chat'));
+        await tester.pumpAndSettle();
+        final unpinnedChat = tester.widget<ChatScreen>(find.byType(ChatScreen));
+        expect(unpinnedChat.localEngineId, localEngineIdDs4);
+
+        await tester.tap(find.text('Pinned chat'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Turing (Ollama) — this conversation stays on your machine',
+          ),
+          findsOneWidget,
+        );
+        final pinnedChat = tester.widget<ChatScreen>(find.byType(ChatScreen));
+        expect(pinnedChat.localEngineId, isNull);
+      },
+    );
+
+    testWidgets(
+      'pinned local engine overrides global cloud fallback, and transient errors/external routes never forward preferred engine',
+      (tester) async {
+        final api = _FakeApi()
+          ..sessions = [
+            Session(
+              sessionId: 'sess_pinned_ds4',
+              title: 'Pinned DS4 chat',
+              updatedAt: DateTime.utc(2026, 5, 13),
+            ),
+            Session(
+              sessionId: 'sess_unpinned_cloud',
+              title: 'Unpinned cloud chat',
+              updatedAt: DateTime.utc(2026, 5, 12),
+            ),
+            Session(
+              sessionId: 'sess_external',
+              title: 'External chat',
+              updatedAt: DateTime.utc(2026, 5, 11),
+            ),
+            Session(
+              sessionId: 'sess_err',
+              title: 'Error chat',
+              updatedAt: DateTime.utc(2026, 5, 10),
+            ),
+          ]
+          ..externalAgents.add(
+            const ExternalAgent(
+              agentId: 'agent_1',
+              displayName: 'Claude',
+              provider: ExternalAgentProvider.anthropic,
+              baseUrl: 'https://api.anthropic.com/v1',
+              model: 'claude-sonnet-4-5',
+              credentialRef: 'claude',
+              credentialAvailable: true,
+            ),
+          )
+          ..routes['sess_external'] = 'agent_1'
+          ..sessionLocalEngines['sess_pinned_ds4'] = const SessionLocalEngine(
+            localEngineId: localEngineIdDs4,
+            effectiveLocalEngineId: localEngineIdDs4,
+            engine: LocalEngineDescriptor(
+              engineId: localEngineIdDs4,
+              kind: LocalEngineKind.ds4,
+              displayName: 'DS4',
+              available: true,
+            ),
+          )
+          ..sessionLocalEngineErrors['sess_err'] = Exception('timeout');
+
+        // 1. Under global cloud fallback, pinned DS4 still runs locally while
+        // unpinned chats stay on cloud fallback with an honest warning bar.
+        final cloudStorage = _FakeAuthStorage(
+          modelProvider: cloudOpenAiCompatibleProvider,
+          preferredLocalEngineId: localEngineIdDs4,
+        );
+        await _pumpShell(
+          tester,
+          api: api,
+          size: _desktop,
+          authStorage: cloudStorage,
+        );
+
+        await tester.tap(find.text('Pinned DS4 chat'));
+        await tester.pumpAndSettle();
+        final pinnedChat = tester.widget<ChatScreen>(find.byType(ChatScreen));
+        expect(pinnedChat.modelProvider, localModelProvider);
+        expect(pinnedChat.localEngineId, isNull);
+        expect(
+          find.text('Turing (DS4) — this conversation stays on your machine'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('Unpinned cloud chat'));
+        await tester.pumpAndSettle();
+        final cloudChat = tester.widget<ChatScreen>(find.byType(ChatScreen));
+        expect(cloudChat.modelProvider, cloudOpenAiCompatibleProvider);
+        expect(cloudChat.localEngineId, isNull);
+        expect(
+          find.text(
+            'Using OpenAI-compatible fallback — messages leave your machine',
+          ),
+          findsOneWidget,
+        );
+
+        // 2. Under local provider with preferred DS4: external chat & transient
+        // getSessionLocalEngine error forward null, while New chat forwards ds4.
+        final localStorage = _FakeAuthStorage(
+          modelProvider: localModelProvider,
+          preferredLocalEngineId: localEngineIdDs4,
+        );
+        await _pumpShell(
+          tester,
+          api: api,
+          size: _desktop,
+          authStorage: localStorage,
+        );
+
+        await tester.tap(find.text('External chat'));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<ChatScreen>(find.byType(ChatScreen)).localEngineId,
+          isNull,
+        );
+
+        await tester.tap(find.text('Error chat'));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<ChatScreen>(find.byType(ChatScreen)).localEngineId,
+          isNull,
+        );
+
+        await tester.tap(find.text('New chat'));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<ChatScreen>(find.byType(ChatScreen)).localEngineId,
+          localEngineIdDs4,
+        );
+      },
+    );
   });
 
   // The rule the removed placeholder machinery used to enforce, kept as the
@@ -2471,6 +2671,7 @@ Future<void> _pumpShell(
   WidgetTester tester, {
   required _FakeApi api,
   required Size size,
+  ClientAuthStorage? authStorage,
   TuringEventSource Function()? eventSourceFactory,
   TuringSessionUpdateSource? Function()? sessionUpdateSourceFactory,
 }) async {
@@ -2489,7 +2690,7 @@ Future<void> _pumpShell(
         apiClient: api,
         eventSourceFactory: eventSourceFactory ?? () => _FakeEventSource(),
         sessionUpdateSourceFactory: sessionUpdateSourceFactory,
-        authStorage: _FakeAuthStorage(),
+        authStorage: authStorage ?? _FakeAuthStorage(),
       ),
     ),
   );
@@ -3025,6 +3226,18 @@ class _FakeApi extends TuringApi
     routes.removeWhere((_, id) => id == agentId);
   }
 
+  final Map<String, SessionLocalEngine> sessionLocalEngines = {};
+  final Map<String, Object> sessionLocalEngineErrors = {};
+
+  @override
+  Future<SessionLocalEngine> getSessionLocalEngine({
+    required String sessionId,
+  }) async {
+    final error = sessionLocalEngineErrors[sessionId];
+    if (error != null) throw error;
+    return sessionLocalEngines[sessionId] ?? const SessionLocalEngine();
+  }
+
   @override
   Future<ExternalAgent?> getSessionAgent({required String sessionId}) async {
     final error = sessionAgentError;
@@ -3166,11 +3379,29 @@ class _UncancellableSessionUpdateSubscription
 }
 
 class _FakeAuthStorage implements ClientAuthStorage {
-  @override
-  Future<String?> readModelProvider() async => 'ollama';
+  _FakeAuthStorage({
+    this.modelProvider = localModelProvider,
+    this.preferredLocalEngineId,
+  });
+
+  String modelProvider;
+  String? preferredLocalEngineId;
 
   @override
-  Future<void> saveModelProvider(String provider) async {}
+  Future<String?> readModelProvider() async => modelProvider;
+
+  @override
+  Future<void> saveModelProvider(String provider) async {
+    modelProvider = provider;
+  }
+
+  @override
+  Future<String?> readLocalEngineId() async => preferredLocalEngineId;
+
+  @override
+  Future<void> saveLocalEngineId(String? engineId) async {
+    preferredLocalEngineId = engineId;
+  }
 
   @override
   Future<String?> readApiKey() async => 'tk_test';

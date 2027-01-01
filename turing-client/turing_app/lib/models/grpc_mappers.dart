@@ -168,6 +168,123 @@ class GrpcMappers {
     );
   }
 
+  static LocalEngineKind localEngineKindToModel(commonpb.LocalEngineKind kind) {
+    switch (kind) {
+      case commonpb.LocalEngineKind.LOCAL_ENGINE_KIND_OLLAMA:
+        return LocalEngineKind.ollama;
+      case commonpb.LocalEngineKind.LOCAL_ENGINE_KIND_DS4:
+        return LocalEngineKind.ds4;
+      case commonpb.LocalEngineKind.LOCAL_ENGINE_KIND_OPENAI_COMPATIBLE:
+        return LocalEngineKind.openaiCompatible;
+      case commonpb.LocalEngineKind.LOCAL_ENGINE_KIND_UNSPECIFIED:
+      default:
+        return LocalEngineKind.unknown;
+    }
+  }
+
+  static LocalEngineDescriptor localEngineDescriptorToModel(
+    commonpb.LocalEngineDescriptor descriptor,
+  ) {
+    final kind = decodeClosedEnum(
+      message: descriptor,
+      fieldNumber: 2,
+      unknownValue: LocalEngineKind.unknown,
+      readValue: () => localEngineKindToModel(descriptor.kind),
+    );
+    return LocalEngineDescriptor(
+      engineId: descriptor.engineId,
+      kind: kind == LocalEngineKind.unknown
+          ? inferLocalEngineKind(
+              descriptor.engineId.isNotEmpty
+                  ? descriptor.engineId
+                  : descriptor.displayName,
+            )
+          : kind,
+      displayName: descriptor.displayName,
+      model: descriptor.model,
+      available: descriptor.available,
+      isDefault: descriptor.isDefault,
+      maxContextTokens: descriptor.maxContextTokens,
+      supportsVision: descriptor.supportsVision,
+      capabilities: descriptor.hasCapabilities()
+          ? providerCapabilitiesToModel(descriptor.capabilities)
+          : null,
+    );
+  }
+
+  static LocalEnginesConfig localEnginesConfigToModel(
+    sessionpb.GetConfigResponse response,
+  ) {
+    if (response.localEngines.isNotEmpty) {
+      return LocalEnginesConfig(
+        engines: response.localEngines
+            .map(localEngineDescriptorToModel)
+            .toList(growable: false),
+        defaultEngineId: response.defaultLocalEngineId,
+      );
+    }
+    for (final provider in response.providers) {
+      if (provider.provider != commonpb.ModelProvider.MODEL_PROVIDER_OLLAMA ||
+          provider.models.isEmpty) {
+        continue;
+      }
+      final model = provider.models.firstWhere(
+        (candidate) => candidate.model == provider.defaultModel,
+        orElse: () => provider.models.first,
+      );
+      final kind = model.engineKind !=
+              commonpb.LocalEngineKind.LOCAL_ENGINE_KIND_UNSPECIFIED
+          ? decodeClosedEnum(
+              message: model,
+              fieldNumber: 8,
+              unknownValue: LocalEngineKind.unknown,
+              readValue: () => localEngineKindToModel(model.engineKind),
+            )
+          : inferLocalEngineKind(
+              model.engineId.isNotEmpty ? model.engineId : model.engine,
+            );
+      final engineId = model.engineId.isNotEmpty
+          ? model.engineId
+          : (kind.canonicalEngineId.isNotEmpty
+                ? kind.canonicalEngineId
+                : localEngineIdOllama);
+      final displayName = model.engine.isNotEmpty
+          ? model.engine
+          : localEngineDisplayLabel(engineId);
+      return LocalEnginesConfig(
+        engines: [
+          LocalEngineDescriptor(
+            engineId: engineId,
+            kind: kind,
+            displayName: displayName,
+            model: model.model,
+            available: true,
+            isDefault: true,
+            maxContextTokens: model.maxContextTokens,
+            supportsVision: model.supportsVision,
+            capabilities: model.hasCapabilities()
+                ? providerCapabilitiesToModel(model.capabilities)
+                : null,
+          ),
+        ],
+        defaultEngineId: engineId,
+      );
+    }
+    return const LocalEnginesConfig();
+  }
+
+  static SessionLocalEngine sessionLocalEngineToModel(
+    sessionpb.SessionLocalEngineResponse response,
+  ) {
+    return SessionLocalEngine(
+      localEngineId: response.localEngineId,
+      effectiveLocalEngineId: response.effectiveLocalEngineId,
+      engine: response.hasEngine()
+          ? localEngineDescriptorToModel(response.engine)
+          : null,
+    );
+  }
+
   static model_external_agent.ExternalAgent externalAgentToModel(
     agentpb.ExternalAgent agent,
   ) {

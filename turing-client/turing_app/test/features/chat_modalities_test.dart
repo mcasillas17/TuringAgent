@@ -398,6 +398,7 @@ class _ModalityFakeApi extends TuringApi
     required String idempotencyKey,
     MemoryControl? memoryControl,
     List<String> attachmentIds = const [],
+    String? localEngineId,
   }) async => nextDisclosure;
 
   @override
@@ -409,6 +410,7 @@ class _ModalityFakeApi extends TuringApi
     RemoteEgressConsent? consent,
     MemoryControl? memoryControl,
     List<String> attachmentIds = const [],
+    String? localEngineId,
   }) async {
     lastSentAttachmentIds = List<String>.from(attachmentIds);
     return {'runId': 'run_att_1'};

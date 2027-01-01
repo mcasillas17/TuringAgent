@@ -14,6 +14,7 @@ import '../../networking/device_auth_controller.dart';
 import '../../networking/tls_config.dart';
 import '../../ui/widgets/turing_mark.dart';
 import '../chat/model_provider_selector.dart';
+import '../workspace/provider_section_header.dart';
 import 'database_security_section.dart';
 import 'device_pairing_sheet.dart';
 import 'devices_section.dart';
@@ -43,6 +44,8 @@ class SettingsScreen extends StatefulWidget {
     this.initialApiKey = '',
     this.embedded = false,
     this.loadLocalEngine,
+    this.loadLocalEnginesConfig,
+    this.onOpenProviders,
     this.testConnection,
     this.testConnectionWithTls,
     this.pairingApiFactory,
@@ -60,6 +63,15 @@ class SettingsScreen extends StatefulWidget {
   /// Reads which engine and model serve the local route. Absent before the
   /// app has a backend to ask; the local entry then reads only "Local".
   final Future<LocalEngine?> Function()? loadLocalEngine;
+
+  /// Reads all local inference engines advertised by the backend (DS4, Ollama,
+  /// and any local OpenAI-compatible server). Falls back to [apiClient] or
+  /// [loadLocalEngine] when omitted.
+  final Future<LocalEnginesConfig> Function()? loadLocalEnginesConfig;
+
+  /// Optional callback to open the dedicated Providers workspace surface from
+  /// the Cloud Model Providers subsection.
+  final VoidCallback? onOpenProviders;
 
   /// Probes the backend URL and API key typed in the form via `HealthService`.
   final BackendConnectionTester? testConnection;
@@ -92,7 +104,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final TextEditingController _tlsFingerprint = TextEditingController();
   final TextEditingController _tlsCaPem = TextEditingController();
   String _modelProvider = localModelProvider;
+  String? _selectedLocalEngineId;
   LocalEngine? _localEngine;
+  LocalEnginesConfig _localEnginesConfig = const LocalEnginesConfig();
   PairedDeviceIdentity? _pairedDevice;
   TuringTlsConfig? _loadedTlsConfig;
   bool _saving = false;
@@ -414,6 +428,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
               const SizedBox(height: 14),
               Container(
+                key: const Key('settings-model-providers-card'),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: palette.surface,
@@ -427,28 +442,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Model provider',
+                            'Model providers',
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                         ),
-                        // The full label is in the note below; the selector only
-                        // has to fit beside its heading.
                         Flexible(
                           child: ModelProviderSelector(
                             value: _modelProvider,
                             localEngineLabel: _localEngine?.label,
-                            onChanged: (value) =>
-                                setState(() => _modelProvider = value),
+                            localEngines: _localEnginesConfig.engines,
+                            defaultLocalEngineId:
+                                _localEnginesConfig.defaultEngineId,
+                            selectedLocalEngineId: _selectedLocalEngineId,
+                            onChanged: (value) => setState(() {
+                              _modelProvider = value;
+                            }),
+                            onLocalEngineChanged: (engineId) => setState(() {
+                              _modelProvider = localModelProvider;
+                              _selectedLocalEngineId = engineId;
+                            }),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '${_localNote()} An OpenAI-compatible provider requires a '
-                      'destination and data-category confirmation for every send.',
+                      _localNote(),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
+                    const SizedBox(height: 14),
+                    _buildLocalProvidersSection(context, palette),
+                    const SizedBox(height: 14),
+                    Divider(height: 1, color: palette.border),
+                    const SizedBox(height: 14),
+                    _buildCloudProvidersSection(context, palette),
                   ],
                 ),
               ),
@@ -570,7 +597,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       (!widget.embedded &&
           widget.initialApiKey.isEmpty &&
           widget.apiClient == null &&
-          widget.loadLocalEngine == null);
+          widget.loadLocalEngine == null &&
+          widget.loadLocalEnginesConfig == null);
 
   BackendHealth? get _displayedReadiness {
     final probed = _healthResult;
@@ -933,8 +961,254 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  /// Where the local route runs, naming the engine and model once known.
+  Widget _buildLocalProvidersSection(BuildContext context, AppPalette palette) {
+    final engines = LocalEnginesConfig.withFirstClassEngines(
+      _localEnginesConfig.engines,
+    );
+    final selectedId = _selectedLocalEngineId?.trim() ?? '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.computer_outlined,
+                  size: 15,
+                  color: palette.success,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    'Local · runs on this machine',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: palette.text,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Text(
+              'No remote egress',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: palette.success,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        for (final engine in engines)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Builder(
+              builder: (_) {
+                final isHostDefault = _localEnginesConfig.isDefaultEngine(
+                  engine,
+                );
+                return _SettingsLocalEngineTile(
+                  engine: engine,
+                  isDefault: isHostDefault,
+                  selected:
+                      _modelProvider == localModelProvider &&
+                      ((selectedId.isNotEmpty &&
+                              selectedId == engine.engineId) ||
+                          (selectedId.isEmpty &&
+                              engine.available &&
+                              isHostDefault)),
+                  palette: palette,
+                  onSelect: engine.available
+                      ? () => setState(() {
+                          _modelProvider = localModelProvider;
+                          // Choosing the host's default follows the host
+                          // default (null) rather than hard-pinning an engine
+                          // ID that could break if the host later switches.
+                          _selectedLocalEngineId = isHostDefault
+                              ? null
+                              : engine.engineId;
+                        })
+                      : null,
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildCloudProvidersSection(BuildContext context, AppPalette palette) {
+    final isCloudFallback = _modelProvider == cloudOpenAiCompatibleProvider;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.cloud_outlined, size: 15, color: palette.warning),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    'Cloud · non-local',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: palette.text,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Text(
+              'Per-run egress consent required',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: palette.warning,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: palette.raised,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: palette.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Cloud Model Providers (per conversation)',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: palette.text,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Configure Anthropic (Claude), OpenAI, Google Gemini, xAI, or '
+                'other external LLM endpoints on the Providers page, then '
+                'route individual conversations from the chat bar.',
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.45,
+                  color: palette.textMuted,
+                ),
+              ),
+              if (widget.onOpenProviders != null) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  key: const Key('settings-open-providers'),
+                  onPressed: () {
+                    if (Navigator.of(context).canPop()) {
+                      Navigator.of(context).pop();
+                    }
+                    widget.onOpenProviders?.call();
+                  },
+                  icon: const Icon(Icons.open_in_new, size: 15),
+                  label: const Text('Manage cloud providers'),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Material(
+          color: isCloudFallback
+              ? palette.warning.withValues(alpha: palette.isDark ? 0.14 : 0.10)
+              : palette.raised,
+          borderRadius: BorderRadius.circular(10),
+          child: InkWell(
+            key: const Key('settings-cloud-openai-compatible'),
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => setState(() {
+              _modelProvider = cloudOpenAiCompatibleProvider;
+            }),
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: isCloudFallback ? palette.warning : palette.border,
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    isCloudFallback
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_unchecked,
+                    size: 18,
+                    color: isCloudFallback
+                        ? palette.warning
+                        : palette.textMuted,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'OpenAI-compatible (global fallback)',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: palette.text,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'Sends unrouted chats to your backend\'s global '
+                          'OpenAI-compatible endpoint. Requires a destination '
+                          'and data-category confirmation for every send.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.4,
+                            color: palette.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Where the local route runs, naming the selected or default engine and
+  /// model once known.
   String _localNote() {
+    final selectedId = _selectedLocalEngineId?.trim() ?? '';
+    final chosen = selectedId.isNotEmpty
+        ? _localEnginesConfig.engineById(selectedId)
+        : _localEnginesConfig.defaultEngine;
+    if (chosen != null && chosen.available) {
+      final serving = chosen.model.isEmpty
+          ? chosen.effectiveLabel
+          : '${chosen.effectiveLabel} serving ${chosen.model}';
+      return 'Local runs on this machine: $serving.';
+    }
     final engine = _localEngine;
     if (engine == null) return 'Local runs entirely on this machine.';
     final serving = engine.label.isEmpty
@@ -944,21 +1218,76 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _loadLocalEngine() async {
-    final load = widget.loadLocalEngine;
-    if (load == null) return;
+    final loadConfig = widget.loadLocalEnginesConfig;
+    if (loadConfig != null) {
+      try {
+        final config = await loadConfig();
+        if (!mounted) return;
+        final preferred = config.defaultEngine;
+        setState(() {
+          _localEnginesConfig = config;
+          if (preferred != null && preferred.available) {
+            _localEngine = LocalEngine(
+              label: preferred.effectiveLabel,
+              model: preferred.model,
+            );
+          }
+        });
+        return;
+      } on Exception {
+        // Fall through to legacy loader or offline state.
+      }
+    }
+    final loadLegacy = widget.loadLocalEngine;
+    if (loadLegacy != null) {
+      try {
+        final engine = await loadLegacy();
+        if (!mounted) return;
+        if (engine != null) {
+          setState(() {
+            _localEngine = engine;
+            _localEnginesConfig = LocalEnginesConfig.fromLegacyLocalEngine(
+              engine,
+            );
+          });
+        }
+        return;
+      } on Exception {
+        // The note and the entry stay generic; settings must work offline.
+      }
+    }
+    final api = widget.apiClient;
+    if (api == null) return;
     try {
-      final engine = await load();
+      final config = await api.getLocalEnginesConfig();
       if (!mounted) return;
-      setState(() => _localEngine = engine);
+      final preferred = config.defaultEngine;
+      setState(() {
+        _localEnginesConfig = config;
+        if (preferred != null && preferred.available) {
+          _localEngine = LocalEngine(
+            label: preferred.effectiveLabel,
+            model: preferred.model,
+          );
+        }
+      });
     } on Exception {
-      // The note and the entry stay generic; settings must work offline.
+      // Settings must stay usable offline.
     }
   }
 
   Future<void> _loadModelProvider() async {
     final stored = await widget.authStorage.readModelProvider();
-    if (!mounted || stored == null || stored.isEmpty) return;
-    setState(() => _modelProvider = stored);
+    final storedLocalEngine = await widget.authStorage.readLocalEngineId();
+    if (!mounted) return;
+    setState(() {
+      if (stored != null && stored.isNotEmpty) {
+        _modelProvider = stored;
+      }
+      if (storedLocalEngine != null && storedLocalEngine.isNotEmpty) {
+        _selectedLocalEngineId = storedLocalEngine;
+      }
+    });
   }
 
   Future<void> _save() async {
@@ -997,6 +1326,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         apiKey: trimmedKey,
       );
       await widget.authStorage.saveModelProvider(_modelProvider);
+      await widget.authStorage.saveLocalEngineId(
+        _modelProvider == localModelProvider ? _selectedLocalEngineId : null,
+      );
       if (!mounted) return;
       widget.onSaved?.call();
       if (Navigator.of(context).canPop()) {
@@ -1028,6 +1360,145 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _tlsFingerprint.dispose();
     _tlsCaPem.dispose();
     super.dispose();
+  }
+}
+
+class _SettingsLocalEngineTile extends StatelessWidget {
+  const _SettingsLocalEngineTile({
+    required this.engine,
+    required this.isDefault,
+    required this.selected,
+    required this.palette,
+    required this.onSelect,
+  });
+
+  final LocalEngineDescriptor engine;
+  final bool isDefault;
+  final bool selected;
+  final AppPalette palette;
+  final VoidCallback? onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final available = engine.available;
+    final details = <String>[
+      if (engine.model.isNotEmpty) engine.model,
+      if (engine.maxContextTokens > 0)
+        '${formatProviderTokenCount(engine.maxContextTokens)} ctx',
+    ];
+    return Material(
+      color: selected
+          ? palette.success.withValues(alpha: palette.isDark ? 0.14 : 0.10)
+          : palette.raised,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        key: Key('settings-local-engine-${engine.engineId}'),
+        borderRadius: BorderRadius.circular(10),
+        onTap: onSelect,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: selected ? palette.success : palette.border,
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                available
+                    ? (selected
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked)
+                    : Icons.block_outlined,
+                size: 18,
+                color: available
+                    ? (selected ? palette.success : palette.textMuted)
+                    : palette.textMuted.withValues(alpha: 0.65),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          engine.effectiveLabel,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: available ? palette.text : palette.textMuted,
+                          ),
+                        ),
+                        if (available)
+                          _SettingsEngineBadge(
+                            label: 'Ready',
+                            color: palette.success,
+                          )
+                        else
+                          _SettingsEngineBadge(
+                            label: 'Not available',
+                            color: palette.textMuted,
+                          ),
+                        if (available && isDefault)
+                          _SettingsEngineBadge(
+                            label: 'Default',
+                            color: palette.cyan,
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      available
+                          ? (details.isEmpty
+                                ? 'Configured and running locally'
+                                : details.join(' · '))
+                          : engine.setupHint,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.4,
+                        color: palette.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsEngineBadge extends StatelessWidget {
+  const _SettingsEngineBadge({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
+      ),
+    );
   }
 }
 

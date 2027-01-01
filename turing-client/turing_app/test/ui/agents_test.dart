@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:turing_flutter_app/constants/app_colors.dart';
 import 'package:turing_flutter_app/features/workspace/agents_page.dart';
+import 'package:turing_flutter_app/features/workspace/providers_page.dart';
 import 'package:turing_flutter_app/features/workspace/session_agent_bar.dart';
 import 'package:turing_flutter_app/features/workspace/team_section.dart';
 import 'package:turing_flutter_app/features/workspace/workspace_pages.dart';
@@ -12,6 +13,7 @@ import 'package:turing_flutter_app/models/agent_descriptor.dart';
 import 'package:turing_flutter_app/models/agent_profile.dart';
 import 'package:turing_flutter_app/models/external_agent.dart';
 import 'package:turing_flutter_app/models/message.dart';
+import 'package:turing_flutter_app/models/model_provider.dart';
 import 'package:turing_flutter_app/models/search_hit.dart';
 import 'package:turing_flutter_app/models/session.dart';
 import 'package:turing_flutter_app/models/session_deletion.dart';
@@ -28,23 +30,74 @@ import '../support/no_telemetry_api.dart';
 
 void main() {
   group('the agents page', () {
+    testWidgets(
+      'keeps Turing, specialist team, and other agent integrations separate from cloud model providers',
+      (tester) async {
+        final api = _AgentApi()..agents.add(_claude());
+        await _pumpAgents(tester, api);
+
+        expect(find.text('General Assistant'), findsOneWidget);
+        expect(find.textContaining('cannot be removed'), findsOneWidget);
+        expect(find.text('Integrations with Other Agents'), findsOneWidget);
+        expect(find.text('Not Turing\'s model provider'), findsOneWidget);
+        expect(find.text('Always-On Agent Bridges'), findsOneWidget);
+        expect(find.text('OpenAI Dots'), findsOneWidget);
+        expect(find.text('Claude Duet'), findsOneWidget);
+        expect(find.text('Grok Bots'), findsOneWidget);
+        expect(find.text('Gemini Spark'), findsOneWidget);
+        // Cloud model providers belong on ProvidersPage, not AgentsPage.
+        expect(find.text('Add cloud provider'), findsNothing);
+        expect(find.text('These receive whatever you send them'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'AgentsPage quick actions open Providers and MCPs cleanly',
+      (tester) async {
+        var openedProviders = 0;
+        var openedMcps = 0;
+        await _pump(
+          tester,
+          const Size(1200, 900),
+          Scaffold(
+            body: AgentsPage(
+              apiClient: _AgentApi(),
+              onOpenProviders: () => openedProviders++,
+              onOpenMcps: () => openedMcps++,
+            ),
+          ),
+        );
+
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('agents-open-providers-button')),
+        );
+        expect(openedProviders, 1);
+
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('agents-open-mcps-button')),
+        );
+        expect(openedMcps, 1);
+      },
+    );
+
     testWidgets('says nothing leaves the machine when none are configured', (
       tester,
     ) async {
-      await _pumpAgents(tester, _AgentApi());
+      await _pumpProviders(tester, _AgentApi());
 
       expect(find.text('No conversation leaves this machine'), findsOneWidget);
-      // The local assistant is always there and is not one of the removable
-      // rows, so the page must show it even with nothing else configured.
-      expect(find.text('General Assistant'), findsOneWidget);
-      expect(find.textContaining('cannot be removed'), findsOneWidget);
+      expect(find.text('Local Model Providers'), findsOneWidget);
+      expect(find.text('DS4'), findsOneWidget);
+      expect(find.text('Ollama'), findsOneWidget);
     });
 
     testWidgets('a configured agent shows who receives the conversation', (
       tester,
     ) async {
       final api = _AgentApi()..agents.add(_claude());
-      await _pumpAgents(tester, api);
+      await _pumpProviders(tester, api);
 
       expect(find.text('Claude'), findsOneWidget);
       expect(
@@ -52,18 +105,18 @@ void main() {
         findsOneWidget,
         reason: 'the endpoint names the company that receives the transcript',
       );
-      // The standing warning has to be there once an agent exists, or the page
-      // reads as a neutral list of equivalent options.
+      // The standing warning has to be there once a provider exists, or the
+      // page reads as a neutral list of equivalent options.
       expect(find.text('These receive whatever you send them'), findsOneWidget);
     });
 
-    // An agent whose key the backend cannot find is configuration that looks
+    // A provider whose key the backend cannot find is configuration that looks
     // complete and is not. Saying so here beats discovering it on a send.
     testWidgets('an agent with no key says so before it is ever used', (
       tester,
     ) async {
       final api = _AgentApi()..agents.add(_claude(credentialAvailable: false));
-      await _pumpAgents(tester, api);
+      await _pumpProviders(tester, api);
 
       expect(find.textContaining('No API key named "claude"'), findsOneWidget);
       // Naming the fix matters: the badge is computed at backend startup, so
@@ -76,7 +129,7 @@ void main() {
       tester,
     ) async {
       final api = _AgentApi()..agents.add(_claude());
-      await _pumpAgents(tester, api);
+      await _pumpProviders(tester, api);
 
       expect(find.text('API key "claude" found'), findsOneWidget);
     });
@@ -85,7 +138,7 @@ void main() {
       tester,
     ) async {
       final api = _AgentApi()..listError = _Offline();
-      await _pumpAgents(tester, api);
+      await _pumpProviders(tester, api);
 
       expect(find.text('Could not reach the backend'), findsOneWidget);
       // Never "No conversation leaves this machine": that is a confident claim
@@ -104,7 +157,7 @@ void main() {
       tester,
     ) async {
       final api = _AgentApi();
-      await _pumpAgents(tester, api);
+      await _pumpProviders(tester, api);
 
       await _openEditor(tester);
       await tester.enterText(find.byType(TextField).at(0), 'Claude');
@@ -126,7 +179,7 @@ void main() {
     testWidgets('the editor says the key does not pass through the app', (
       tester,
     ) async {
-      await _pumpAgents(tester, _AgentApi());
+      await _pumpProviders(tester, _AgentApi());
 
       await _openEditor(tester);
 
@@ -141,7 +194,7 @@ void main() {
       tester,
     ) async {
       final api = _AgentApi();
-      await _pumpAgents(tester, api);
+      await _pumpProviders(tester, api);
 
       await _openEditor(tester);
       await tester.enterText(find.byType(TextField).at(0), 'Claude');
@@ -154,7 +207,7 @@ void main() {
 
     testWidgets('a rejected save is shown next to the fields', (tester) async {
       final api = _AgentApi()..createError = _Offline();
-      await _pumpAgents(tester, api);
+      await _pumpProviders(tester, api);
 
       await _openEditor(tester);
       await tester.enterText(find.byType(TextField).at(0), 'Claude');
@@ -165,16 +218,16 @@ void main() {
 
       expect(find.textContaining('offline'), findsOneWidget);
       // The dialog stays open, so the typed fields are not lost.
-      expect(find.text('Add an agent'), findsOneWidget);
+      expect(find.text('Add cloud model provider'), findsOneWidget);
     });
 
     testWidgets('removing an agent explains what happens to its chats', (
       tester,
     ) async {
       final api = _AgentApi()..agents.add(_claude());
-      await _pumpAgents(tester, api);
+      await _pumpProviders(tester, api);
 
-      await _tapVisible(tester, find.byTooltip('Remove agent'));
+      await _tapVisible(tester, find.byTooltip('Remove provider'));
       await tester.pumpAndSettle();
 
       expect(
@@ -191,9 +244,9 @@ void main() {
 
     testWidgets('cancelling the removal removes nothing', (tester) async {
       final api = _AgentApi()..agents.add(_claude());
-      await _pumpAgents(tester, api);
+      await _pumpProviders(tester, api);
 
-      await _tapVisible(tester, find.byTooltip('Remove agent'));
+      await _tapVisible(tester, find.byTooltip('Remove provider'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
@@ -220,9 +273,9 @@ void main() {
             credentialAvailable: true,
           ),
         );
-      await _pumpAgents(tester, api);
+      await _pumpProviders(tester, api);
 
-      await _tapVisible(tester, find.byTooltip('Edit agent'));
+      await _tapVisible(tester, find.byTooltip('Edit provider'));
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
@@ -239,9 +292,9 @@ void main() {
       tester,
     ) async {
       final api = _AgentApi()..agents.add(_claude());
-      await _pumpAgents(tester, api);
+      await _pumpProviders(tester, api);
 
-      await _tapVisible(tester, find.byTooltip('Edit agent'));
+      await _tapVisible(tester, find.byTooltip('Edit provider'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).at(2), 'claude-opus-4-5');
       await tester.tap(find.text('Save'));
@@ -257,7 +310,7 @@ void main() {
     testWidgets(
       'new agent prefills provider budgets and updates non-destructively',
       (tester) async {
-        await _pumpAgents(tester, _AgentApi());
+        await _pumpProviders(tester, _AgentApi());
 
         await _openEditor(tester);
         TextField fieldAt(int index) =>
@@ -333,9 +386,9 @@ void main() {
               credentialAvailable: true,
             ),
           );
-        await _pumpAgents(tester, api);
+        await _pumpProviders(tester, api);
 
-        await _tapVisible(tester, find.byTooltip('Edit agent'));
+        await _tapVisible(tester, find.byTooltip('Edit provider'));
         await tester.pumpAndSettle();
 
         await tester.tap(find.text('Google'));
@@ -352,7 +405,7 @@ void main() {
       'selecting an explicit wire protocol and custom budgets saves and renders them',
       (tester) async {
         final api = _AgentApi();
-        await _pumpAgents(tester, api);
+        await _pumpProviders(tester, api);
 
         await _openEditor(tester);
         await tester.enterText(find.byType(TextField).at(0), 'ChatGPT');
@@ -389,7 +442,7 @@ void main() {
       tester,
     ) async {
       final api = _AgentApi();
-      await _pumpAgents(tester, api);
+      await _pumpProviders(tester, api);
 
       await _openEditor(tester);
       await tester.enterText(find.byType(TextField).at(0), 'Claude');
@@ -483,10 +536,10 @@ void main() {
               maxOutputTokens: 0,
             ),
           ]);
-        await _pumpAgents(tester, api);
+        await _pumpProviders(tester, api);
 
         // First agent: explicit protocol and non-zero budgets survive edit.
-        await _tapVisible(tester, find.byTooltip('Edit agent').at(0));
+        await _tapVisible(tester, find.byTooltip('Edit provider').at(0));
         await tester.pumpAndSettle();
         await tester.enterText(
           find.byType(TextField).at(2),
@@ -504,7 +557,7 @@ void main() {
         expect(api.updated.last.maxOutputTokens, 8192);
 
         // Second agent: 0 budgets open blank and stay 0 on save.
-        await _tapVisible(tester, find.byTooltip('Edit agent').at(1));
+        await _tapVisible(tester, find.byTooltip('Edit provider').at(1));
         await tester.pumpAndSettle();
         expect(
           tester.widget<TextField>(find.byType(TextField).at(4)).controller!.text,
@@ -543,9 +596,9 @@ void main() {
               wireProtocol: ExternalAgentWireProtocol.unknown,
             ),
           );
-        await _pumpAgents(tester, api);
+        await _pumpProviders(tester, api);
 
-        await _tapVisible(tester, find.byTooltip('Edit agent'));
+        await _tapVisible(tester, find.byTooltip('Edit provider'));
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
@@ -562,7 +615,7 @@ void main() {
       'refuses max output tokens without a context window before round trip',
       (tester) async {
         final api = _AgentApi();
-        await _pumpAgents(tester, api);
+        await _pumpProviders(tester, api);
 
         await _openEditor(tester);
         await tester.enterText(find.byType(TextField).at(0), 'Claude');
@@ -762,18 +815,309 @@ void main() {
       await tester.tap(find.text('Change'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Could not load your agents'), findsOneWidget);
       expect(
-        find.textContaining('have not added any other agents'),
+        find.textContaining('Could not load your cloud model providers'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('have not added any cloud model providers'),
         findsNothing,
       );
       // Going back to local must stay possible even when the list failed.
       expect(find.text('Turing, on this machine'), findsOneWidget);
     });
+
+    testWidgets(
+      'displays active local engine (DS4 vs Ollama) and switches between local engines and cloud providers',
+      (tester) async {
+        final api = _AgentApi()
+          ..localEnginesConfig = const LocalEnginesConfig(
+            defaultEngineId: localEngineIdOllama,
+            engines: [
+              LocalEngineDescriptor(
+                engineId: localEngineIdOllama,
+                kind: LocalEngineKind.ollama,
+                displayName: 'Ollama',
+                model: 'qwen2.5:7b',
+                available: true,
+                isDefault: true,
+              ),
+              LocalEngineDescriptor(
+                engineId: localEngineIdDs4,
+                kind: LocalEngineKind.ds4,
+                displayName: 'DS4',
+                model: 'deepseek-r1',
+                available: true,
+              ),
+            ],
+          )
+          ..agents.add(_claude());
+
+        await _pumpBar(tester, api);
+
+        expect(
+          find.text(
+            'Turing (Ollama) — this conversation stays on your machine',
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('Change'));
+        await tester.pumpAndSettle();
+        expect(find.text('LOCAL · STAYS ON THIS MACHINE'), findsOneWidget);
+        expect(
+          find.text('CLOUD MODEL PROVIDERS · MESSAGES LEAVE YOUR MACHINE'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const Key('destination-local-ds4')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
+
+        expect(api.localEngineRoutes['sess_1'], localEngineIdDs4);
+        expect(
+          find.text('Turing (DS4) — this conversation stays on your machine'),
+          findsOneWidget,
+        );
+
+        // Switch from DS4 to Cloud provider Claude.
+        await tester.tap(find.text('Change'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Claude'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
+
+        expect(api.routes['sess_1'], 'agent_1');
+        expect(
+          find.text('Goes to Claude — messages leave your machine'),
+          findsOneWidget,
+        );
+
+        // Switch directly from Claude to DS4 local engine.
+        await tester.tap(find.text('Change'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('destination-local-ds4')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
+
+        expect(api.routes.containsKey('sess_1'), isFalse);
+        expect(api.localEngineRoutes['sess_1'], localEngineIdDs4);
+        expect(
+          find.text('Turing (DS4) — this conversation stays on your machine'),
+          findsOneWidget,
+        );
+
+        // Clear pinned DS4 back to host default (Ollama).
+        await tester.tap(find.text('Change'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('destination-local-default')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
+
+        expect(api.localEngineRoutes.containsKey('sess_1'), isFalse);
+        expect(
+          find.text(
+            'Turing (Ollama) — this conversation stays on your machine',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'names the Settings preferred local engine on unpinned chats in bar and picker',
+      (tester) async {
+        final api = _AgentApi()
+          ..localEnginesConfig = const LocalEnginesConfig(
+            defaultEngineId: localEngineIdOllama,
+            engines: [
+              LocalEngineDescriptor(
+                engineId: localEngineIdOllama,
+                kind: LocalEngineKind.ollama,
+                displayName: 'Ollama',
+                model: 'qwen2.5:7b',
+                available: true,
+                isDefault: true,
+              ),
+              LocalEngineDescriptor(
+                engineId: localEngineIdDs4,
+                kind: LocalEngineKind.ds4,
+                displayName: 'DS4',
+                model: 'deepseek-r1',
+                available: true,
+              ),
+            ],
+          );
+
+        await _pump(
+          tester,
+          const Size(1200, 900),
+          Scaffold(
+            body: SessionAgentBar(
+              apiClient: api,
+              sessionId: 'sess_1',
+              preferredLocalEngineId: localEngineIdDs4,
+            ),
+          ),
+        );
+
+        expect(
+          find.text('Turing (DS4) — this conversation stays on your machine'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('Change'));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Settings default (DS4 · deepseek-r1)'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'shows cloud fallback warning when unpinned under openai_compatible, and stays local when pinned',
+      (tester) async {
+        final api = _AgentApi()
+          ..localEnginesConfig = const LocalEnginesConfig(
+            defaultEngineId: localEngineIdDs4,
+            engines: [
+              LocalEngineDescriptor(
+                engineId: localEngineIdDs4,
+                kind: LocalEngineKind.ds4,
+                displayName: 'DS4',
+                model: 'deepseek-r1',
+                available: true,
+                isDefault: true,
+              ),
+            ],
+          );
+
+        await _pump(
+          tester,
+          const Size(1200, 900),
+          Scaffold(
+            body: SessionAgentBar(
+              apiClient: api,
+              sessionId: 'sess_1',
+              globalModelProvider: cloudOpenAiCompatibleProvider,
+            ),
+          ),
+        );
+
+        expect(
+          find.text(
+            'Using OpenAI-compatible fallback — messages leave your machine',
+          ),
+          findsOneWidget,
+        );
+
+        // Pinning DS4 keeps this session local even under cloud fallback.
+        await tester.tap(find.text('Change'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('destination-local-ds4')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Turing (DS4) — this conversation stays on your machine'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'transient getSessionLocalEngine error reports unknown routing and still lets picker clear hidden pin',
+      (tester) async {
+        final api = _AgentApi()..sessionLocalEngineError = _Offline();
+        SessionRoutingInfo? observed;
+        await _pump(
+          tester,
+          const Size(1200, 900),
+          Scaffold(
+            body: SessionAgentBar(
+              apiClient: api,
+              sessionId: 'sess_1',
+              preferredLocalEngineId: localEngineIdDs4,
+              onRoutingChanged: (info) => observed = info,
+            ),
+          ),
+        );
+
+        expect(observed, isNotNull);
+        expect(observed!.localEngineKnown, isFalse);
+
+        await tester.tap(find.text('Change'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('destination-local-default')));
+        await tester.pumpAndSettle();
+
+        expect(api.clearLocalEngineCalls, 1);
+      },
+    );
+
+    testWidgets(
+      'picker disables unavailable local engines and degrades gracefully when getLocalEnginesConfig fails',
+      (tester) async {
+        final api = _AgentApi()
+          ..localEnginesConfig = const LocalEnginesConfig(
+            defaultEngineId: localEngineIdOllama,
+            engines: [
+              LocalEngineDescriptor(
+                engineId: localEngineIdOllama,
+                kind: LocalEngineKind.ollama,
+                displayName: 'Ollama',
+                model: 'qwen2.5:7b',
+                available: true,
+                isDefault: true,
+              ),
+              LocalEngineDescriptor(
+                engineId: localEngineIdDs4,
+                kind: LocalEngineKind.ds4,
+                displayName: 'DS4',
+                available: false,
+              ),
+            ],
+          );
+
+        await _pumpBar(tester, api);
+        await tester.tap(find.text('Change'));
+        await tester.pumpAndSettle();
+
+        final ds4Tile = tester.widget<ListTile>(
+          find.descendant(
+            of: find.byKey(const Key('destination-local-ds4')),
+            matching: find.byType(ListTile),
+          ),
+        );
+        expect(ds4Tile.enabled, isFalse);
+
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
+
+        // Failing getLocalEnginesConfig still leaves Turing default usable.
+        api.localEnginesConfigError = _Offline();
+        await tester.tap(find.text('Change'));
+        await tester.pumpAndSettle();
+        expect(find.text('Turing, on this machine'), findsOneWidget);
+      },
+    );
   });
 
   group('the agent surfaces fit a phone', () {
-    for (final size in const [Size(320, 640), Size(360, 640), Size(568, 320)]) {
+    for (final size in const [
+      Size(320, 640),
+      Size(360, 640),
+      Size(360, 780),
+      Size(390, 844),
+      Size(568, 320),
+      Size(740, 360),
+    ]) {
       testWidgets(
         'the page does not overflow at ${size.width}x${size.height}',
         (tester) async {
@@ -834,7 +1178,7 @@ void main() {
       testWidgets(
         'the editor does not overflow at ${size.width}x${size.height}',
         (tester) async {
-          await _pumpAgents(tester, _AgentApi(), size: size);
+          await _pumpProviders(tester, _AgentApi(), size: size);
 
           await _openEditor(tester);
 
@@ -1391,13 +1735,13 @@ void main() {
         ..teamError = const TuringApiException(
           code: 'unavailable',
           message: 'team folder unreadable',
-        )
-        ..agents.add(_claude());
+        );
       await _pumpAgents(tester, api);
 
       expect(find.text('Could not load your team'), findsOneWidget);
       expect(find.text('team folder unreadable'), findsOneWidget);
-      expect(find.text('Claude'), findsOneWidget);
+      expect(find.text('General Assistant'), findsOneWidget);
+      expect(find.text('Integrations with Other Agents'), findsOneWidget);
 
       api.teamError = null;
       api.profiles.add(_profile('dev', name: 'Dev'));
@@ -1473,24 +1817,23 @@ void main() {
       expect(_switchOf(tester, 'research').onChanged, isNotNull);
     });
 
-    // The team loads on its own, so reloading the external agents must
+    // The team loads on its own, so retrying a failed local agents read must
     // neither read it again nor throw away a change that is still in flight.
-    testWidgets('changing the external agents leaves the team alone', (
+    testWidgets('reloading the local agents leaves the team alone', (
       tester,
     ) async {
       final api = _TeamAgentApi([
         _profile('dev', name: 'Dev', granted: true, enabled: true),
-      ])..agents.add(_claude());
+      ])..listError = _Offline();
       await _pumpAgents(tester, api);
       expect(api.listCalls, 1);
 
       final held = api.holdEnable = Completer<void>();
       await _toggle(tester, 'dev');
-      await _tapVisible(tester, find.byTooltip('Remove agent'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Remove'));
-      await tester.pumpAndSettle();
-      expect(api.deleted, ['agent_1']);
+      api.listError = null;
+      await _tapVisible(tester, find.text('Try again'));
+      await tester.pump();
+      expect(find.text('General Assistant'), findsOneWidget);
 
       held.complete();
       await tester.pumpAndSettle();
@@ -2412,7 +2755,7 @@ void main() {
       'supportsVision toggle creates vision-capable agents and preserves setting on edit',
       (tester) async {
         final api = _AgentApi();
-        await _pumpAgents(tester, api);
+        await _pumpProviders(tester, api);
 
         await _openEditor(tester);
         await tester.enterText(find.byType(TextField).at(0), 'Claude Vision');
@@ -2429,7 +2772,7 @@ void main() {
         expect(api.created.single.supportsVision, isTrue);
 
         // Editing an unrelated field preserves supportsVision: true.
-        await _tapVisible(tester, find.byTooltip('Edit agent'));
+        await _tapVisible(tester, find.byTooltip('Edit provider'));
         await tester.pumpAndSettle();
         await tester.enterText(find.byType(TextField).at(2), 'claude-opus-4-5');
         await tester.tap(find.text('Save'));
@@ -2466,7 +2809,7 @@ Future<void> _tapVisible(WidgetTester tester, Finder target) async {
 }
 
 Future<void> _openEditor(WidgetTester tester) =>
-    _tapVisible(tester, find.text('New agent'));
+    _tapVisible(tester, find.text('Add cloud provider'));
 
 Future<void> _pumpAgents(
   WidgetTester tester,
@@ -2474,6 +2817,14 @@ Future<void> _pumpAgents(
   Size size = const Size(1200, 900),
 }) async {
   await _pump(tester, size, Scaffold(body: AgentsPage(apiClient: api)));
+}
+
+Future<void> _pumpProviders(
+  WidgetTester tester,
+  _AgentApi api, {
+  Size size = const Size(1200, 900),
+}) async {
+  await _pump(tester, size, Scaffold(body: ProvidersPage(apiClient: api)));
 }
 
 Future<void> _pumpBar(
@@ -2619,6 +2970,63 @@ class _AgentApi extends TuringApi
     routes.removeWhere((_, id) => id == agentId);
   }
 
+  LocalEnginesConfig localEnginesConfig = const LocalEnginesConfig();
+  Object? localEnginesConfigError;
+  Object? sessionLocalEngineError;
+  int clearLocalEngineCalls = 0;
+  final Map<String, String> localEngineRoutes = {};
+
+  @override
+  Future<LocalEnginesConfig> getLocalEnginesConfig() async {
+    final error = localEnginesConfigError;
+    if (error != null) throw error;
+    return localEnginesConfig;
+  }
+
+  @override
+  Future<SessionLocalEngine> getSessionLocalEngine({
+    required String sessionId,
+  }) async {
+    final error = sessionLocalEngineError;
+    if (error != null) throw error;
+    final pinned = localEngineRoutes[sessionId] ?? '';
+    final effective = pinned.isNotEmpty
+        ? pinned
+        : localEnginesConfig.defaultEngineId;
+    return SessionLocalEngine(
+      localEngineId: pinned,
+      effectiveLocalEngineId: effective,
+      engine: effective.isNotEmpty
+          ? localEnginesConfig.engineById(effective)
+          : null,
+    );
+  }
+
+  @override
+  Future<SessionLocalEngine> setSessionLocalEngine({
+    required String sessionId,
+    required String localEngineId,
+  }) async {
+    final error = setError;
+    if (error != null) throw error;
+    routes.remove(sessionId);
+    if (localEngineId.isEmpty) {
+      localEngineRoutes.remove(sessionId);
+    } else {
+      localEngineRoutes[sessionId] = localEngineId;
+    }
+    return getSessionLocalEngine(sessionId: sessionId);
+  }
+
+  @override
+  Future<SessionLocalEngine> clearSessionLocalEngine({
+    required String sessionId,
+  }) async {
+    clearLocalEngineCalls++;
+    localEngineRoutes.remove(sessionId);
+    return const SessionLocalEngine();
+  }
+
   @override
   Future<ExternalAgent?> getSessionAgent({required String sessionId}) async {
     if (holdSessionAgent) {
@@ -2637,6 +3045,7 @@ class _AgentApi extends TuringApi
   }) async {
     final error = setError;
     if (error != null) throw error;
+    localEngineRoutes.remove(sessionId);
     routes[sessionId] = agentId;
     return _routed(sessionId);
   }

@@ -44,6 +44,7 @@ class _RelayTestStorage implements ClientAuthStorage, BlindRelayStorage {
   String? backendUrl = 'https://hub.private.example';
   String? apiKey = 'tdt_paired_token';
   String? modelProvider = localModelProvider;
+  String? localEngineId;
   BlindRelayConfig? relayConfig;
 
   @override
@@ -67,6 +68,14 @@ class _RelayTestStorage implements ClientAuthStorage, BlindRelayStorage {
   @override
   Future<void> saveModelProvider(String provider) async {
     modelProvider = provider;
+  }
+
+  @override
+  Future<String?> readLocalEngineId() async => localEngineId;
+
+  @override
+  Future<void> saveLocalEngineId(String? engineId) async {
+    localEngineId = engineId;
   }
 
   @override

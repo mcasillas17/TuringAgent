@@ -1723,4 +1723,10 @@ class _EmptyAuthStorage implements ClientAuthStorage {
 
   @override
   Future<void> saveModelProvider(String provider) async {}
+
+  @override
+  Future<String?> readLocalEngineId() async => null;
+
+  @override
+  Future<void> saveLocalEngineId(String? engineId) async {}
 }

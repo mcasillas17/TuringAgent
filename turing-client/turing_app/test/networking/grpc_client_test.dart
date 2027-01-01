@@ -34,6 +34,7 @@ import 'package:turing_flutter_app/generated/turing/v1/sessions.pbgrpc.dart'
 import 'package:turing_flutter_app/models/a2a_peer.dart';
 import 'package:turing_flutter_app/models/external_agent.dart';
 import 'package:turing_flutter_app/models/mcp_server.dart';
+import 'package:turing_flutter_app/models/model_provider.dart';
 import 'package:turing_flutter_app/models/session.dart';
 import 'package:turing_flutter_app/models/session_page.dart';
 import 'package:turing_flutter_app/models/tool_descriptor.dart';
@@ -239,6 +240,218 @@ void main() {
 
     expect(await api.getLocalEngine(), isNull);
   });
+
+  test(
+    'getLocalEnginesConfig maps localEngines, capabilities, and defaultLocalEngineId',
+    () async {
+      final service = _CapturingSessionService()
+        ..configResponse = sessionpb.GetConfigResponse(
+          defaultLocalEngineId: localEngineIdDs4,
+          localEngines: [
+            commonpb.LocalEngineDescriptor(
+              engineId: localEngineIdDs4,
+              kind: commonpb.LocalEngineKind.LOCAL_ENGINE_KIND_DS4,
+              displayName: 'DS4',
+              model: 'deepseek-r1',
+              available: true,
+              isDefault: true,
+              maxContextTokens: 65536,
+              supportsVision: true,
+              capabilities: commonpb.ProviderCapabilityRecord(
+                version: 1,
+                source: commonpb.CapabilitySource.CAPABILITY_SOURCE_DISCOVERED,
+                contextWindowTokens: 65536,
+                maxOutputTokens: 8192,
+                supportedModalities: [
+                  commonpb.ModelModality.MODEL_MODALITY_TEXT,
+                  commonpb.ModelModality.MODEL_MODALITY_VISION,
+                ],
+                supportsTools: true,
+                supportsNativeUsage: true,
+                reasoning: commonpb.ReasoningCapability(supported: true),
+              ),
+            ),
+            commonpb.LocalEngineDescriptor(
+              engineId: localEngineIdOllama,
+              kind: commonpb.LocalEngineKind.LOCAL_ENGINE_KIND_OLLAMA,
+              displayName: 'Ollama',
+              model: 'qwen2.5:7b',
+              available: true,
+              isDefault: false,
+              maxContextTokens: 32768,
+            ),
+            commonpb.LocalEngineDescriptor(
+              engineId: localEngineIdOpenAi,
+              kind: commonpb.LocalEngineKind.LOCAL_ENGINE_KIND_OPENAI_COMPATIBLE,
+              displayName: 'llama.cpp',
+              model: 'llama-3.3',
+              available: false,
+            ),
+          ],
+        );
+      final api = await _startSessionApi(service);
+
+      final config = await api.getLocalEnginesConfig();
+
+      expect(config.defaultEngineId, localEngineIdDs4);
+      expect(config.engines, hasLength(3));
+      final ds4 = config.engineById(localEngineIdDs4)!;
+      expect(ds4.kind, LocalEngineKind.ds4);
+      expect(ds4.displayName, 'DS4');
+      expect(ds4.model, 'deepseek-r1');
+      expect(ds4.available, isTrue);
+      expect(ds4.isDefault, isTrue);
+      expect(ds4.maxContextTokens, 65536);
+      expect(ds4.supportsVision, isTrue);
+      expect(ds4.capabilities?.supportsReasoning, isTrue);
+      expect(ds4.capabilities?.supportedModalities, ['text', 'vision']);
+      final ollama = config.engineById(localEngineIdOllama)!;
+      expect(ollama.kind, LocalEngineKind.ollama);
+      expect(ollama.available, isTrue);
+      final localOpenAi = config.engineById(localEngineIdOpenAi)!;
+      expect(localOpenAi.kind, LocalEngineKind.openaiCompatible);
+      expect(localOpenAi.available, isFalse);
+    },
+  );
+
+  test(
+    'getSessionLocalEngine, setSessionLocalEngine, and clearSessionLocalEngine map RPCs',
+    () async {
+      final service = _CapturingSessionService()
+        ..sessionLocalEngineResponse = sessionpb.SessionLocalEngineResponse(
+          localEngineId: localEngineIdDs4,
+          effectiveLocalEngineId: localEngineIdDs4,
+          engine: commonpb.LocalEngineDescriptor(
+            engineId: localEngineIdDs4,
+            kind: commonpb.LocalEngineKind.LOCAL_ENGINE_KIND_DS4,
+            displayName: 'DS4',
+            model: 'deepseek-r1',
+            available: true,
+          ),
+        );
+      final api = await _startSessionApi(service);
+
+      final initial = await api.getSessionLocalEngine(sessionId: 'sess-1');
+      expect(service.getSessionLocalEngineRequest?.sessionId, 'sess-1');
+      expect(service.getSessionLocalEngineDeadline, isNotNull);
+      expect(initial.localEngineId, localEngineIdDs4);
+      expect(initial.effectiveLocalEngineId, localEngineIdDs4);
+      expect(initial.engine?.displayName, 'DS4');
+
+      final set = await api.setSessionLocalEngine(
+        sessionId: 'sess-1',
+        localEngineId: localEngineIdOllama,
+      );
+      expect(service.setSessionLocalEngineRequest?.sessionId, 'sess-1');
+      expect(
+        service.setSessionLocalEngineRequest?.localEngineId,
+        localEngineIdOllama,
+      );
+      expect(set.localEngineId, localEngineIdOllama);
+      expect(set.effectiveDisplayLabel, 'Ollama');
+
+      final cleared = await api.clearSessionLocalEngine(sessionId: 'sess-1');
+      expect(service.clearSessionLocalEngineRequest?.sessionId, 'sess-1');
+      expect(cleared.localEngineId, isEmpty);
+      expect(cleared.effectiveLocalEngineId, localEngineIdDs4);
+    },
+  );
+
+  test(
+    'sendMessage and prepareRemoteEgress forward localEngineId only for local provider',
+    () async {
+      final chat = _LocalEngineCapturingChatService();
+      final server = grpc.Server.create(services: [chat]);
+      await server.serve(address: '127.0.0.1', port: 0);
+      final channel = grpc.ClientChannel(
+        '127.0.0.1',
+        port: server.port!,
+        options: const grpc.ChannelOptions(
+          credentials: grpc.ChannelCredentials.insecure(),
+        ),
+      );
+      addTearDown(() async {
+        await channel.shutdown();
+        await server.shutdown();
+      });
+      final api = TuringGrpcApi(
+        baseUrl: 'http://127.0.0.1:${server.port}',
+        apiKey: 'client-key',
+        channel: channel,
+      );
+
+      await api.prepareRemoteEgressWithAttachments(
+        sessionId: 'sess-1',
+        content: 'hello',
+        modelProvider: localModelProvider,
+        idempotencyKey: 'idem-1',
+        localEngineId: localEngineIdDs4,
+      );
+      expect(chat.lastPrepareRequest?.localEngineId, localEngineIdDs4);
+
+      await api.sendMessageWithAttachments(
+        sessionId: 'sess-1',
+        content: 'hello',
+        modelProvider: localModelProvider,
+        idempotencyKey: 'idem-1',
+        localEngineId: localEngineIdDs4,
+      );
+      expect(chat.lastSendRequest?.localEngineId, localEngineIdDs4);
+
+      // Cloud provider must never send localEngineId on either prepare or send.
+      await api.prepareRemoteEgressWithAttachments(
+        sessionId: 'sess-1',
+        content: 'hello cloud',
+        modelProvider: cloudOpenAiCompatibleProvider,
+        idempotencyKey: 'idem-2',
+        localEngineId: localEngineIdDs4,
+      );
+      expect(chat.lastPrepareRequest?.localEngineId, isEmpty);
+
+      await api.sendMessageWithAttachments(
+        sessionId: 'sess-1',
+        content: 'hello cloud',
+        modelProvider: cloudOpenAiCompatibleProvider,
+        idempotencyKey: 'idem-2',
+        localEngineId: localEngineIdDs4,
+      );
+      expect(chat.lastSendRequest?.localEngineId, isEmpty);
+    },
+  );
+
+  test(
+    'getLocalEnginesConfig falls back to legacy providers when localEngines is empty',
+    () async {
+      final service = _CapturingSessionService()
+        ..configResponse = sessionpb.GetConfigResponse(
+          providers: [
+            commonpb.ProviderConfig(
+              provider: commonpb.ModelProvider.MODEL_PROVIDER_OLLAMA,
+              enabled: true,
+              defaultModel: 'deepseek-r1',
+              models: [
+                commonpb.ModelCapability(
+                  model: 'deepseek-r1',
+                  engine: 'DS4',
+                  maxContextTokens: 65536,
+                  supportsVision: true,
+                ),
+              ],
+            ),
+          ],
+        );
+      final api = await _startSessionApi(service);
+
+      final config = await api.getLocalEnginesConfig();
+      expect(config.defaultEngineId, localEngineIdDs4);
+      expect(config.engines, hasLength(1));
+      expect(config.engines.single.kind, LocalEngineKind.ds4);
+      expect(config.engines.single.displayName, 'DS4');
+      expect(config.engines.single.model, 'deepseek-r1');
+      expect(config.engines.single.maxContextTokens, 65536);
+      expect(config.engines.single.supportsVision, isTrue);
+    },
+  );
 
   test('getSession forwards the session id with a bounded deadline', () async {
     final service = _CapturingSessionService();
@@ -1916,6 +2129,84 @@ class _CapturingSessionService extends sessiongrpc.SessionServiceBase {
       throw failure;
     }
     return searchMessagesResponse;
+  }
+
+  sessionpb.GetSessionLocalEngineRequest? getSessionLocalEngineRequest;
+  DateTime? getSessionLocalEngineDeadline;
+  sessionpb.SetSessionLocalEngineRequest? setSessionLocalEngineRequest;
+  sessionpb.ClearSessionLocalEngineRequest? clearSessionLocalEngineRequest;
+  sessionpb.SessionLocalEngineResponse sessionLocalEngineResponse =
+      sessionpb.SessionLocalEngineResponse();
+
+  @override
+  Future<sessionpb.SessionLocalEngineResponse> getSessionLocalEngine(
+    grpc.ServiceCall call,
+    sessionpb.GetSessionLocalEngineRequest request,
+  ) async {
+    getSessionLocalEngineRequest = request;
+    getSessionLocalEngineDeadline = call.deadline;
+    return sessionLocalEngineResponse;
+  }
+
+  @override
+  Future<sessionpb.SessionLocalEngineResponse> setSessionLocalEngine(
+    grpc.ServiceCall call,
+    sessionpb.SetSessionLocalEngineRequest request,
+  ) async {
+    setSessionLocalEngineRequest = request;
+    return sessionpb.SessionLocalEngineResponse(
+      localEngineId: request.localEngineId,
+      effectiveLocalEngineId: request.localEngineId,
+      engine: commonpb.LocalEngineDescriptor(
+        engineId: request.localEngineId,
+        kind: request.localEngineId == localEngineIdOllama
+            ? commonpb.LocalEngineKind.LOCAL_ENGINE_KIND_OLLAMA
+            : commonpb.LocalEngineKind.LOCAL_ENGINE_KIND_DS4,
+        displayName: localEngineDisplayLabel(request.localEngineId),
+        available: true,
+      ),
+    );
+  }
+
+  @override
+  Future<sessionpb.SessionLocalEngineResponse> clearSessionLocalEngine(
+    grpc.ServiceCall call,
+    sessionpb.ClearSessionLocalEngineRequest request,
+  ) async {
+    clearSessionLocalEngineRequest = request;
+    return sessionpb.SessionLocalEngineResponse(
+      localEngineId: '',
+      effectiveLocalEngineId: localEngineIdDs4,
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _LocalEngineCapturingChatService extends chatgrpc.ChatServiceBase {
+  chatpb.PrepareRemoteEgressRequest? lastPrepareRequest;
+  chatpb.SendMessageRequest? lastSendRequest;
+
+  @override
+  Future<chatpb.PrepareRemoteEgressResponse> prepareRemoteEgress(
+    grpc.ServiceCall call,
+    chatpb.PrepareRemoteEgressRequest request,
+  ) async {
+    lastPrepareRequest = request;
+    return chatpb.PrepareRemoteEgressResponse();
+  }
+
+  @override
+  Stream<chatpb.ChatStreamEvent> sendMessage(
+    grpc.ServiceCall call,
+    chatpb.SendMessageRequest request,
+  ) async* {
+    lastSendRequest = request;
+    yield chatpb.ChatStreamEvent(
+      sessionId: request.sessionId,
+      runQueued: chatpb.RunQueued(runId: 'run-local-1', jobId: 'job-1'),
+    );
   }
 
   @override

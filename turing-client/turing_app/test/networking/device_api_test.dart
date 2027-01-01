@@ -294,6 +294,7 @@ class _MemoryDeviceStorage
   String? backendUrl;
   String? apiKey;
   String? modelProvider = localModelProvider;
+  String? localEngineId;
   TuringTlsConfig? tlsConfig;
   PairedDeviceIdentity? pairedDevice;
   bool failReads = false;
@@ -319,6 +320,14 @@ class _MemoryDeviceStorage
   @override
   Future<void> saveModelProvider(String provider) async {
     modelProvider = provider;
+  }
+
+  @override
+  Future<String?> readLocalEngineId() async => localEngineId;
+
+  @override
+  Future<void> saveLocalEngineId(String? engineId) async {
+    localEngineId = engineId;
   }
 
   @override

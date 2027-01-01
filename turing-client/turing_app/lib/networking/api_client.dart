@@ -872,6 +872,42 @@ abstract class TuringApi implements RemoteEgressApi {
   /// serves it or this client cannot ask.
   Future<LocalEngine?> getLocalEngine() async => null;
 
+  /// All local inference engines advertised by the backend (`GetConfig`), plus
+  /// the canonical default local engine ID. Falls back to [getLocalEngine] so
+  /// existing test fakes stay compatible without overriding this method.
+  Future<LocalEnginesConfig> getLocalEnginesConfig() async {
+    return LocalEnginesConfig.fromLegacyLocalEngine(await getLocalEngine());
+  }
+
+  /// Reads the pinned and effective local engine for [sessionId]. Defaults to
+  /// an unpinned/unspecified descriptor so existing test fakes keep working.
+  Future<SessionLocalEngine> getSessionLocalEngine({
+    required String sessionId,
+  }) async => const SessionLocalEngine();
+
+  /// Pins a canonical local engine (such as `'ds4'`, `'ollama'`, or `'openai'`)
+  /// for [sessionId], clearing any external agent route on that session.
+  Future<SessionLocalEngine> setSessionLocalEngine({
+    required String sessionId,
+    required String localEngineId,
+  }) {
+    throw const TuringApiException(
+      code: 'local_engine_unsupported',
+      message: 'This client cannot select a local engine for a conversation',
+    );
+  }
+
+  /// Clears any pinned local engine override on [sessionId] so local turns
+  /// inherit the host's default local engine.
+  Future<SessionLocalEngine> clearSessionLocalEngine({
+    required String sessionId,
+  }) {
+    throw const TuringApiException(
+      code: 'local_engine_unsupported',
+      message: 'This client cannot clear a conversation local engine',
+    );
+  }
+
   /// The disclosure for a task waiting for consent to tools that leave the
   /// machine: where its tool calls may go and what may leave.
   Future<RemoteEgressDisclosure> prepareDelegationEgress({
@@ -1322,10 +1358,11 @@ abstract class TuringApi implements RemoteEgressApi {
     );
   }
 
-  /// Preflight remote egress disclosure with optional per-turn memory controls
-  /// and staged attachment IDs (MOD-001/MOD-002/MOD-003). Delegates cleanly to
-  /// existing methods when [attachmentIds] is empty so legacy test fakes stay
-  /// compatible without overrides.
+  /// Preflight remote egress disclosure with optional per-turn memory controls,
+  /// staged attachment IDs (MOD-001/MOD-002/MOD-003), and optional local engine
+  /// override. Delegates cleanly to existing methods when [attachmentIds] is
+  /// empty and [localEngineId] is omitted so legacy test fakes stay compatible
+  /// without overrides.
   Future<RemoteEgressDisclosure?> prepareRemoteEgressWithAttachments({
     required String sessionId,
     required String content,
@@ -1333,8 +1370,11 @@ abstract class TuringApi implements RemoteEgressApi {
     required String idempotencyKey,
     MemoryControl? memoryControl,
     List<String> attachmentIds = const [],
+    String? localEngineId,
   }) {
-    if (attachmentIds.isEmpty) {
+    final hasLocalEngine =
+        localEngineId != null && localEngineId.trim().isNotEmpty;
+    if (attachmentIds.isEmpty && !hasLocalEngine) {
       if (memoryControl == null || memoryControl.isEmpty) {
         return prepareRemoteEgress(
           sessionId: sessionId,
@@ -1351,6 +1391,12 @@ abstract class TuringApi implements RemoteEgressApi {
         memoryControl: memoryControl,
       );
     }
+    if (hasLocalEngine && attachmentIds.isEmpty) {
+      throw const TuringApiException(
+        code: 'local_engine_unsupported',
+        message: 'This client cannot prepare remote egress with a local engine',
+      );
+    }
     throw const TuringApiException(
       code: 'attachments_unsupported',
       message: 'This client cannot prepare remote egress with attachments',
@@ -1358,7 +1404,7 @@ abstract class TuringApi implements RemoteEgressApi {
   }
 
   /// Sends a message with optional staged attachment IDs, per-turn memory
-  /// controls, and remote egress consent.
+  /// controls, remote egress consent, and optional local engine override.
   Future<Map<String, dynamic>> sendMessageWithAttachments({
     required String sessionId,
     required String content,
@@ -1367,8 +1413,11 @@ abstract class TuringApi implements RemoteEgressApi {
     RemoteEgressConsent? consent,
     MemoryControl? memoryControl,
     List<String> attachmentIds = const [],
+    String? localEngineId,
   }) {
-    if (attachmentIds.isEmpty) {
+    final hasLocalEngine =
+        localEngineId != null && localEngineId.trim().isNotEmpty;
+    if (attachmentIds.isEmpty && !hasLocalEngine) {
       if (memoryControl != null && !memoryControl.isEmpty) {
         return sendMessageWithMemoryControl(
           sessionId: sessionId,
@@ -1393,6 +1442,12 @@ abstract class TuringApi implements RemoteEgressApi {
         content: content,
         modelProvider: modelProvider,
         idempotencyKey: idempotencyKey,
+      );
+    }
+    if (hasLocalEngine && attachmentIds.isEmpty) {
+      throw const TuringApiException(
+        code: 'local_engine_unsupported',
+        message: 'This client cannot send messages with a local engine override',
       );
     }
     throw const TuringApiException(
