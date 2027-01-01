@@ -30,9 +30,12 @@ const (
 
 // RunnerConfig controls global ceilings for the confined out-of-process runner.
 type RunnerConfig struct {
-	WorkspaceRoot  string
-	MaxTimeoutMS   int
-	MaxOutputBytes int
+	WorkspaceRoot   string
+	MaxTimeoutMS    int
+	MaxOutputBytes  int
+	SandboxMode     SandboxMode
+	Container       ContainerConfig
+	CommandExecutor CommandExecutor
 }
 
 // ExecRequest is one verified, approved execution request.
@@ -70,33 +73,41 @@ type Runner struct {
 
 // NewRunner creates a Runner with validated global ceilings.
 func NewRunner(cfg RunnerConfig) (*Runner, error) {
-	root := strings.TrimSpace(cfg.WorkspaceRoot)
-	if root == "" {
-		root = filepath.Join(os.TempDir(), "turing-xtools-workspaces")
-	}
-	cleanRoot := filepath.Clean(root)
-	if !filepath.IsAbs(cleanRoot) || cleanRoot == "/" {
-		return nil, errors.New("xtools workspace root must be a non-root absolute path")
-	}
-	maxTimeout := cfg.MaxTimeoutMS
-	if maxTimeout == 0 {
-		maxTimeout = DefaultTimeoutMS
-	}
-	if maxTimeout < MinTimeoutMS || maxTimeout > MaxTimeoutMS {
-		return nil, fmt.Errorf("xtools max timeout must be between %d and %d ms", MinTimeoutMS, MaxTimeoutMS)
-	}
-	maxOutput := cfg.MaxOutputBytes
-	if maxOutput == 0 {
-		maxOutput = DefaultOutputBytes
-	}
-	if maxOutput < MinOutputBytes || maxOutput > MaxOutputBytes {
-		return nil, fmt.Errorf("xtools max output bytes must be between %d and %d", MinOutputBytes, MaxOutputBytes)
+	cleanRoot, maxTimeout, maxOutput, err := validateBaseRunnerConfig(cfg)
+	if err != nil {
+		return nil, err
 	}
 	return &Runner{
 		workspaceRoot:  cleanRoot,
 		maxTimeoutMS:   maxTimeout,
 		maxOutputBytes: maxOutput,
 	}, nil
+}
+
+func validateBaseRunnerConfig(cfg RunnerConfig) (string, int, int, error) {
+	root := strings.TrimSpace(cfg.WorkspaceRoot)
+	if root == "" {
+		root = filepath.Join(os.TempDir(), "turing-xtools-workspaces")
+	}
+	cleanRoot := filepath.Clean(root)
+	if !filepath.IsAbs(cleanRoot) || cleanRoot == "/" {
+		return "", 0, 0, errors.New("xtools workspace root must be a non-root absolute path")
+	}
+	maxTimeout := cfg.MaxTimeoutMS
+	if maxTimeout == 0 {
+		maxTimeout = DefaultTimeoutMS
+	}
+	if maxTimeout < MinTimeoutMS || maxTimeout > MaxTimeoutMS {
+		return "", 0, 0, fmt.Errorf("xtools max timeout must be between %d and %d ms", MinTimeoutMS, MaxTimeoutMS)
+	}
+	maxOutput := cfg.MaxOutputBytes
+	if maxOutput == 0 {
+		maxOutput = DefaultOutputBytes
+	}
+	if maxOutput < MinOutputBytes || maxOutput > MaxOutputBytes {
+		return "", 0, 0, fmt.Errorf("xtools max output bytes must be between %d and %d", MinOutputBytes, MaxOutputBytes)
+	}
+	return cleanRoot, maxTimeout, maxOutput, nil
 }
 
 func (r *Runner) MaxTimeoutMS() int   { return r.maxTimeoutMS }
@@ -107,6 +118,9 @@ func (r *Runner) MaxOutputBytes() int { return r.maxOutputBytes }
 // subprocess runner does not create a network namespace and therefore reports
 // false honestly so approval previews never claim an unenforced guarantee.
 func (*Runner) NetworkIsolated() bool { return false }
+
+// SandboxMode returns the active isolation backend for this runner.
+func (*Runner) SandboxMode() SandboxMode { return SandboxModeSubprocess }
 
 // SupportsRuntime reports whether the fixed absolute interpreter binary for rt
 // is installed on this host/container.
@@ -131,7 +145,11 @@ func (r *Runner) AvailableRuntimes() []Runtime {
 // remaining under workspaceRoot after a prior process crash without ever
 // following symlinks outside the workspace.
 func (r *Runner) CleanStaleWorkspaces() error {
-	entries, err := os.ReadDir(r.workspaceRoot)
+	return cleanStaleWorkspacesIn(r.workspaceRoot)
+}
+
+func cleanStaleWorkspacesIn(workspaceRoot string) error {
+	entries, err := os.ReadDir(workspaceRoot)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil
@@ -142,7 +160,7 @@ func (r *Runner) CleanStaleWorkspaces() error {
 		if !strings.HasPrefix(entry.Name(), "exec-") {
 			continue
 		}
-		target := filepath.Join(r.workspaceRoot, entry.Name())
+		target := filepath.Join(workspaceRoot, entry.Name())
 		info, lstatErr := os.Lstat(target)
 		if lstatErr != nil {
 			continue
@@ -222,43 +240,94 @@ func (r *Runner) Execute(ctx context.Context, req ExecRequest) (ExecResult, erro
 	execCtx, cancelExec := context.WithTimeout(ctx, time.Duration(timeoutMS)*time.Millisecond)
 	defer cancelExec()
 
-	floodThreshold := max(maxOutput*8, 512*1024)
-	budget := newSharedOutputBudget(maxOutput, floodThreshold, cancelExec)
+	args := append(interpreterArgs, paths.ScriptFile)
+	started := time.Now()
+	procRes, runErr := runProcessWithPipes(execCtx, CommandSpec{
+		Binary: interpreter,
+		Args:   args,
+		Env:    env,
+		Stdin:  inputBytes,
+		Dir:    paths.WorkDir,
+	}, maxOutput)
+	durationMS := time.Since(started).Milliseconds()
+	if runErr != nil {
+		return ExecResult{}, fmt.Errorf("sandboxed tool execution failed: %w", runErr)
+	}
+
+	// Validate that no forbidden repo-local git credential config was created
+	// inside the ephemeral workspace before cleanup wipes it.
+	if gitErr := ValidateWorkspaceGitConfig(paths.WorkDir); gitErr != nil {
+		return ExecResult{}, gitErr
+	}
+
+	stdoutStr, stdoutCut := sanitizeUTF8Bounded(procRes.Stdout, maxOutput)
+	stderrStr, stderrCut := sanitizeUTF8Bounded(procRes.Stderr, maxOutput-len(stdoutStr))
+	res := ExecResult{
+		Stdout:          stdoutStr,
+		Stderr:          stderrStr,
+		OutputTruncated: procRes.OutputTruncated || stdoutCut || stderrCut,
+		DurationMS:      durationMS,
+		SourceSHA256:    actualHash,
+	}
+
+	switch {
+	case ctx.Err() != nil || procRes.Cancelled:
+		res.Outcome = OutcomeCancelled
+		res.ExitCode = -1
+	case procRes.FloodKilled:
+		res.Outcome = OutcomeOutputLimitExceeded
+		res.ExitCode = -1
+	case procRes.TimedOut || execCtx.Err() == context.DeadlineExceeded:
+		res.Outcome = OutcomeTimedOut
+		res.ExitCode = -1
+	case procRes.ExitCode != 0:
+		res.Outcome = OutcomeNonZeroExit
+		res.ExitCode = procRes.ExitCode
+	default:
+		res.Outcome = OutcomeSucceeded
+		res.ExitCode = 0
+	}
+	return res, nil
+}
+
+// runProcessWithPipes executes one child command in its own OS process group
+// with explicit stdout/stderr pipes, shared output + flood budget, immediate
+// process-group SIGKILL on leader exit/timeout/cancel, and bounded 250 ms pipe
+// draining so background children or setsid grandchildren cannot hang callers.
+func runProcessWithPipes(ctx context.Context, spec CommandSpec, maxOutputBytes int) (CommandResult, error) {
+	runCtx, cancelRun := context.WithCancel(ctx)
+	defer cancelRun()
+
+	floodThreshold := max(maxOutputBytes*8, 512*1024)
+	budget := newSharedOutputBudget(maxOutputBytes, floodThreshold, cancelRun)
 	stdoutCap := &cappedWriter{budget: budget}
 	stderrCap := &cappedWriter{budget: budget}
 
-	// Manage stdout/stderr OS pipes explicitly so cmd.Wait() returns as soon as
-	// the leader exits: we immediately sweep the entire process group with
-	// SIGKILL and bound pipe draining so neither a background child nor a
-	// setsid grandchild holding inherited fds can hang Execute or misclassify
-	// a clean exit as a timeout.
 	outR, outW, err := os.Pipe()
 	if err != nil {
-		return ExecResult{}, fmt.Errorf("create stdout pipe: %w", err)
+		return CommandResult{}, fmt.Errorf("create stdout pipe: %w", err)
 	}
 	errR, errW, err := os.Pipe()
 	if err != nil {
 		_ = outR.Close()
 		_ = outW.Close()
-		return ExecResult{}, fmt.Errorf("create stderr pipe: %w", err)
+		return CommandResult{}, fmt.Errorf("create stderr pipe: %w", err)
 	}
 
-	args := append(interpreterArgs, paths.ScriptFile)
-	cmd := exec.Command(interpreter, args...)
-	cmd.Dir = paths.WorkDir
-	cmd.Env = env
-	cmd.Stdin = bytes.NewReader(inputBytes)
+	cmd := exec.Command(spec.Binary, spec.Args...)
+	cmd.Dir = spec.Dir
+	cmd.Env = spec.Env
+	cmd.Stdin = bytes.NewReader(spec.Stdin)
 	cmd.Stdout = outW
 	cmd.Stderr = errW
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 
-	started := time.Now()
 	if err := cmd.Start(); err != nil {
 		_ = outR.Close()
 		_ = outW.Close()
 		_ = errR.Close()
 		_ = errW.Close()
-		return ExecResult{}, fmt.Errorf("start sandboxed tool: %w", err)
+		return CommandResult{}, err
 	}
 	_ = outW.Close()
 	_ = errW.Close()
@@ -286,7 +355,7 @@ func (r *Runner) Execute(ctx context.Context, req ExecRequest) (ExecResult, erro
 	}
 	go func() {
 		select {
-		case <-execCtx.Done():
+		case <-runCtx.Done():
 			killProcessGroup()
 		case <-waitDone:
 		}
@@ -294,8 +363,6 @@ func (r *Runner) Execute(ctx context.Context, req ExecRequest) (ExecResult, erro
 
 	waitErr := cmd.Wait()
 	close(waitDone)
-	// Sweep the child's entire process group immediately upon leader exit so
-	// background children die before pipe draining waits.
 	if pid > 0 {
 		_ = syscall.Kill(-pid, syscall.SIGKILL)
 	}
@@ -307,56 +374,42 @@ func (r *Runner) Execute(ctx context.Context, req ExecRequest) (ExecResult, erro
 	select {
 	case <-copyDone:
 	case <-time.After(250 * time.Millisecond):
-		// A setsid grandchild escaped the process group and kept a pipe fd open;
-		// closing our read ends releases the copy goroutines cleanly without
-		// hanging the orchestrator.
 		_ = outR.Close()
 		_ = errR.Close()
 		<-copyDone
 	}
 	_ = outR.Close()
 	_ = errR.Close()
-	durationMS := time.Since(started).Milliseconds()
 
-	// Validate that no forbidden repo-local git credential config was created
-	// inside the ephemeral workspace before cleanup wipes it.
-	if gitErr := ValidateWorkspaceGitConfig(paths.WorkDir); gitErr != nil {
-		return ExecResult{}, gitErr
+	res := CommandResult{
+		Stdout:          stdoutCap.Bytes(),
+		Stderr:          stderrCap.Bytes(),
+		OutputTruncated: budget.Truncated(),
+		FloodKilled:     budget.FloodKilled(),
 	}
-
-	stdoutStr, stdoutCut := sanitizeUTF8Bounded(stdoutCap.Bytes(), maxOutput)
-	stderrStr, stderrCut := sanitizeUTF8Bounded(stderrCap.Bytes(), maxOutput-len(stdoutStr))
-	res := ExecResult{
-		Stdout:          stdoutStr,
-		Stderr:          stderrStr,
-		OutputTruncated: budget.Truncated() || stdoutCut || stderrCut,
-		DurationMS:      durationMS,
-		SourceSHA256:    actualHash,
-	}
-
 	switch {
-	case ctx.Err() != nil:
-		res.Outcome = OutcomeCancelled
-		res.ExitCode = -1
 	case budget.FloodKilled():
-		res.Outcome = OutcomeOutputLimitExceeded
 		res.ExitCode = -1
-	case execCtx.Err() == context.DeadlineExceeded:
-		res.Outcome = OutcomeTimedOut
+		return res, nil
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		res.TimedOut = true
 		res.ExitCode = -1
+		return res, nil
+	case ctx.Err() != nil:
+		res.Cancelled = true
+		res.ExitCode = -1
+		return res, nil
 	case waitErr != nil:
 		var exitErr *exec.ExitError
 		if errors.As(waitErr, &exitErr) {
-			res.Outcome = OutcomeNonZeroExit
 			res.ExitCode = exitErr.ExitCode()
-		} else {
-			return ExecResult{}, fmt.Errorf("sandboxed tool execution failed: %w", waitErr)
+			return res, nil
 		}
+		return res, waitErr
 	default:
-		res.Outcome = OutcomeSucceeded
 		res.ExitCode = 0
+		return res, nil
 	}
-	return res, nil
 }
 
 func (r *Runner) prepareWorkspace(source string, inputJSON []byte) (WorkspacePaths, func(), error) {

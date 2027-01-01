@@ -2292,6 +2292,38 @@ abstract class TuringApi implements RemoteEgressApi {
     );
   }
 
+  Future<XToolTestRunResult> testXToolCandidate({
+    required String candidateId,
+    required String sourceSha256,
+    List<XToolTestCaseInput> testCases = const [],
+    bool allowUnisolatedSubprocess = false,
+  }) async {
+    throw const TuringApiException(
+      code: 'xtools_unsupported',
+      message: 'This client cannot run sandbox tests for custom tool candidates',
+    );
+  }
+
+  Future<List<XToolRevision>> listXToolRevisions({
+    required String candidateId,
+  }) async {
+    throw const TuringApiException(
+      code: 'xtools_unsupported',
+      message: 'This client cannot list custom tool revisions',
+    );
+  }
+
+  Future<XToolRollbackResult> rollbackXToolCandidate({
+    required String candidateId,
+    required String targetRevisionId,
+    required String expectedCurrentSourceSha256,
+  }) async {
+    throw const TuringApiException(
+      code: 'xtools_unsupported',
+      message: 'This client cannot roll back custom tool candidates',
+    );
+  }
+
   // --- PRO-001 Proactive GitHub Watches & Proposals ---
 
   /// Lists all owner-authored proactive GitHub watches plus whether server

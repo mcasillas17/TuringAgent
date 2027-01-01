@@ -2651,6 +2651,18 @@ abstract class AppLocalizations {
   /// **'Custom tool candidate deleted'**
   String get auditActionXToolCandidateDeleted;
 
+  /// No description provided for @auditActionXToolCandidateTested.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom tool sandbox tests run'**
+  String get auditActionXToolCandidateTested;
+
+  /// No description provided for @auditActionXToolCandidateRolledBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom tool rolled back'**
+  String get auditActionXToolCandidateRolledBack;
+
   /// No description provided for @auditActionXToolExecuted.
   ///
   /// In en, this message translates to:
@@ -7537,6 +7549,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hold or tap mic to speak locally'**
   String get voiceHoldHint;
+
+  /// No description provided for @xtoolRunSandboxTestsButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Run sandbox tests'**
+  String get xtoolRunSandboxTestsButton;
+
+  /// No description provided for @xtoolRevisionsButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Revisions ({count})'**
+  String xtoolRevisionsButton(int count);
+
+  /// No description provided for @xtoolTestPassBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Tests passed ({passed}/{total})'**
+  String xtoolTestPassBadge(int passed, int total);
+
+  /// No description provided for @xtoolTestFailBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Tests failed ({failed}/{total})'**
+  String xtoolTestFailBadge(int failed, int total);
+
+  /// No description provided for @xtoolTestDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Run sandbox tests: {name}'**
+  String xtoolTestDialogTitle(String name);
+
+  /// No description provided for @xtoolTestDialogSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Executes bounded fixture inputs in the configured sandbox before approval without consuming approvals. Output is redacted and bound to this exact SHA-256.'**
+  String get xtoolTestDialogSubtitle;
+
+  /// No description provided for @xtoolRevisionsDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Revisions: {name}'**
+  String xtoolRevisionsDialogTitle(String name);
+
+  /// No description provided for @xtoolRevisionsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No approved revisions recorded yet. Approve a revision to snapshot it for rollback.'**
+  String get xtoolRevisionsEmpty;
+
+  /// No description provided for @xtoolRollbackButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Roll back'**
+  String get xtoolRollbackButton;
+
+  /// No description provided for @xtoolRollbackConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Roll back {name} to revision #{revisionNumber}?'**
+  String xtoolRollbackConfirmTitle(String name, int revisionNumber);
+
+  /// No description provided for @xtoolRollbackConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Restores the approved source and settings from revision #{revisionNumber} ({shortHash}) with execution disabled by default and clears prior test passes.'**
+  String xtoolRollbackConfirmBody(int revisionNumber, String shortHash);
+
+  /// No description provided for @xtoolSandboxContainerChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Isolated container · read-only root · no network'**
+  String get xtoolSandboxContainerChip;
+
+  /// No description provided for @xtoolSandboxSubprocessChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Same-UID subprocess · ephemeral 0700 workspace'**
+  String get xtoolSandboxSubprocessChip;
 }
 
 class _AppLocalizationsDelegate

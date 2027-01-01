@@ -890,10 +890,16 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 		payload.Status = auditString(object, "status", maxAuditStatusBytes)
 	case "xtool.candidate.created", "xtool.candidate.proposed", "xtool.candidate.updated",
 		"xtool.candidate.approved", "xtool.candidate.rejected",
-		"xtool.candidate.enabled", "xtool.candidate.disabled", "xtool.candidate.deleted":
+		"xtool.candidate.enabled", "xtool.candidate.disabled", "xtool.candidate.deleted",
+		"xtool.candidate.rolled_back":
 		payload.ToolName = auditString(object, "toolName", maxAuditToolNameBytes)
 		payload.Provider = auditString(object, "runtime", maxAuditProviderBytes)
 		payload.Status = auditString(object, "status", maxAuditStatusBytes)
+	case "xtool.candidate.tested":
+		payload.ToolName = auditString(object, "toolName", maxAuditToolNameBytes)
+		payload.Provider = auditString(object, "runtime", maxAuditProviderBytes)
+		payload.Status = auditString(object, "status", maxAuditStatusBytes)
+		payload.DurationMs = auditInt64(object, "durationMs")
 	case "xtool.executed":
 		payload.ToolName = auditString(object, "toolName", maxAuditToolNameBytes)
 		payload.Provider = auditString(object, "runtime", maxAuditProviderBytes)

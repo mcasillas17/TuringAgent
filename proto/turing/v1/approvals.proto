@@ -73,6 +73,8 @@ message XToolExecutionPreview {
   repeated string declared_env = 8;
   bool network_disabled = 9;
   bool ephemeral_workspace = 10;
+  // Active sandbox backend ("subprocess" or "container").
+  string sandbox_mode = 11;
 }
 
 message FileMutationPreview {

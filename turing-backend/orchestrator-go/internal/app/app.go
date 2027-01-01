@@ -486,10 +486,12 @@ func New(cfg config.Config) (*App, error) {
 			xtoolsWorkspaceRoot = filepath.Join(filepath.Dir(absDB), "xtools-workspaces")
 		}
 	}
-	xtoolsRunner, err := xtoolrt.NewRunner(xtoolrt.RunnerConfig{
+	xtoolsRunner, err := xtoolrt.NewSandboxRunner(xtoolrt.RunnerConfig{
 		WorkspaceRoot:  xtoolsWorkspaceRoot,
 		MaxTimeoutMS:   cfg.XToolsTimeoutMS,
 		MaxOutputBytes: cfg.XToolsMaxOutputBytes,
+		SandboxMode:    cfg.XToolsSandboxMode,
+		Container:      cfg.XToolsContainer,
 	})
 	if err != nil {
 		closeDB()
@@ -502,7 +504,13 @@ func New(cfg config.Config) (*App, error) {
 	xtoolService.SetApprovalEnforcer(approvalService)
 	xtoolService.SetRegistryChangeNotifier(runtimeService)
 	xtoolService.SetAttentionHints(eventBus)
-	approvalService.SetXToolPreviewConfig(xtoolService.RuntimeEnabled, xtoolsRunner.NetworkIsolated, xtoolsRunner.MaxTimeoutMS(), xtoolsRunner.MaxOutputBytes())
+	approvalService.SetXToolPreviewConfig(
+		xtoolService.RuntimeEnabled,
+		xtoolsRunner.NetworkIsolated,
+		func() string { return string(xtoolsRunner.SandboxMode()) },
+		xtoolsRunner.MaxTimeoutMS(),
+		xtoolsRunner.MaxOutputBytes(),
+	)
 	inboundMCPService := inboundmcpsvc.New(repo, memoryVault, eventBus, runtimeService, integrationSealer, auditService, inboundmcpsvc.Options{
 		LocalModel:               cfg.LocalModel,
 		AllowedOrigins:           cfg.MCPServerAllowedOrigins,

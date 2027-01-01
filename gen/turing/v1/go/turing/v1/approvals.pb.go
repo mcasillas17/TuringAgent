@@ -450,8 +450,10 @@ type XToolExecutionPreview struct {
 	DeclaredEnv        []string               `protobuf:"bytes,8,rep,name=declared_env,json=declaredEnv,proto3" json:"declared_env,omitempty"`
 	NetworkDisabled    bool                   `protobuf:"varint,9,opt,name=network_disabled,json=networkDisabled,proto3" json:"network_disabled,omitempty"`
 	EphemeralWorkspace bool                   `protobuf:"varint,10,opt,name=ephemeral_workspace,json=ephemeralWorkspace,proto3" json:"ephemeral_workspace,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Active sandbox backend ("subprocess" or "container").
+	SandboxMode   string `protobuf:"bytes,11,opt,name=sandbox_mode,json=sandboxMode,proto3" json:"sandbox_mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *XToolExecutionPreview) Reset() {
@@ -552,6 +554,13 @@ func (x *XToolExecutionPreview) GetEphemeralWorkspace() bool {
 		return x.EphemeralWorkspace
 	}
 	return false
+}
+
+func (x *XToolExecutionPreview) GetSandboxMode() string {
+	if x != nil {
+		return x.SandboxMode
+	}
+	return ""
 }
 
 type FileMutationPreview struct {
@@ -1278,7 +1287,7 @@ const file_turing_v1_approvals_proto_rawDesc = "" +
 	"\vcan_approve\x18\x0e \x01(\bR\n" +
 	"canApprove\x12\x19\n" +
 	"\bcan_deny\x18\x0f \x01(\bR\acanDeny\x12E\n" +
-	"\rxtool_preview\x18\x10 \x01(\v2 .turing.v1.XToolExecutionPreviewR\fxtoolPreview\"\x90\x03\n" +
+	"\rxtool_preview\x18\x10 \x01(\v2 .turing.v1.XToolExecutionPreviewR\fxtoolPreview\"\xb3\x03\n" +
 	"\x15XToolExecutionPreview\x12!\n" +
 	"\fcandidate_id\x18\x01 \x01(\tR\vcandidateId\x12\x1b\n" +
 	"\ttool_name\x18\x02 \x01(\tR\btoolName\x12\x18\n" +
@@ -1291,7 +1300,8 @@ const file_turing_v1_approvals_proto_rawDesc = "" +
 	"\fdeclared_env\x18\b \x03(\tR\vdeclaredEnv\x12)\n" +
 	"\x10network_disabled\x18\t \x01(\bR\x0fnetworkDisabled\x12/\n" +
 	"\x13ephemeral_workspace\x18\n" +
-	" \x01(\bR\x12ephemeralWorkspace\"\xc3\x02\n" +
+	" \x01(\bR\x12ephemeralWorkspace\x12!\n" +
+	"\fsandbox_mode\x18\v \x01(\tR\vsandboxMode\"\xc3\x02\n" +
 	"\x13FileMutationPreview\x12!\n" +
 	"\flogical_path\x18\x01 \x01(\tR\vlogicalPath\x12#\n" +
 	"\rphysical_path\x18\x02 \x01(\tR\fphysicalPath\x12\x1c\n" +

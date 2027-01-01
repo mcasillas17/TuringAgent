@@ -685,6 +685,8 @@
   "auditActionXToolCandidateEnabled": "Custom tool enabled",
   "auditActionXToolCandidateDisabled": "Custom tool disabled",
   "auditActionXToolCandidateDeleted": "Custom tool candidate deleted",
+  "auditActionXToolCandidateTested": "Custom tool sandbox tests run",
+  "auditActionXToolCandidateRolledBack": "Custom tool rolled back",
   "auditActionXToolExecuted": "Custom tool executed",
   "auditActionSkillCatalogStaged": "Curated skill staged",
   "auditActionSkillProposalCreated": "Skill proposal created",
@@ -2432,5 +2434,79 @@
   },
   "voiceReadAloudTooltip": "Read aloud",
   "voiceStopReadingTooltip": "Stop reading",
-  "voiceHoldHint": "Hold or tap mic to speak locally"
+  "voiceHoldHint": "Hold or tap mic to speak locally",
+  "xtoolRunSandboxTestsButton": "Run sandbox tests",
+  "xtoolRevisionsButton": "Revisions ({count})",
+  "@xtoolRevisionsButton": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "xtoolTestPassBadge": "Tests passed ({passed}/{total})",
+  "@xtoolTestPassBadge": {
+    "placeholders": {
+      "passed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "xtoolTestFailBadge": "Tests failed ({failed}/{total})",
+  "@xtoolTestFailBadge": {
+    "placeholders": {
+      "failed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "xtoolTestDialogTitle": "Run sandbox tests: {name}",
+  "@xtoolTestDialogTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "xtoolTestDialogSubtitle": "Executes bounded fixture inputs in the configured sandbox before approval without consuming approvals. Output is redacted and bound to this exact SHA-256.",
+  "xtoolRevisionsDialogTitle": "Revisions: {name}",
+  "@xtoolRevisionsDialogTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "xtoolRevisionsEmpty": "No approved revisions recorded yet. Approve a revision to snapshot it for rollback.",
+  "xtoolRollbackButton": "Roll back",
+  "xtoolRollbackConfirmTitle": "Roll back {name} to revision #{revisionNumber}?",
+  "@xtoolRollbackConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "revisionNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "xtoolRollbackConfirmBody": "Restores the approved source and settings from revision #{revisionNumber} ({shortHash}) with execution disabled by default and clears prior test passes.",
+  "@xtoolRollbackConfirmBody": {
+    "placeholders": {
+      "revisionNumber": {
+        "type": "int"
+      },
+      "shortHash": {
+        "type": "String"
+      }
+    }
+  },
+  "xtoolSandboxContainerChip": "Isolated container · read-only root · no network",
+  "xtoolSandboxSubprocessChip": "Same-UID subprocess · ephemeral 0700 workspace"
 }

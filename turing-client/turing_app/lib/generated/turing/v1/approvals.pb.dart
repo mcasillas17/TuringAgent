@@ -451,6 +451,7 @@ class XToolExecutionPreview extends $pb.GeneratedMessage {
     $core.Iterable<$core.String>? declaredEnv,
     $core.bool? networkDisabled,
     $core.bool? ephemeralWorkspace,
+    $core.String? sandboxMode,
   }) {
     final result = XToolExecutionPreview._();
     if (candidateId != null) result.candidateId = candidateId;
@@ -465,6 +466,7 @@ class XToolExecutionPreview extends $pb.GeneratedMessage {
     if (networkDisabled != null) result.networkDisabled = networkDisabled;
     if (ephemeralWorkspace != null)
       result.ephemeralWorkspace = ephemeralWorkspace;
+    if (sandboxMode != null) result.sandboxMode = sandboxMode;
     return result;
   }
 
@@ -491,6 +493,7 @@ class XToolExecutionPreview extends $pb.GeneratedMessage {
     ..pPS(8, _omitFieldNames ? '' : 'declaredEnv')
     ..aOB(9, _omitFieldNames ? '' : 'networkDisabled')
     ..aOB(10, _omitFieldNames ? '' : 'ephemeralWorkspace')
+    ..aOS(11, _omitFieldNames ? '' : 'sandboxMode')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -600,6 +603,16 @@ class XToolExecutionPreview extends $pb.GeneratedMessage {
   $core.bool hasEphemeralWorkspace() => $_has(9);
   @$pb.TagNumber(10)
   void clearEphemeralWorkspace() => $_clearField(10);
+
+  /// Active sandbox backend ("subprocess" or "container").
+  @$pb.TagNumber(11)
+  $core.String get sandboxMode => $_getSZ(10);
+  @$pb.TagNumber(11)
+  set sandboxMode($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasSandboxMode() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearSandboxMode() => $_clearField(11);
 }
 
 class FileMutationPreview extends $pb.GeneratedMessage {

@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"time"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
@@ -200,6 +201,7 @@ func sameXToolPreview(a, b *turingv1.XToolExecutionPreview) bool {
 		a.MaxOutputBytes == b.MaxOutputBytes &&
 		a.NetworkDisabled == b.NetworkDisabled &&
 		a.EphemeralWorkspace == b.EphemeralWorkspace &&
+		a.SandboxMode == b.SandboxMode &&
 		slices.Equal(a.DeclaredEnv, b.DeclaredEnv)
 }
 
@@ -312,6 +314,12 @@ func (s *Server) prepareXToolPreview(ctx context.Context, a repository.ApprovalR
 	if err != nil {
 		return approvalpreview.Snapshot{State: turingv1.ApprovalPreviewState_APPROVAL_PREVIEW_STATE_UNAVAILABLE, ArgumentsJSON: "{}"}, nil
 	}
+	sandboxMode := string(xtools.SandboxModeSubprocess)
+	if s.xtoolSandboxMode != nil {
+		if m := strings.TrimSpace(s.xtoolSandboxMode()); m != "" {
+			sandboxMode = m
+		}
+	}
 	return approvalpreview.Snapshot{
 		State:         turingv1.ApprovalPreviewState_APPROVAL_PREVIEW_STATE_READY,
 		ArgumentsJSON: safeArgsJSON,
@@ -326,6 +334,7 @@ func (s *Server) prepareXToolPreview(ctx context.Context, a repository.ApprovalR
 			DeclaredEnv:        append([]string{}, candidate.DeclaredEnv...),
 			NetworkDisabled:    s.xtoolNetworkIsolated != nil && s.xtoolNetworkIsolated(),
 			EphemeralWorkspace: true,
+			SandboxMode:        sandboxMode,
 		},
 	}, nil
 }

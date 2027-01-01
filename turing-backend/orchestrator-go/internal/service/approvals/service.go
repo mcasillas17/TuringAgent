@@ -40,6 +40,7 @@ type Server struct {
 	previewBaseURL       string
 	xtoolEnabled         func() bool
 	xtoolNetworkIsolated func() bool
+	xtoolSandboxMode     func() string
 	xtoolMaxTimeoutMS    int
 	xtoolMaxOutputBytes  int
 }
@@ -173,9 +174,10 @@ func (s *Server) SetRunControl(runControl RunControl) {
 // verified network-isolation status, and ceiling bounds so TUR-021 approval
 // previews disclose honest sandbox boundaries and fail closed while
 // TURING_XTOOLS_ENABLED is off.
-func (s *Server) SetXToolPreviewConfig(enabled func() bool, networkIsolated func() bool, maxTimeoutMS, maxOutputBytes int) {
+func (s *Server) SetXToolPreviewConfig(enabled func() bool, networkIsolated func() bool, sandboxMode func() string, maxTimeoutMS, maxOutputBytes int) {
 	s.xtoolEnabled = enabled
 	s.xtoolNetworkIsolated = networkIsolated
+	s.xtoolSandboxMode = sandboxMode
 	s.xtoolMaxTimeoutMS = maxTimeoutMS
 	s.xtoolMaxOutputBytes = maxOutputBytes
 }
@@ -205,6 +207,20 @@ func (s *Server) ConsumeApprovalForXTool(
 		snapshot.XTool.ToolName != toolName ||
 		!xtools.EqualSHA256(snapshot.XTool.SourceSha256, expectedSourceSHA256) {
 		return status.Error(codes.FailedPrecondition, "custom executable tool approval preview does not match current tool revision")
+	}
+	currentNetIso := s.xtoolNetworkIsolated != nil && s.xtoolNetworkIsolated()
+	currentSandboxMode := string(xtools.SandboxModeSubprocess)
+	if s.xtoolSandboxMode != nil {
+		if m := strings.TrimSpace(s.xtoolSandboxMode()); m != "" {
+			currentSandboxMode = m
+		}
+	}
+	snapshotMode := strings.TrimSpace(snapshot.XTool.SandboxMode)
+	if snapshotMode == "" {
+		snapshotMode = string(xtools.SandboxModeSubprocess)
+	}
+	if snapshot.XTool.NetworkDisabled != currentNetIso || snapshotMode != currentSandboxMode {
+		return status.Error(codes.FailedPrecondition, "custom executable tool approval preview no longer matches active sandbox isolation mode")
 	}
 	return s.ConsumeApprovalForThirdParty(ctx, approvalID, runID, repository.XToolServerName, "", toolName, args)
 }

@@ -161,6 +161,9 @@ class GrpcMappers {
               declaredEnv: List.unmodifiable(xtool.declaredEnv),
               networkDisabled: xtool.networkDisabled,
               ephemeralWorkspace: xtool.ephemeralWorkspace,
+              sandboxMode: xtool.sandboxMode.isNotEmpty
+                  ? xtool.sandboxMode
+                  : (xtool.networkDisabled ? 'container' : 'subprocess'),
             ),
     );
   }
@@ -3047,6 +3050,105 @@ class GrpcMappers {
       sourceDiff: c.sourceDiff,
       createdAt: c.hasCreatedAt() ? _validatedTimestamp(c.createdAt) : null,
       updatedAt: c.hasUpdatedAt() ? _validatedTimestamp(c.updatedAt) : null,
+      lastTestSummary: c.hasLastTestSummary()
+          ? xtoolTestSummaryToModel(c.lastTestSummary)
+          : null,
+      revisionCount: c.revisionCount,
+    );
+  }
+
+  static model_xtool.XToolTestSummary xtoolTestSummaryToModel(
+    xtoolpb.XToolTestSummary s,
+  ) {
+    return model_xtool.XToolTestSummary(
+      sourceSha256: s.sourceSha256,
+      passed: s.passed,
+      passedCount: s.passedCount,
+      failedCount: s.failedCount,
+      exitCode: s.exitCode,
+      durationMs: s.durationMs.toInt(),
+      outputPreview: s.outputPreview,
+      sandboxMode: s.sandboxMode.isNotEmpty ? s.sandboxMode : 'subprocess',
+      networkIsolated: s.networkIsolated,
+      testedAt: s.hasTestedAt() ? _validatedTimestamp(s.testedAt) : null,
+    );
+  }
+
+  static model_xtool.XToolTestRunResult xtoolTestRunResultToModel(
+    xtoolpb.TestXToolCandidateResponse response,
+  ) {
+    return model_xtool.XToolTestRunResult(
+      candidate: toolCandidateToModel(response.candidate),
+      summary: response.hasSummary()
+          ? xtoolTestSummaryToModel(response.summary)
+          : null,
+      results: List.unmodifiable(
+        response.results.map(
+          (r) => model_xtool.XToolTestCaseResult(
+            name: r.name,
+            passed: r.passed,
+            outcome: r.outcome,
+            exitCode: r.exitCode,
+            durationMs: r.durationMs.toInt(),
+            stdoutPreview: r.stdoutPreview,
+            stderrPreview: r.stderrPreview,
+            outputTruncated: r.outputTruncated,
+            failureReason: r.failureReason,
+          ),
+        ),
+      ),
+    );
+  }
+
+  static model_xtool.XToolRevision xtoolRevisionToModel(
+    xtoolpb.XToolRevision r,
+  ) {
+    return model_xtool.XToolRevision(
+      revisionId: r.revisionId,
+      candidateId: r.candidateId,
+      revisionNumber: r.revisionNumber,
+      sourceSha256: r.sourceSha256,
+      manifestJson: r.manifestJson,
+      displayName: r.displayName,
+      description: r.description,
+      runtime: xtoolRuntimeToModel(r.runtime),
+      inputSchemaJson: r.inputSchemaJson,
+      sourceCode: r.sourceCode,
+      declaredEnv: List.unmodifiable(r.declaredEnv),
+      timeoutMs: r.timeoutMs,
+      maxOutputBytes: r.maxOutputBytes,
+      scanFindings: List.unmodifiable(
+        r.scanFindings.map(
+          (f) => model_xtool.XToolScanFinding(
+            severity: switch (f.severity) {
+              xtoolpb.XToolScanSeverity.XTOOL_SCAN_SEVERITY_HIGH =>
+                model_xtool.XToolScanSeverity.high,
+              xtoolpb.XToolScanSeverity.XTOOL_SCAN_SEVERITY_WARNING =>
+                model_xtool.XToolScanSeverity.warning,
+              xtoolpb.XToolScanSeverity.XTOOL_SCAN_SEVERITY_INFO =>
+                model_xtool.XToolScanSeverity.info,
+              _ => model_xtool.XToolScanSeverity.unknown,
+            },
+            code: f.code,
+            line: f.line,
+            message: f.message,
+          ),
+        ),
+      ),
+      action: r.action,
+      actorType: r.actorType,
+      actorId: r.actorId,
+      rolledBackFromRevisionId: r.rolledBackFromRevisionId,
+      createdAt: r.hasCreatedAt() ? _validatedTimestamp(r.createdAt) : null,
+    );
+  }
+
+  static model_xtool.XToolRollbackResult xtoolRollbackResultToModel(
+    xtoolpb.RollbackXToolCandidateResponse response,
+  ) {
+    return model_xtool.XToolRollbackResult(
+      candidate: toolCandidateToModel(response.candidate),
+      appliedRevision: xtoolRevisionToModel(response.appliedRevision),
     );
   }
 
@@ -3060,6 +3162,10 @@ class GrpcMappers {
       runtimeEnabled: response.runtimeEnabled,
       maxTimeoutMs: response.maxTimeoutMs,
       maxOutputBytes: response.maxOutputBytes,
+      sandboxMode: response.sandboxMode.isNotEmpty
+          ? response.sandboxMode
+          : 'subprocess',
+      networkIsolated: response.networkIsolated,
     );
   }
 

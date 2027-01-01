@@ -1526,6 +1526,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Custom tool candidate deleted';
 
   @override
+  String get auditActionXToolCandidateTested => 'Custom tool sandbox tests run';
+
+  @override
+  String get auditActionXToolCandidateRolledBack => 'Custom tool rolled back';
+
+  @override
   String get auditActionXToolExecuted => 'Custom tool executed';
 
   @override
@@ -4487,4 +4493,61 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get voiceHoldHint => 'Hold or tap mic to speak locally';
+
+  @override
+  String get xtoolRunSandboxTestsButton => 'Run sandbox tests';
+
+  @override
+  String xtoolRevisionsButton(int count) {
+    return 'Revisions ($count)';
+  }
+
+  @override
+  String xtoolTestPassBadge(int passed, int total) {
+    return 'Tests passed ($passed/$total)';
+  }
+
+  @override
+  String xtoolTestFailBadge(int failed, int total) {
+    return 'Tests failed ($failed/$total)';
+  }
+
+  @override
+  String xtoolTestDialogTitle(String name) {
+    return 'Run sandbox tests: $name';
+  }
+
+  @override
+  String get xtoolTestDialogSubtitle =>
+      'Executes bounded fixture inputs in the configured sandbox before approval without consuming approvals. Output is redacted and bound to this exact SHA-256.';
+
+  @override
+  String xtoolRevisionsDialogTitle(String name) {
+    return 'Revisions: $name';
+  }
+
+  @override
+  String get xtoolRevisionsEmpty =>
+      'No approved revisions recorded yet. Approve a revision to snapshot it for rollback.';
+
+  @override
+  String get xtoolRollbackButton => 'Roll back';
+
+  @override
+  String xtoolRollbackConfirmTitle(String name, int revisionNumber) {
+    return 'Roll back $name to revision #$revisionNumber?';
+  }
+
+  @override
+  String xtoolRollbackConfirmBody(int revisionNumber, String shortHash) {
+    return 'Restores the approved source and settings from revision #$revisionNumber ($shortHash) with execution disabled by default and clears prior test passes.';
+  }
+
+  @override
+  String get xtoolSandboxContainerChip =>
+      'Isolated container · read-only root · no network';
+
+  @override
+  String get xtoolSandboxSubprocessChip =>
+      'Same-UID subprocess · ephemeral 0700 workspace';
 }

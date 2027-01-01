@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../../models/xtool.dart';
 import '../../networking/api_client.dart';
 import '../approvals/approval_card.dart';
@@ -35,6 +36,14 @@ class _CustomToolsSectionState extends State<CustomToolsSection> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant CustomToolsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.apiClient != widget.apiClient) {
+      _load();
+    }
   }
 
   Future<void> _load() async {
@@ -188,6 +197,36 @@ class _CustomToolsSectionState extends State<CustomToolsSection> {
     );
   }
 
+  Future<void> _openSandboxTests(ToolCandidate candidate) async {
+    if (_locked) return;
+    final ran = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _ToolCandidateTestDialog(
+        apiClient: widget.apiClient,
+        candidate: candidate,
+        networkIsolated: _catalog?.networkIsolated ?? false,
+      ),
+    );
+    if (ran == true && mounted) {
+      await _load();
+    }
+  }
+
+  Future<void> _openRevisions(ToolCandidate candidate) async {
+    if (_locked) return;
+    final rolledBack = await showDialog<bool>(
+      context: context,
+      builder: (_) => _ToolCandidateRevisionsDialog(
+        apiClient: widget.apiClient,
+        candidate: candidate,
+      ),
+    );
+    if (rolledBack == true && mounted) {
+      await _load();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_unsupported) return const SizedBox.shrink();
@@ -264,8 +303,8 @@ class _CustomToolsSectionState extends State<CustomToolsSection> {
                 Expanded(
                   child: Text(
                     catalog.runtimeEnabled
-                        ? 'Sandboxed runtime enabled (ceilings: ${catalog.maxTimeoutMs} ms timeout, ${catalog.maxOutputBytes} B output, F7 scrubbed env, zero Docker socket).'
-                        : 'Sandboxed runtime is disabled by default (TURING_XTOOLS_ENABLED=false). You can review and stage candidates here, but none can run until enabled on the orchestrator.',
+                        ? 'Sandboxed runtime enabled (${catalog.sandboxMode} backend, ${catalog.networkIsolated ? "network isolated" : "shared container network"}, ceilings: ${catalog.maxTimeoutMs} ms timeout, ${catalog.maxOutputBytes} B output, F7 scrubbed env, zero Docker socket).'
+                        : 'Sandboxed runtime is disabled by default (TURING_XTOOLS_ENABLED=false; backend: ${catalog.sandboxMode}). You can review and stage candidates here, but none can run until enabled on the orchestrator.',
                     style: TextStyle(fontSize: 12.5, color: palette.textMuted),
                   ),
                 ),
@@ -315,7 +354,10 @@ class _CustomToolsSectionState extends State<CustomToolsSection> {
           for (final candidate in catalog.candidates) ...[
             _ToolCandidateCard(
               candidate: candidate,
+              runtimeEnabled: catalog.runtimeEnabled,
               busy: _locked,
+              onRunTests: () => _openSandboxTests(candidate),
+              onOpenRevisions: () => _openRevisions(candidate),
               onApprove: () => _runMutation(
                 () => widget.apiClient.approveToolCandidate(
                   candidateId: candidate.candidateId,
@@ -343,7 +385,10 @@ class _CustomToolsSectionState extends State<CustomToolsSection> {
 class _ToolCandidateCard extends StatelessWidget {
   const _ToolCandidateCard({
     required this.candidate,
+    required this.runtimeEnabled,
     required this.busy,
+    required this.onRunTests,
+    required this.onOpenRevisions,
     required this.onApprove,
     required this.onReject,
     required this.onToggleEnabled,
@@ -352,7 +397,10 @@ class _ToolCandidateCard extends StatelessWidget {
   });
 
   final ToolCandidate candidate;
+  final bool runtimeEnabled;
   final bool busy;
+  final VoidCallback onRunTests;
+  final VoidCallback onOpenRevisions;
   final VoidCallback onApprove;
   final VoidCallback onReject;
   final ValueChanged<bool> onToggleEnabled;
@@ -361,6 +409,7 @@ class _ToolCandidateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final palette = AppColors.of(context);
     final monoStyle = TextStyle(
       fontFamily: 'Menlo',
@@ -477,8 +526,73 @@ class _ToolCandidateCard extends StatelessWidget {
                       : 'Env: ${candidate.declaredEnv.join(", ")}',
                   color: palette.textMuted,
                 ),
+                if (candidate.hasCurrentTestSummary) ...[
+                  _StatusPill(
+                    label: candidate.lastTestSummary!.passed
+                        ? l10n.xtoolTestPassBadge(
+                            candidate.lastTestSummary!.passedCount,
+                            candidate.lastTestSummary!.passedCount +
+                                candidate.lastTestSummary!.failedCount,
+                          )
+                        : l10n.xtoolTestFailBadge(
+                            candidate.lastTestSummary!.failedCount,
+                            candidate.lastTestSummary!.passedCount +
+                                candidate.lastTestSummary!.failedCount,
+                          ),
+                    color: candidate.lastTestSummary!.passed
+                        ? palette.success
+                        : palette.danger,
+                  ),
+                ],
               ],
             ),
+            if (candidate.hasCurrentTestSummary) ...[
+              const SizedBox(height: 10),
+              Container(
+                key: Key('xtoolTestSummary_${candidate.candidateId}'),
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: palette.background,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color:
+                        (candidate.lastTestSummary!.passed
+                                ? palette.success
+                                : palette.danger)
+                            .withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Sandbox test summary · ${candidate.lastTestSummary!.sandboxMode} · '
+                      '${candidate.lastTestSummary!.networkIsolated ? "no network" : "shared network"} · '
+                      'exit ${candidate.lastTestSummary!.exitCode} · '
+                      '${candidate.lastTestSummary!.durationMs} ms',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: candidate.lastTestSummary!.passed
+                            ? palette.success
+                            : palette.danger,
+                      ),
+                    ),
+                    if (candidate
+                        .lastTestSummary!
+                        .outputPreview
+                        .isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      SelectableText(
+                        candidate.lastTestSummary!.outputPreview,
+                        style: monoStyle.copyWith(fontSize: 11.5),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
             if (candidate.scanFindings.isNotEmpty) ...[
               const SizedBox(height: 10),
               Container(
@@ -609,6 +723,18 @@ class _ToolCandidateCard extends StatelessWidget {
                     onPressed: busy ? null : onReject,
                     child: const Text('Reject'),
                   ),
+                OutlinedButton.icon(
+                  key: Key('xtoolTestButton_${candidate.candidateId}'),
+                  onPressed: (busy || !runtimeEnabled) ? null : onRunTests,
+                  icon: const Icon(Icons.play_arrow_outlined, size: 16),
+                  label: Text(l10n.xtoolRunSandboxTestsButton),
+                ),
+                OutlinedButton.icon(
+                  key: Key('xtoolRevisionsButton_${candidate.candidateId}'),
+                  onPressed: busy ? null : onOpenRevisions,
+                  icon: const Icon(Icons.history, size: 16),
+                  label: Text(l10n.xtoolRevisionsButton(candidate.revisionCount)),
+                ),
                 TextButton(
                   key: Key('xtoolEditButton_${candidate.candidateId}'),
                   onPressed: busy ? null : onEdit,
@@ -943,6 +1069,549 @@ class _ToolCandidateEditorDialogState
           key: const Key('xtoolEditorSaveButton'),
           onPressed: _saving ? null : _submit,
           child: Text(_saving ? 'Saving…' : 'Stage draft'),
+        ),
+      ],
+    );
+  }
+}
+
+class _ToolCandidateTestDialog extends StatefulWidget {
+  const _ToolCandidateTestDialog({
+    required this.apiClient,
+    required this.candidate,
+    required this.networkIsolated,
+  });
+
+  final TuringApi apiClient;
+  final ToolCandidate candidate;
+  final bool networkIsolated;
+
+  @override
+  State<_ToolCandidateTestDialog> createState() =>
+      _ToolCandidateTestDialogState();
+}
+
+class _ToolCandidateTestDialogState extends State<_ToolCandidateTestDialog> {
+  final TextEditingController _nameController = TextEditingController(
+    text: 'smoke',
+  );
+  final TextEditingController _inputController = TextEditingController(
+    text: '{}',
+  );
+  final TextEditingController _exitCodeController = TextEditingController(
+    text: '0',
+  );
+  final TextEditingController _stdoutContainsController =
+      TextEditingController();
+  bool _running = false;
+  bool _ranAtLeastOnce = false;
+  bool _subprocessAcknowledged = false;
+  String? _error;
+  XToolTestRunResult? _result;
+
+  bool get _canRun =>
+      !_running && (widget.networkIsolated || _subprocessAcknowledged);
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _inputController.dispose();
+    _exitCodeController.dispose();
+    _stdoutContainsController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run() async {
+    final expectedExit = int.tryParse(_exitCodeController.text.trim());
+    if (expectedExit == null || expectedExit < 0 || expectedExit > 255) {
+      setState(
+        () => _error = 'Expected exit code must be an integer between 0 and 255.',
+      );
+      return;
+    }
+    setState(() {
+      _running = true;
+      _error = null;
+    });
+    try {
+      final res = await widget.apiClient.testXToolCandidate(
+        candidateId: widget.candidate.candidateId,
+        sourceSha256: widget.candidate.sourceSha256,
+        allowUnisolatedSubprocess:
+            !widget.networkIsolated && _subprocessAcknowledged,
+        testCases: [
+          XToolTestCaseInput(
+            name: _nameController.text.trim().isEmpty
+                ? 'smoke'
+                : _nameController.text.trim(),
+            inputJson: _inputController.text.trim().isEmpty
+                ? '{}'
+                : _inputController.text.trim(),
+            expectedExitCode: expectedExit,
+            expectedStdoutContains: _stdoutContainsController.text,
+          ),
+        ],
+      );
+      if (!mounted) return;
+      setState(() {
+        _result = res;
+        _ranAtLeastOnce = true;
+        _running = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = '$error';
+        _running = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final palette = AppColors.of(context);
+    final monoStyle = TextStyle(
+      fontFamily: 'Menlo',
+      fontFamilyFallback: const ['monospace'],
+      fontSize: 12,
+      height: 1.4,
+      color: palette.text,
+    );
+    final summary = _result?.summary;
+    return AlertDialog(
+      key: const Key('xtoolTestDialog'),
+      title: Text(l10n.xtoolTestDialogTitle(widget.candidate.label)),
+      content: SizedBox(
+        width: 560,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                l10n.xtoolTestDialogSubtitle,
+                style: TextStyle(fontSize: 12.5, color: palette.textMuted),
+              ),
+              if (!widget.networkIsolated) ...[
+                const SizedBox(height: 8),
+                Container(
+                  key: const Key('xtoolSubprocessWarningBanner'),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: palette.background,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: palette.warning.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Unisolated subprocess backend (shared network & same UID). '
+                        'Only run code you have personally reviewed.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: palette.warning,
+                        ),
+                      ),
+                      Material(
+                        type: MaterialType.transparency,
+                        child: CheckboxListTile(
+                          key: const Key('xtoolSubprocessAckCheckbox'),
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          value: _subprocessAcknowledged,
+                          onChanged: _running
+                              ? null
+                              : (checked) => setState(
+                                  () => _subprocessAcknowledged =
+                                      checked ?? false,
+                                ),
+                          title: Text(
+                            'I have reviewed this code and accept running it in the unisolated subprocess.',
+                            style: TextStyle(fontSize: 12, color: palette.text),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 8),
+              SelectableText(
+                'SHA-256: ${widget.candidate.sourceSha256}',
+                style: monoStyle.copyWith(
+                  fontSize: 11.5,
+                  color: palette.textMuted,
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                key: const Key('xtoolTestCaseNameField'),
+                controller: _nameController,
+                decoration: const InputDecoration(
+                  labelText: 'Fixture name',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                key: const Key('xtoolTestInputJsonField'),
+                controller: _inputController,
+                maxLines: 3,
+                style: monoStyle,
+                decoration: const InputDecoration(
+                  labelText: 'Fixture input JSON',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: const Key('xtoolTestExpectedExitField'),
+                      controller: _exitCodeController,
+                      decoration: const InputDecoration(
+                        labelText: 'Expected exit code',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: TextField(
+                      key: const Key('xtoolTestExpectedStdoutField'),
+                      controller: _stdoutContainsController,
+                      decoration: const InputDecoration(
+                        labelText: 'Expected stdout substring (optional)',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _error!,
+                  style: TextStyle(color: palette.danger, fontSize: 12.5),
+                ),
+              ],
+              if (summary != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  key: const Key('xtoolTestDialogResult'),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: palette.background,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: summary.passed ? palette.success : palette.danger,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        summary.passed
+                            ? l10n.xtoolTestPassBadge(
+                                summary.passedCount,
+                                summary.passedCount + summary.failedCount,
+                              )
+                            : l10n.xtoolTestFailBadge(
+                                summary.failedCount,
+                                summary.passedCount + summary.failedCount,
+                              ),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: summary.passed
+                              ? palette.success
+                              : palette.danger,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${summary.sandboxMode} · ${summary.networkIsolated ? "no network" : "shared network"} · exit ${summary.exitCode} · ${summary.durationMs} ms',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: palette.textMuted,
+                        ),
+                      ),
+                      if (summary.outputPreview.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        SelectableText(
+                          summary.outputPreview,
+                          style: monoStyle,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          key: const Key('xtoolTestCloseButton'),
+          onPressed: _running
+              ? null
+              : () => Navigator.of(context).pop(_ranAtLeastOnce),
+          child: const Text('Close'),
+        ),
+        FilledButton(
+          key: const Key('xtoolTestRunButton'),
+          onPressed: _canRun ? _run : null,
+          child: Text(_running ? 'Running…' : l10n.xtoolRunSandboxTestsButton),
+        ),
+      ],
+    );
+  }
+}
+
+class _ToolCandidateRevisionsDialog extends StatefulWidget {
+  const _ToolCandidateRevisionsDialog({
+    required this.apiClient,
+    required this.candidate,
+  });
+
+  final TuringApi apiClient;
+  final ToolCandidate candidate;
+
+  @override
+  State<_ToolCandidateRevisionsDialog> createState() =>
+      _ToolCandidateRevisionsDialogState();
+}
+
+class _ToolCandidateRevisionsDialogState
+    extends State<_ToolCandidateRevisionsDialog> {
+  List<XToolRevision>? _revisions;
+  String? _error;
+  bool _loading = true;
+  bool _rollingBack = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final revs = await widget.apiClient.listXToolRevisions(
+        candidateId: widget.candidate.candidateId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _revisions = revs;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = '$error';
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _rollback(XToolRevision rev) async {
+    if (_rollingBack) return;
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          l10n.xtoolRollbackConfirmTitle(
+            widget.candidate.label,
+            rev.revisionNumber,
+          ),
+        ),
+        content: Text(
+          l10n.xtoolRollbackConfirmBody(rev.revisionNumber, rev.shortHash),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('xtoolConfirmRollbackButton'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.xtoolRollbackButton),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      _rollingBack = true;
+      _error = null;
+    });
+    try {
+      await widget.apiClient.rollbackXToolCandidate(
+        candidateId: widget.candidate.candidateId,
+        targetRevisionId: rev.revisionId,
+        expectedCurrentSourceSha256: widget.candidate.sourceSha256,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = '$error';
+        _rollingBack = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final palette = AppColors.of(context);
+    final monoStyle = TextStyle(
+      fontFamily: 'Menlo',
+      fontFamilyFallback: const ['monospace'],
+      fontSize: 11.5,
+      color: palette.textMuted,
+    );
+    final revisions = _revisions;
+    return AlertDialog(
+      key: const Key('xtoolRevisionsDialog'),
+      title: Text(l10n.xtoolRevisionsDialogTitle(widget.candidate.label)),
+      content: SizedBox(
+        width: 560,
+        child: _loading
+            ? const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              )
+            : SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_error != null) ...[
+                      Text(
+                        _error!,
+                        style: TextStyle(color: palette.danger, fontSize: 12.5),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (revisions == null || revisions.isEmpty)
+                      Text(
+                        l10n.xtoolRevisionsEmpty,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: palette.textMuted,
+                        ),
+                      )
+                    else
+                      for (var i = 0; i < revisions.length; i++) ...[
+                        Builder(
+                          builder: (context) {
+                            final rev = revisions[i];
+                            final isCurrent =
+                                i == 0 &&
+                                widget.candidate.isApprovedAtCurrentRevision &&
+                                rev.sourceSha256 ==
+                                    widget.candidate.sourceSha256;
+                            return Container(
+                              key: Key('xtoolRevisionRow_${rev.revisionId}'),
+                              margin: const EdgeInsets.only(bottom: 8),
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: palette.background,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: palette.border),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Wrap(
+                                          spacing: 6,
+                                          runSpacing: 4,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
+                                          children: [
+                                            Text(
+                                              'Revision #${rev.revisionNumber}',
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                                color: palette.text,
+                                              ),
+                                            ),
+                                            _StatusPill(
+                                              label: rev.action,
+                                              color: rev.action == 'rolled_back'
+                                                  ? palette.warning
+                                                  : palette.cyan,
+                                            ),
+                                            if (isCurrent)
+                                              _StatusPill(
+                                                label: 'Current',
+                                                color: palette.success,
+                                              ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          'SHA-256: ${rev.shortHash} · ${rev.actorType}',
+                                          style: monoStyle,
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          rev.description,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: palette.textMuted,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  OutlinedButton(
+                                    key: Key(
+                                      'xtoolRollbackButton_${rev.revisionId}',
+                                    ),
+                                    onPressed: (_rollingBack || isCurrent)
+                                        ? null
+                                        : () => _rollback(rev),
+                                    child: Text(l10n.xtoolRollbackButton),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                  ],
+                ),
+              ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _rollingBack ? null : () => Navigator.of(context).pop(),
+          child: const Text('Close'),
         ),
       ],
     );

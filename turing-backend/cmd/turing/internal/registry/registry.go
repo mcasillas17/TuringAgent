@@ -200,6 +200,15 @@ var table = []Key{
 	wiring("TURING_XTOOLS_TIMEOUT_MS", Number),
 	wiring("TURING_XTOOLS_MAX_OUTPUT_BYTES", Number),
 	wiring("TURING_XTOOLS_WORKSPACE_ROOT", Text),
+	wiring("TURING_XTOOLS_SANDBOX_MODE", Choice).withChoices("subprocess", "container"),
+	wiring("TURING_XTOOLS_CONTAINER_RUNTIME", Text),
+	wiring("TURING_XTOOLS_CONTAINER_IMAGE", Text),
+	wiring("TURING_XTOOLS_CONTAINER_USER", Text),
+	wiring("TURING_XTOOLS_CONTAINER_MEMORY_MB", Number),
+	wiring("TURING_XTOOLS_CONTAINER_CPUS", Text),
+	wiring("TURING_XTOOLS_CONTAINER_PIDS_LIMIT", Number),
+	wiring("TURING_XTOOLS_CONTAINER_TMPFS_MB", Number),
+	wiring("TURING_XTOOLS_CONTAINER_NETWORK", Choice).withChoices("none"),
 }
 
 func (k Key) clone() Key {

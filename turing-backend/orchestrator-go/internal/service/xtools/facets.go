@@ -57,6 +57,18 @@ func (s *PublicServer) DeleteToolCandidate(ctx context.Context, req *turingv1.De
 	return s.service.DeleteToolCandidate(ctx, req)
 }
 
+func (s *PublicServer) TestXToolCandidate(ctx context.Context, req *turingv1.TestXToolCandidateRequest) (*turingv1.TestXToolCandidateResponse, error) {
+	return s.service.TestXToolCandidate(ctx, req)
+}
+
+func (s *PublicServer) ListXToolRevisions(ctx context.Context, req *turingv1.ListXToolRevisionsRequest) (*turingv1.ListXToolRevisionsResponse, error) {
+	return s.service.ListXToolRevisions(ctx, req)
+}
+
+func (s *PublicServer) RollbackXToolCandidate(ctx context.Context, req *turingv1.RollbackXToolCandidateRequest) (*turingv1.RollbackXToolCandidateResponse, error) {
+	return s.service.RollbackXToolCandidate(ctx, req)
+}
+
 func (*PublicServer) ListXTools(context.Context, *turingv1.ListXToolsRequest) (*turingv1.ListXToolsResponse, error) {
 	return nil, status.Error(codes.PermissionDenied, "xtool runtime method is internal")
 }
@@ -94,6 +106,18 @@ func (*InternalServer) SetToolCandidateEnabled(context.Context, *turingv1.SetToo
 }
 
 func (*InternalServer) DeleteToolCandidate(context.Context, *turingv1.DeleteToolCandidateRequest) (*turingv1.DeleteToolCandidateResponse, error) {
+	return nil, status.Error(codes.PermissionDenied, "xtool candidate management is public")
+}
+
+func (*InternalServer) TestXToolCandidate(context.Context, *turingv1.TestXToolCandidateRequest) (*turingv1.TestXToolCandidateResponse, error) {
+	return nil, status.Error(codes.PermissionDenied, "xtool candidate management is public")
+}
+
+func (*InternalServer) ListXToolRevisions(context.Context, *turingv1.ListXToolRevisionsRequest) (*turingv1.ListXToolRevisionsResponse, error) {
+	return nil, status.Error(codes.PermissionDenied, "xtool candidate management is public")
+}
+
+func (*InternalServer) RollbackXToolCandidate(context.Context, *turingv1.RollbackXToolCandidateRequest) (*turingv1.RollbackXToolCandidateResponse, error) {
 	return nil, status.Error(codes.PermissionDenied, "xtool candidate management is public")
 }
 

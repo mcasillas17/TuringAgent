@@ -187,6 +187,7 @@ const XToolExecutionPreview$json = {
       '5': 8,
       '10': 'ephemeralWorkspace'
     },
+    {'1': 'sandbox_mode', '3': 11, '4': 1, '5': 9, '10': 'sandboxMode'},
   ],
 };
 
@@ -199,7 +200,7 @@ final $typed_data.Uint8List xToolExecutionPreviewDescriptor = $convert.base64Dec
     'dGltZW91dE1zEigKEG1heF9vdXRwdXRfYnl0ZXMYByABKAVSDm1heE91dHB1dEJ5dGVzEiEKDG'
     'RlY2xhcmVkX2VudhgIIAMoCVILZGVjbGFyZWRFbnYSKQoQbmV0d29ya19kaXNhYmxlZBgJIAEo'
     'CFIPbmV0d29ya0Rpc2FibGVkEi8KE2VwaGVtZXJhbF93b3Jrc3BhY2UYCiABKAhSEmVwaGVtZX'
-    'JhbFdvcmtzcGFjZQ==');
+    'JhbFdvcmtzcGFjZRIhCgxzYW5kYm94X21vZGUYCyABKAlSC3NhbmRib3hNb2Rl');
 
 @$core.Deprecated('Use fileMutationPreviewDescriptor instead')
 const FileMutationPreview$json = {

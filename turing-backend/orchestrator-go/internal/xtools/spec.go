@@ -24,6 +24,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/mcasillas17/TuringAgent/turing-backend/approvalpreview"
 )
 
 type Runtime string
@@ -42,21 +44,27 @@ const (
 	DefaultOutputBytes = 16384
 	MaxOutputBytes     = 65536
 
-	MaxSourceBytes      = 64 * 1024
-	MaxInputSchemaBytes = 32 * 1024
-	MaxInputArgsBytes   = 64 * 1024
-	MaxDisplayNameBytes = 128
-	MaxDescriptionBytes = 1024
-	MaxDeclaredEnvVars  = 16
-	MaxEnvValueBytes    = 1024
-	MaxRejectionBytes   = 512
+	MaxSourceBytes            = 64 * 1024
+	MaxInputSchemaBytes       = 32 * 1024
+	MaxInputArgsBytes         = 64 * 1024
+	MaxDisplayNameBytes       = 128
+	MaxDescriptionBytes       = 1024
+	MaxDeclaredEnvVars        = 16
+	MaxEnvValueBytes          = 1024
+	MaxRejectionBytes         = 512
+	MaxTestCasesPerRun        = 8
+	MaxTestCaseNameBytes      = 64
+	MaxExpectedStdoutBytes    = 512
+	MaxTestOutputPreviewBytes = 2048
 
 	ReservedProposeToolName = "propose_candidate"
 )
 
 var (
-	validToolNamePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{1,47}$`)
-	validSHA256Pattern   = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	validToolNamePattern   = regexp.MustCompile(`^[a-z][a-z0-9_]{1,47}$`)
+	validSHA256Pattern     = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	pemPrivateKeyFull      = regexp.MustCompile(`(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----`)
+	pemPrivateKeyTruncated = regexp.MustCompile(`(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*$`)
 )
 
 // SourceSHA256 returns the lowercase hex SHA-256 digest of source.
@@ -361,4 +369,50 @@ func ClampMaxOutputBytes(requested, globalMax int) (int, error) {
 		return globalMax, nil
 	}
 	return requested, nil
+}
+
+// RedactOutputPreview redacts multi-line PEM private keys and credential-shaped
+// lines from tool test output before bounding to maxBytes on a valid UTF-8
+// boundary.
+func RedactOutputPreview(raw string, maxBytes int) string {
+	if maxBytes <= 0 || raw == "" {
+		return ""
+	}
+	valid := strings.ToValidUTF8(raw, "\uFFFD")
+	// Strip complete and truncated multi-line PEM private key blocks BEFORE
+	// line-by-line inspection so base64 key body lines never survive redaction.
+	valid = pemPrivateKeyFull.ReplaceAllString(valid, "[redacted]")
+	valid = pemPrivateKeyTruncated.ReplaceAllString(valid, "[redacted]")
+	lines := strings.Split(valid, "\n")
+	for i, line := range lines {
+		if approvalpreview.UnsafeText(line) {
+			lines[i] = "[redacted]"
+		}
+	}
+	cleaned := strings.Join(lines, "\n")
+	if approvalpreview.UnsafeText(cleaned) {
+		return "[redacted]"
+	}
+	bounded, truncated := sanitizeUTF8Bounded([]byte(cleaned), maxBytes)
+	if truncated && maxBytes >= 16 {
+		cut, _ := sanitizeUTF8Bounded([]byte(bounded), maxBytes-len("...[truncated]"))
+		return cut + "...[truncated]"
+	}
+	return bounded
+}
+
+// FormatCombinedTestPreview builds a bounded, redacted preview combining stdout
+// and stderr for persisted XToolTestSummary storage.
+func FormatCombinedTestPreview(stdout, stderr string, maxBytes int) string {
+	var parts []string
+	if s := strings.TrimSpace(RedactOutputPreview(stdout, maxBytes)); s != "" {
+		parts = append(parts, s)
+	}
+	if e := strings.TrimSpace(RedactOutputPreview(stderr, maxBytes)); e != "" {
+		parts = append(parts, "stderr: "+e)
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return RedactOutputPreview(strings.Join(parts, "\n"), maxBytes)
 }

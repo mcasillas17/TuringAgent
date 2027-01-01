@@ -361,8 +361,18 @@ class _ApprovalCardState extends State<ApprovalCard> {
                                         if (xtool.ephemeralWorkspace)
                                           _PreviewChip(
                                             label:
-                                                'Same-UID subprocess · ephemeral 0700 workspace',
-                                            color: palette.warning,
+                                                (xtool.sandboxMode ==
+                                                        'container' ||
+                                                    xtool.networkDisabled)
+                                                ? l10n.xtoolSandboxContainerChip
+                                                : l10n
+                                                      .xtoolSandboxSubprocessChip,
+                                            color:
+                                                (xtool.sandboxMode ==
+                                                        'container' ||
+                                                    xtool.networkDisabled)
+                                                ? palette.success
+                                                : palette.warning,
                                           ),
                                         _PreviewChip(
                                           label: xtool.declaredEnv.isEmpty

@@ -245,6 +245,8 @@ void main() {
       'xtool.candidate.enabled',
       'xtool.candidate.disabled',
       'xtool.candidate.deleted',
+      'xtool.candidate.tested',
+      'xtool.candidate.rolled_back',
       'xtool.executed',
       'skill.catalog.staged',
       'skill.proposal.created',
