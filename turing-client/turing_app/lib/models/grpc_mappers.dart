@@ -1409,6 +1409,12 @@ class GrpcMappers {
         return model_inbound_mcp.InboundMcpScope.tasksRead;
       case inboundmcppb.InboundMcpScope.INBOUND_MCP_SCOPE_EVENTS_SUBSCRIBE:
         return model_inbound_mcp.InboundMcpScope.eventsSubscribe;
+      case inboundmcppb.InboundMcpScope.INBOUND_MCP_SCOPE_TEAM_READ:
+        return model_inbound_mcp.InboundMcpScope.teamRead;
+      case inboundmcppb.InboundMcpScope.INBOUND_MCP_SCOPE_TEAM_DELEGATE:
+        return model_inbound_mcp.InboundMcpScope.teamDelegate;
+      case inboundmcppb.InboundMcpScope.INBOUND_MCP_SCOPE_MEMORY_TRACES_READ:
+        return model_inbound_mcp.InboundMcpScope.memoryTracesRead;
       case inboundmcppb.InboundMcpScope.INBOUND_MCP_SCOPE_UNSPECIFIED:
       default:
         return model_inbound_mcp.InboundMcpScope.unknown;
@@ -1429,6 +1435,14 @@ class GrpcMappers {
         return inboundmcppb.InboundMcpScope.INBOUND_MCP_SCOPE_TASKS_READ;
       case model_inbound_mcp.InboundMcpScope.eventsSubscribe:
         return inboundmcppb.InboundMcpScope.INBOUND_MCP_SCOPE_EVENTS_SUBSCRIBE;
+      case model_inbound_mcp.InboundMcpScope.teamRead:
+        return inboundmcppb.InboundMcpScope.INBOUND_MCP_SCOPE_TEAM_READ;
+      case model_inbound_mcp.InboundMcpScope.teamDelegate:
+        return inboundmcppb.InboundMcpScope.INBOUND_MCP_SCOPE_TEAM_DELEGATE;
+      case model_inbound_mcp.InboundMcpScope.memoryTracesRead:
+        return inboundmcppb
+            .InboundMcpScope
+            .INBOUND_MCP_SCOPE_MEMORY_TRACES_READ;
       case model_inbound_mcp.InboundMcpScope.unknown:
         return inboundmcppb.InboundMcpScope.INBOUND_MCP_SCOPE_UNSPECIFIED;
     }

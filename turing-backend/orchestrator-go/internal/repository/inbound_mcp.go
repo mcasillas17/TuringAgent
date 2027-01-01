@@ -31,11 +31,14 @@ const (
 	InboundMCPOAuthRequestDenied   = "denied"
 	InboundMCPOAuthRequestExpired  = "expired"
 
-	InboundMCPScopeMemoryRead      = "memory:read"
-	InboundMCPScopeMemoryPropose   = "memory:propose"
-	InboundMCPScopeTasksSubmit     = "tasks:submit"
-	InboundMCPScopeTasksRead       = "tasks:read"
-	InboundMCPScopeEventsSubscribe = "events:subscribe"
+	InboundMCPScopeMemoryRead       = "memory:read"
+	InboundMCPScopeMemoryPropose    = "memory:propose"
+	InboundMCPScopeTasksSubmit      = "tasks:submit"
+	InboundMCPScopeTasksRead        = "tasks:read"
+	InboundMCPScopeEventsSubscribe  = "events:subscribe"
+	InboundMCPScopeTeamRead         = "team:read"
+	InboundMCPScopeTeamDelegate     = "team:delegate"
+	InboundMCPScopeMemoryTracesRead = "memory:traces:read"
 
 	MCPEventRunCompleted        = "run.completed"
 	MCPEventDelegationFinished  = "delegation.finished"
@@ -90,7 +93,10 @@ func ValidInboundMCPScope(scope string) bool {
 		InboundMCPScopeMemoryPropose,
 		InboundMCPScopeTasksSubmit,
 		InboundMCPScopeTasksRead,
-		InboundMCPScopeEventsSubscribe:
+		InboundMCPScopeEventsSubscribe,
+		InboundMCPScopeTeamRead,
+		InboundMCPScopeTeamDelegate,
+		InboundMCPScopeMemoryTracesRead:
 		return true
 	default:
 		return false

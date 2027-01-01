@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
@@ -846,6 +847,141 @@ func (r *Repository) ListMemoryTraces(ctx context.Context, input ListMemoryTrace
 		if _, ok := parsed["supersededByNoteId"].(string); ok && out[i].EventKind == MemoryTraceEventSuperseded {
 			out[i].Reason = MemoryTraceReasonSupersededByNewer
 		}
+	}
+	return out, nil
+}
+
+// ListInboundMCPClientMemoryTraces returns content-free MEM-012 memory
+// observability traces strictly owned by clientID's own external_mcp runs
+// inside its active allowed sessions. Never exposes desktop user turns, other
+// MCP clients' runs, disallowed sessions, or standalone vault audit tombstones.
+func (r *Repository) ListInboundMCPClientMemoryTraces(
+	ctx context.Context,
+	clientID string,
+	allowedSessionIDs []string,
+	input ListMemoryTracesInput,
+) ([]MemoryTrace, error) {
+	clientID = strings.TrimSpace(clientID)
+	if clientID == "" || len(allowedSessionIDs) == 0 {
+		return []MemoryTrace{}, nil
+	}
+	limit := input.Limit
+	if limit <= 0 {
+		limit = DefaultMemoryTraceLimit
+	}
+	if limit > MaxMemoryTraceLimit+1 {
+		limit = MaxMemoryTraceLimit + 1
+	}
+	if input.EventKind != "" {
+		if _, ok := validMemoryTraceEvents[input.EventKind]; !ok {
+			return nil, fmt.Errorf("%w: unsupported event_kind %q", ErrInvalidMemoryTrace, input.EventKind)
+		}
+	}
+
+	targetSessions := allowedSessionIDs
+	if input.SessionID != "" {
+		if !slices.Contains(allowedSessionIDs, input.SessionID) {
+			return []MemoryTrace{}, nil
+		}
+		targetSessions = []string{input.SessionID}
+	}
+
+	placeholders := make([]string, len(targetSessions))
+	args := make([]any, 0, len(targetSessions)+6)
+	for i, sid := range targetSessions {
+		placeholders[i] = "?"
+		args = append(args, sid)
+	}
+
+	var sb strings.Builder
+	sb.WriteString(`
+		SELECT
+			mt.id,
+			mt.session_id,
+			COALESCE(mt.run_id, '') AS run_id,
+			mt.event_kind,
+			mt.source_kind,
+			mt.reason,
+			mt.score_bucket,
+			mt.rank,
+			mt.note_id,
+			mt.candidate_id,
+			mt.revision_id,
+			COALESCE(mt.message_id, '') AS message_id,
+			COALESCE(mt.tool_evidence_id, '') AS tool_evidence_id,
+			mt.target_tier,
+			mt.sensitivity,
+			mt.destination_kind,
+			mt.created_at
+		FROM memory_traces mt
+		JOIN sessions s ON s.id = mt.session_id AND s.deletion_state = 'active'
+		JOIN agent_runs r ON r.id = mt.run_id
+		JOIN jobs j ON j.run_id = r.id
+		WHERE mt.session_id IN (` + strings.Join(placeholders, ",") + `)
+		  AND mt.run_id IS NOT NULL
+		  AND r.trigger_origin = ?
+		  AND json_extract(j.payload_json, '$.memoryDestination.destinationKind') = ?
+		  AND json_extract(j.payload_json, '$.memoryDestination.destination') = ?
+		  AND NOT (
+			mt.event_kind = 'suppressed' AND (
+				mt.target_tier = 'belief' OR
+				mt.reason IN (
+					'sensitivity_local_only',
+					'sensitivity_remote_ok',
+					'sensitivity_blocked',
+					'withdrawn',
+					'superseded'
+				)
+			)
+		  )
+	`)
+	args = append(args, RunTriggerOriginExternalMCP, backendegress.DestinationMCPExport, clientID)
+
+	if input.RunID != "" {
+		sb.WriteString(` AND mt.run_id = ?`)
+		args = append(args, input.RunID)
+	}
+	if input.EventKind != "" {
+		sb.WriteString(` AND mt.event_kind = ?`)
+		args = append(args, input.EventKind)
+	}
+	sb.WriteString(` ORDER BY mt.created_at DESC, mt.id DESC LIMIT ?`)
+	args = append(args, limit)
+
+	rows, err := r.db.QueryContext(ctx, sb.String(), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	out := make([]MemoryTrace, 0, min(limit, DefaultMemoryTraceLimit))
+	for rows.Next() {
+		var tr MemoryTrace
+		if err := rows.Scan(
+			&tr.TraceID,
+			&tr.SessionID,
+			&tr.RunID,
+			&tr.EventKind,
+			&tr.SourceKind,
+			&tr.Reason,
+			&tr.ScoreBucket,
+			&tr.Rank,
+			&tr.NoteID,
+			&tr.CandidateID,
+			&tr.RevisionID,
+			&tr.MessageID,
+			&tr.ToolEvidenceID,
+			&tr.TargetTier,
+			&tr.Sensitivity,
+			&tr.DestinationKind,
+			&tr.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		out = append(out, tr)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return out, nil
 }

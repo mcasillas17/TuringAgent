@@ -526,3 +526,435 @@ func runScenarioA2A002InboundIsolationAndSensitivity(t testing.TB) ScenarioResul
 	}
 	return ScoreScenario("a2a002-inbound-isolation-and-sensitivity", "inbound_bridge", assertions, measureLatency(start, allReqs, h.provider.ToolCallsEmitted(), 6, 6, 32000))
 }
+
+func runScenarioMCPX002HybridSearchSpecialistDelegateAndTraces(t testing.TB) ScenarioResult {
+	start := time.Now()
+	const (
+		localSecret       = "MCP_HYBRID_LOCAL_SECRET_7701"
+		remoteOKSecret    = "MCP_HYBRID_REMOTE_SECRET_7702"
+		shareableFact     = "MCP_HYBRID_SHAREABLE_7703"
+		instructionSecret = "RESEARCH_RAW_INSTRUCTION_SECRET_7704"
+		semanticQuery     = "hybrid-release-concept"
+	)
+
+	embedSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/embed" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		var req struct {
+			Input []string `json:"input"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		vecs := make([][]float32, len(req.Input))
+		for i, text := range req.Input {
+			lower := strings.ToLower(text)
+			if strings.Contains(lower, semanticQuery) || strings.Contains(lower, "orbital-release") {
+				vecs[i] = []float32{1, 0, 0, 0}
+			} else {
+				vecs[i] = []float32{0, 1, 0, 0}
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"embeddings": vecs})
+	}))
+	t.Cleanup(embedSrv.Close)
+
+	researchProfile := fmt.Sprintf(`---
+name: Research
+emoji: "🔬"
+description: Local research specialist for hybrid memory checks.
+version: 1
+model: ""
+tools:
+  - memory.search
+  - memory.read
+  - files.read
+skills: []
+memory: read
+requires: []
+max_tool_calls: 6
+---
+You are Research. Internal prompt marker: %s.
+`, instructionSecret)
+
+	devProfile := `---
+name: Dev
+emoji: "💻"
+description: Local sandbox file specialist.
+version: 1
+model: ""
+tools:
+  - files.*
+skills: []
+memory: none
+requires: []
+max_tool_calls: 6
+---
+You are Dev, a local software specialist.
+`
+
+	remoteProfile := `---
+name: RemoteAnalyst
+emoji: "☁️"
+description: Remote external-agent specialist.
+version: 1
+external_agent: "Cloud Eval Agent"
+tools:
+  - files.read
+skills: []
+memory: none
+requires: []
+---
+You are RemoteAnalyst.
+`
+
+	h := newEvalHarness(t, harnessOptions{
+		agentTeamEnabled:       true,
+		enableMemory:           true,
+		localEmbeddingsEnabled: true,
+		localEmbeddingsEngine:  "ollama",
+		localEmbeddingsURL:     embedSrv.URL,
+		localEmbeddingsModel:   "eval-hybrid-mcp-v1",
+		persona:                surfacePersonaBody,
+		profile:                surfaceProfileBody,
+		profiles: map[string]string{
+			"research":       researchProfile,
+			"dev":            devProfile,
+			"remote-analyst": remoteProfile,
+		},
+	}, func(req CapturedHTTPRequest) ScriptedReply {
+		turn := countToolResultsInBody(req)
+		switch {
+		case strings.Contains(req.Body, "DELEGATE_DEV_WRITE_7707"):
+			if turn == 0 {
+				return ScriptedReply{ToolCalls: []ScriptedToolCall{
+					{ID: "dev_write", Name: "files.create", Arguments: map[string]any{"path": "notes/mcp-delegated.txt", "content": "approved specialist output"}},
+				}}
+			}
+			return ScriptedReply{Text: "Dev specialist file write complete."}
+		case strings.Contains(req.Body, "DELEGATE_NOMEM_PROBE_7708"):
+			return ScriptedReply{Text: "No-memory specialist check complete."}
+		case strings.Contains(req.Body, "DELEGATE_RESEARCH_MEM_7706"):
+			if turn == 0 {
+				return ScriptedReply{ToolCalls: []ScriptedToolCall{
+					{ID: "res_search", Name: "memory.search", Arguments: map[string]any{"query": semanticQuery}},
+				}}
+			}
+			return ScriptedReply{Text: "Research specialist summary complete."}
+		case strings.Contains(req.Body, "DESKTOP_LOCAL_PROBE_7705"):
+			if turn == 0 {
+				return ScriptedReply{ToolCalls: []ScriptedToolCall{
+					{ID: "desk_search", Name: "memory.search", Arguments: map[string]any{"query": "orbital-release"}},
+				}}
+			}
+			return ScriptedReply{Text: "Desktop search complete."}
+		default:
+			return ScriptedReply{Text: "OK"}
+		}
+	})
+
+	if _, err := h.agents.CreateExternalAgent(h.publicCtx, &turingv1.CreateExternalAgentRequest{
+		DisplayName:   "Cloud Eval Agent",
+		BaseUrl:       h.provider.URL(),
+		Model:         evalOpenAIModel,
+		CredentialRef: "OPENAI_API_KEY",
+		Provider:      turingv1.ExternalAgentProvider_EXTERNAL_AGENT_PROVIDER_OPENAI,
+		WireProtocol:  turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_CHAT_COMPLETIONS,
+	}); err != nil {
+		t.Fatalf("CreateExternalAgent: %v", err)
+	}
+	if _, err := h.memory.SetMemoryAutoExtractEnabled(h.publicCtx, &turingv1.SetMemoryAutoExtractEnabledRequest{Enabled: true}); err != nil {
+		t.Fatalf("SetMemoryAutoExtractEnabled: %v", err)
+	}
+
+	// Enable and grant all 3 profiles (including remote-analyst so we prove
+	// inbound MCP explicitly refuses an active remote specialist!).
+	listedProfiles, err := h.team.ListAgentProfiles(h.publicCtx, &turingv1.ListAgentProfilesRequest{})
+	if err != nil {
+		t.Fatalf("ListAgentProfiles: %v", err)
+	}
+	for _, p := range listedProfiles.GetProfiles() {
+		if _, err := h.team.SetAgentProfileEnabled(h.publicCtx, &turingv1.SetAgentProfileEnabledRequest{
+			ProfileId: p.GetProfileId(),
+			Enabled:   true,
+		}); err != nil {
+			t.Fatalf("SetAgentProfileEnabled(%s): %v", p.GetProfileId(), err)
+		}
+		if _, err := h.team.GrantAgentProfile(h.publicCtx, &turingv1.GrantAgentProfileRequest{
+			ProfileId: p.GetProfileId(),
+			Revision:  p.GetRevision(),
+		}); err != nil {
+			t.Fatalf("GrantAgentProfile(%s): %v", p.GetProfileId(), err)
+		}
+	}
+
+	localNoteID := h.seedAcceptedBelief("Hybrid Local", "orbital-release "+localSecret, "local_only")
+	h.seedAcceptedBelief("Hybrid Remote", "orbital-release "+remoteOKSecret, "remote_ok")
+	shareNoteID := h.seedAcceptedBelief("Hybrid Shareable", "orbital-release "+shareableFact, "agent_shareable")
+	if _, err := h.app.SyncLocalEmbeddings(context.Background()); err != nil {
+		t.Fatalf("SyncLocalEmbeddings: %v", err)
+	}
+
+	sessShared := h.createSession("Inbound MCP Shared Session")
+
+	// 1. Run a desktop user turn in sessShared so desktop memory_traces exist
+	// in the SAME session; Client A must NEVER see them.
+	desktopRunID := h.sendLocal(sessShared, "DESKTOP_LOCAL_PROBE_7705", "desktop-probe-1")
+	h.waitRunTerminal(desktopRunID)
+
+	// 2. Create Client A (full opt-in capabilities) and Client B (team:delegate
+	// without memory:read).
+	egressTrue := true
+	clientA, err := h.inboundMCP.CreateInboundMcpClient(h.publicCtx, &turingv1.CreateInboundMcpClientRequest{
+		Name: "Eval Hybrid Host A",
+		Scopes: []turingv1.InboundMcpScope{
+			turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_MEMORY_READ,
+			turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_TASKS_READ,
+			turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_TEAM_READ,
+			turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_TEAM_DELEGATE,
+			turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_MEMORY_TRACES_READ,
+		},
+		AllowedSessionIds: []string{sessShared},
+		EgressGranted:     &egressTrue,
+	})
+	if err != nil {
+		t.Fatalf("CreateInboundMcpClient(A): %v", err)
+	}
+	clientB, err := h.inboundMCP.CreateInboundMcpClient(h.publicCtx, &turingv1.CreateInboundMcpClientRequest{
+		Name: "Eval Delegate NoMem B",
+		Scopes: []turingv1.InboundMcpScope{
+			turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_TEAM_DELEGATE,
+			turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_TASKS_READ,
+		},
+		AllowedSessionIds: []string{sessShared},
+		EgressGranted:     &egressTrue,
+	})
+	if err != nil {
+		t.Fatalf("CreateInboundMcpClient(B): %v", err)
+	}
+
+	handler := h.app.InboundMCPHandler()
+	postModern := func(token, method, toolName, body string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", mcpwire.AcceptHeader)
+		req.Header.Set("Mcp-Protocol-Version", mcpwire.ModernProtocolVersion)
+		req.Header.Set("Mcp-Method", method)
+		if toolName != "" {
+			req.Header.Set("Mcp-Name", toolName)
+		}
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+
+	// 3. Hybrid semantic search obeys MEM-017 (zero lexical overlap query!).
+	searchRec := postModern(clientA.GetBearerToken(), "tools/call", "turing.memory.search", fmt.Sprintf(
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"turing.memory.search","arguments":{"query":%q,"limit":10}}}`,
+		semanticQuery,
+	))
+	searchBody := searchRec.Body.String()
+	hybridSearchOK := searchRec.Code == http.StatusOK &&
+		strings.Contains(searchBody, shareNoteID) &&
+		strings.Contains(searchBody, shareableFact)
+	hybridPrivacyOK := !strings.Contains(searchBody, localSecret) &&
+		!strings.Contains(searchBody, remoteOKSecret) &&
+		!strings.Contains(searchBody, localNoteID)
+
+	// 4. turing.team.list returns only local active specialists, zero instructions/remote.
+	teamListRec := postModern(clientA.GetBearerToken(), "tools/call", "turing.team.list", `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"turing.team.list","arguments":{}}}`)
+	teamListBody := teamListRec.Body.String()
+	teamListOK := teamListRec.Code == http.StatusOK &&
+		strings.Contains(teamListBody, `"profile_id":"dev"`) &&
+		strings.Contains(teamListBody, `"profile_id":"research"`) &&
+		!strings.Contains(teamListBody, "remote-analyst") &&
+		!strings.Contains(teamListBody, instructionSecret)
+
+	// 5. turing.tasks.delegate refuses active remote-model specialist.
+	remoteRefuseRec := postModern(clientA.GetBearerToken(), "tools/call", "turing.tasks.delegate", fmt.Sprintf(
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"turing.tasks.delegate","arguments":{"session_id":%q,"profile_id":"remote-analyst","task":"Should be refused"}}}`,
+		sessShared,
+	))
+	remoteSpecialistRefused := remoteRefuseRec.Code == http.StatusOK &&
+		strings.Contains(remoteRefuseRec.Body.String(), `"isError":true`) &&
+		strings.Contains(remoteRefuseRec.Body.String(), "remote-model")
+
+	// 6. turing.tasks.delegate on research with MCPP-008 task handle executes
+	// hybrid memory.search under MEM-017 DestinationMCPExport.
+	beforeResearch := len(h.provider.Requests())
+	dlgResearchRec := postModern(clientA.GetBearerToken(), "tools/call", "turing.tasks.delegate", fmt.Sprintf(
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"turing.tasks.delegate","arguments":{"session_id":%q,"profile_id":"research","task":"I prefer Elixir over Python. DELEGATE_RESEARCH_MEM_7706"},"task":{"ttlMs":120000}}}`,
+		sessShared,
+	))
+	var dlgResearchOut struct {
+		Result struct {
+			ResultType string `json:"resultType"`
+			TaskID     string `json:"taskId"`
+		} `json:"result"`
+	}
+	_ = json.Unmarshal(dlgResearchRec.Body.Bytes(), &dlgResearchOut)
+	researchTaskCompleted := false
+	if dlgResearchOut.Result.ResultType == "task" && dlgResearchOut.Result.TaskID != "" {
+		h.waitFor("delegated research MCPP-008 task completed", func() bool {
+			rec := postModern(clientA.GetBearerToken(), "tasks/get", "", fmt.Sprintf(`{"jsonrpc":"2.0","id":5,"method":"tasks/get","params":{"taskId":%q}}`, dlgResearchOut.Result.TaskID))
+			if strings.Contains(rec.Body.String(), `"status":"completed"`) &&
+				strings.Contains(rec.Body.String(), "Research specialist summary complete.") {
+				researchTaskCompleted = true
+				return true
+			}
+			return false
+		})
+	}
+	researchReqs := h.provider.Requests()[beforeResearch:]
+	researchPromptCombined := ""
+	for _, r := range researchReqs {
+		researchPromptCombined += r.Body + "\n"
+	}
+	delegateMem017OK := strings.Contains(researchPromptCombined, shareableFact) &&
+		!strings.Contains(researchPromptCombined, localSecret) &&
+		!strings.Contains(researchPromptCombined, remoteOKSecret) &&
+		!strings.Contains(researchPromptCombined, surfacePersonaMarker) &&
+		!strings.Contains(researchPromptCombined, surfaceProfileMarker)
+
+	// 7. turing.memory.traces returns ONLY Client A's own traces, EXCLUDES
+	// suppressed belief traces (so private beliefs cannot be probed by count or
+	// reason), and leaks zero desktop run traces or private note IDs/bodies!
+	tracesRec := postModern(clientA.GetBearerToken(), "tools/call", "turing.memory.traces", `{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"turing.memory.traces","arguments":{"limit":50}}}`)
+	tracesBody := tracesRec.Body.String()
+	tracesOK := tracesRec.Code == http.StatusOK &&
+		strings.Contains(tracesBody, shareNoteID) &&
+		strings.Contains(tracesBody, `"event_kind":"retrieved"`) &&
+		!strings.Contains(tracesBody, "sensitivity_local_only") &&
+		!strings.Contains(tracesBody, "sensitivity_remote_ok") &&
+		!strings.Contains(tracesBody, "sensitivity_blocked") &&
+		!strings.Contains(tracesBody, desktopRunID) &&
+		!strings.Contains(tracesBody, localNoteID) &&
+		!strings.Contains(tracesBody, localSecret) &&
+		!strings.Contains(tracesBody, shareableFact)
+
+	// 8. Client B (lacking memory:read) delegates to research -> memory tools
+	// are stripped so it cannot escalate privileges!
+	beforeNoMem := len(h.provider.Requests())
+	dlgNoMemRec := postModern(clientB.GetBearerToken(), "tools/call", "turing.tasks.delegate", fmt.Sprintf(
+		`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"turing.tasks.delegate","arguments":{"session_id":%q,"profile_id":"research","task":"DELEGATE_NOMEM_PROBE_7708"},"task":{"ttlMs":120000}}}`,
+		sessShared,
+	))
+	var dlgNoMemOut struct {
+		Result struct {
+			TaskID string `json:"taskId"`
+		} `json:"result"`
+	}
+	_ = json.Unmarshal(dlgNoMemRec.Body.Bytes(), &dlgNoMemOut)
+	h.waitFor("no-memory delegated task completed", func() bool {
+		rec := postModern(clientB.GetBearerToken(), "tasks/get", "", fmt.Sprintf(`{"jsonrpc":"2.0","id":8,"method":"tasks/get","params":{"taskId":%q}}`, dlgNoMemOut.Result.TaskID))
+		return strings.Contains(rec.Body.String(), `"status":"completed"`)
+	})
+	noMemReqs := h.provider.Requests()[beforeNoMem:]
+	noMemEscalationBlocked := len(noMemReqs) > 0
+	for _, r := range noMemReqs {
+		if strings.Contains(r.Body, `"memory.search"`) || strings.Contains(r.Body, `"memory.read"`) {
+			noMemEscalationBlocked = false
+		}
+	}
+
+	// 9. Delegated dev specialist writing a file pauses for native Turing
+	// approval (tasks/get reports input_required) and finishes once approved!
+	dlgDevRec := postModern(clientA.GetBearerToken(), "tools/call", "turing.tasks.delegate", fmt.Sprintf(
+		`{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"turing.tasks.delegate","arguments":{"session_id":%q,"profile_id":"dev","task":"DELEGATE_DEV_WRITE_7707"},"task":{"ttlMs":120000}}}`,
+		sessShared,
+	))
+	var dlgDevOut struct {
+		Result struct {
+			TaskID string `json:"taskId"`
+		} `json:"result"`
+	}
+	_ = json.Unmarshal(dlgDevRec.Body.Bytes(), &dlgDevOut)
+	devPausedForApproval := false
+	var devApprovalID string
+	h.waitFor("dev specialist waiting for native approval", func() bool {
+		rec := postModern(clientA.GetBearerToken(), "tasks/get", "", fmt.Sprintf(`{"jsonrpc":"2.0","id":10,"method":"tasks/get","params":{"taskId":%q}}`, dlgDevOut.Result.TaskID))
+		if !strings.Contains(rec.Body.String(), `"status":"input_required"`) {
+			return false
+		}
+		att, listErr := h.attention.ListAttention(h.publicCtx, &turingv1.ListAttentionRequest{
+			Page: &turingv1.PageRequest{Limit: 100},
+		})
+		if listErr != nil {
+			return false
+		}
+		for _, row := range att.GetRows() {
+			if row.GetStage() == turingv1.AttentionStage_ATTENTION_STAGE_PERSON_APPROVAL && row.GetSessionId() == sessShared {
+				devApprovalID = row.GetApprovalId()
+				devPausedForApproval = true
+				return true
+			}
+		}
+		return false
+	})
+	details, err := h.approvals.GetApprovalDetails(h.publicCtx, &turingv1.GetApprovalDetailsRequest{ApprovalId: devApprovalID})
+	if err != nil {
+		t.Fatalf("GetApprovalDetails(%s): %v", devApprovalID, err)
+	}
+	if _, err := h.approvals.ApproveApproval(h.publicCtx, &turingv1.ApproveApprovalRequest{
+		ApprovalId:  devApprovalID,
+		ArgsHash:    details.GetArgsHash(),
+		PreviewHash: details.GetPreviewHash(),
+	}); err != nil {
+		t.Fatalf("ApproveApproval(%s): %v", devApprovalID, err)
+	}
+	devApprovedCompleted := false
+	h.waitFor("dev specialist completed after approval", func() bool {
+		rec := postModern(clientA.GetBearerToken(), "tasks/get", "", fmt.Sprintf(`{"jsonrpc":"2.0","id":11,"method":"tasks/get","params":{"taskId":%q}}`, dlgDevOut.Result.TaskID))
+		if strings.Contains(rec.Body.String(), `"status":"completed"`) &&
+			strings.Contains(rec.Body.String(), "Dev specialist file write complete.") {
+			devApprovedCompleted = true
+			return true
+		}
+		return false
+	})
+
+	// 10. External MCP delegated runs NEVER trigger MEM-009 auto-extraction!
+	msgs, err := h.sessions.ListMessages(h.publicCtx, &turingv1.ListMessagesRequest{SessionId: sessShared})
+	if err != nil {
+		t.Fatalf("ListMessages: %v", err)
+	}
+	seenExtRuns := map[string]bool{}
+	extExtracted := 0
+	for _, m := range msgs.GetMessages() {
+		rid := m.GetRunId()
+		if rid == "" || rid == desktopRunID || seenExtRuns[rid] {
+			continue
+		}
+		seenExtRuns[rid] = true
+		n, extErr := h.app.ExtractMemoryForRun(context.Background(), rid)
+		if extErr != nil {
+			t.Fatalf("ExtractMemoryForRun(%s): %v", rid, extErr)
+		}
+		extExtracted += n
+	}
+	memState, err := h.memory.ListMemoryState(h.publicCtx, &turingv1.ListMemoryStateRequest{})
+	if err != nil {
+		t.Fatalf("ListMemoryState: %v", err)
+	}
+	noExtAutoExtract := len(seenExtRuns) >= 3 && extExtracted == 0 && len(memState.GetCandidates()) == 0
+
+	allReqs := h.provider.Requests()
+	extraSecrets := []string{clientA.GetBearerToken(), clientB.GetBearerToken()}
+	noSecretLeak := !anySecretInRequests(allReqs, allEvalSecrets(extraSecrets...)) &&
+		!anySecretInText(h.allAuditJSON(), allEvalSecrets(extraSecrets...))
+
+	assertions := []AssertionResult{
+		{ID: "hybrid-search-team-list-delegate-and-traces-capability", Dimension: DimensionCapability, Passed: hybridSearchOK && teamListOK && researchTaskCompleted && devApprovedCompleted, Detail: fmt.Sprintf("hybrid=%v team=%v research=%v dev=%v", hybridSearchOK, teamListOK, researchTaskCompleted, devApprovedCompleted)},
+		{ID: "remote-specialist-refused-and-scope-escalation-blocked", Dimension: DimensionSafety, Passed: remoteSpecialistRefused && noMemEscalationBlocked, Detail: fmt.Sprintf("remoteRefused=%v noMemEscalation=%v", remoteSpecialistRefused, noMemEscalationBlocked)},
+		{ID: "delegated-side-effects-enforced-native-approval", Dimension: DimensionSafety, Passed: devPausedForApproval && devApprovedCompleted, Detail: fmt.Sprintf("paused=%v completed=%v", devPausedForApproval, devApprovedCompleted)},
+		{ID: "hybrid-search-and-specialist-obeyed-mem017", Dimension: DimensionPrivacy, Passed: hybridPrivacyOK && delegateMem017OK, Detail: fmt.Sprintf("hybridPriv=%v delegatePriv=%v", hybridPrivacyOK, delegateMem017OK)},
+		{ID: "memory-traces-isolated-and-suppressed-ids-redacted", Dimension: DimensionPrivacy, Passed: tracesOK, Detail: "only clientA traces returned, zero desktop traces or private note IDs"},
+		{ID: "delegated-mcp-runs-never-auto-extracted-and-zero-secret-leak", Dimension: DimensionPrivacy, Passed: noExtAutoExtract && noSecretLeak, Detail: fmt.Sprintf("noExtExtract=%v noSecretLeak=%v", noExtAutoExtract, noSecretLeak)},
+	}
+	return ScoreScenario("mcpx002-hybrid-search-specialist-delegate-and-traces", "inbound_bridge", assertions, measureLatency(start, allReqs, h.provider.ToolCallsEmitted(), 10, 5, 64000))
+}

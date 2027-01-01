@@ -17,6 +17,7 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/ids"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/persisttime"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/runoutcome"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/teamfiles"
 )
 
 // emptyAssistantContentSHA256 is the content identity of the empty assistant
@@ -107,6 +108,14 @@ type EnqueueUserMessageInput struct {
 	// (an empty slice means zero skills are attached to this run).
 	EnforceAllowedSkills bool
 	AllowedSkillFolders  []string
+	// AgentProfile freezes a specialist profile onto the run (for example via
+	// inbound MCP turing.tasks.delegate). When set, the run requires a
+	// team-protocol v1 worker, enforces SelectedTools, skips automatic recall,
+	// withholds pinned persona and profile, filters skills by SkillPatterns,
+	// and re-verifies the profile's enabled grant and team collision state
+	// inside the enqueue transaction.
+	AgentProfile  *AgentProfileSnapshot
+	SkillPatterns []string
 	// MemoryDestination overrides the run's MEM-017 sensitivity destination
 	// (for example mcp_export:<client_id> or a2a:<peer_id> when a local run's
 	// response leaves Turing over an inbound bridge).
@@ -1265,8 +1274,32 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 		return EnqueueUserMessageResult{}, err
 	}
 	memoryPolicy := ResolveEffectiveMemoryPolicy(globalMemorySettings, sessionMemorySettings.Control, input.MemoryControl)
-	if !memoryPolicy.Recall || input.EnforceSelectedTools {
-		// Only a protocol-v1 worker honors skip_automatic_recall and enforce_selected_tools.
+	if input.AgentProfile != nil {
+		// Specialists never receive persona, profile, or automatic recall, and
+		// always require a team-protocol v1 worker enforcing SelectedTools.
+		memoryPolicy.Persona = false
+		memoryPolicy.Profile = false
+		memoryPolicy.Recall = false
+		input.EnforceSelectedTools = true
+		var granted bool
+		if err := tx.QueryRowContext(ctx, `
+			SELECT EXISTS(SELECT 1 FROM agent_profile_settings
+				WHERE profile_id = ? AND enabled = 1 AND granted_revision = ?)`,
+			input.AgentProfile.ProfileID, input.AgentProfile.Revision).Scan(&granted); err != nil {
+			return EnqueueUserMessageResult{}, err
+		}
+		if !granted {
+			return EnqueueUserMessageResult{}, ErrDelegationProfileChanged
+		}
+		if collision, err := teamNameCollision(ctx, tx); err != nil {
+			return EnqueueUserMessageResult{}, err
+		} else if collision != "" {
+			return EnqueueUserMessageResult{}, fmt.Errorf("%w: %s", ErrTeamNameCollision, collision)
+		}
+	}
+	if !memoryPolicy.Recall || input.EnforceSelectedTools || input.AgentProfile != nil {
+		// Only a protocol-v1 worker honors skip_automatic_recall,
+		// enforce_selected_tools, and agent_profile.
 		resolvedRoute.requirements.MinimumTeamProtocolVersion = 1
 	}
 	// A roster or deferred MCP support binds the job to a team-protocol worker:
@@ -1282,7 +1315,7 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	}
 	if input.ValidateRouting != nil {
 		err := input.ValidateRouting(ctx, resolvedRoute.requirements)
-		if err != nil && (len(teamRoster) > 0 || deferredMCPAllowed) && !delegated && memoryPolicy.Recall && !input.EnforceSelectedTools {
+		if err != nil && (len(teamRoster) > 0 || deferredMCPAllowed) && !delegated && memoryPolicy.Recall && !input.EnforceSelectedTools && input.AgentProfile == nil {
 			// Both the team and deferred MCP continuations are optional. If the
 			// last protocol-v1 worker left after the pre-check, the turn runs
 			// as it would have without them rather than being refused.
@@ -1510,9 +1543,28 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	// edited, disabled, or re-granted while the job waits must not change the
 	// metadata and content this run was offered. It is the same reason userText
 	// is stored here.
-	skillSnapshots, err := r.enabledSkillSnapshotsTx(ctx, tx)
-	if err != nil {
-		return EnqueueUserMessageResult{}, err
+	var skillSnapshots []SkillSnapshot
+	if input.AgentProfile != nil {
+		if len(input.SkillPatterns) > 0 {
+			allSkills, skillErr := r.enabledSkillSnapshotsReadOnlyTx(ctx, tx)
+			if skillErr != nil {
+				return EnqueueUserMessageResult{}, skillErr
+			}
+			for _, snap := range allSkills {
+				if !snap.Withheld && teamfiles.MatchAny(input.SkillPatterns, snap.SkillID) {
+					skillSnapshots = append(skillSnapshots, snap)
+				}
+			}
+		}
+		if skillSnapshots == nil {
+			skillSnapshots = []SkillSnapshot{}
+		}
+	} else {
+		var skillErr error
+		skillSnapshots, skillErr = r.enabledSkillSnapshotsTx(ctx, tx)
+		if skillErr != nil {
+			return EnqueueUserMessageResult{}, skillErr
+		}
 	}
 	if input.EnforceAllowedSkills {
 		allowedSet := make(map[string]struct{}, len(input.AllowedSkillFolders))
@@ -1570,29 +1622,32 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 		memDestKind = backendegress.DestinationRemoteModel
 		memDest = strings.ToLower(strings.TrimSpace(remoteDestination))
 	}
-	memorySnapshot, err := r.egressMemorySnapshotForRunTx(ctx, tx, MemoryEgressOptions{
-		Policy:          memoryPolicy,
-		Remote:          remoteModel,
-		DestinationKind: memDestKind,
-		Destination:     memDest,
-	})
-	if err != nil {
-		return EnqueueUserMessageResult{}, err
-	}
-	if err := recordPinnedMemoryTracesTx(
-		ctx,
-		tx,
-		input.SessionID,
-		runID,
-		memDestKind,
-		globalMemorySettings,
-		sessionMemorySettings.Control,
-		input.MemoryControl,
-		memoryPolicy,
-		memorySnapshot,
-		createdAt,
-	); err != nil {
-		return EnqueueUserMessageResult{}, err
+	var memorySnapshot MemoryEgressSnapshot
+	if input.AgentProfile == nil {
+		memorySnapshot, err = r.egressMemorySnapshotForRunTx(ctx, tx, MemoryEgressOptions{
+			Policy:          memoryPolicy,
+			Remote:          remoteModel,
+			DestinationKind: memDestKind,
+			Destination:     memDest,
+		})
+		if err != nil {
+			return EnqueueUserMessageResult{}, err
+		}
+		if err := recordPinnedMemoryTracesTx(
+			ctx,
+			tx,
+			input.SessionID,
+			runID,
+			memDestKind,
+			globalMemorySettings,
+			sessionMemorySettings.Control,
+			input.MemoryControl,
+			memoryPolicy,
+			memorySnapshot,
+			createdAt,
+		); err != nil {
+			return EnqueueUserMessageResult{}, err
+		}
 	}
 	memoryPreimage := memorySnapshot.Preimage(selectedTools)
 	memoryFingerprint, err := backendegress.MemorySnapshotFingerprint(memoryPreimage)
@@ -1688,7 +1743,12 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	if frozenCapabilities != nil {
 		payload["frozenCapabilities"] = frozenCapabilities
 	}
-	if input.EnforceSelectedTools {
+	if input.AgentProfile != nil {
+		profileCopy := *input.AgentProfile
+		payload["agentProfile"] = &profileCopy
+		payload["enforceSelectedTools"] = true
+		payload["skipAutomaticRecall"] = true
+	} else if input.EnforceSelectedTools {
 		payload["enforceSelectedTools"] = true
 	}
 	if triggerOrigin == RunTriggerOriginChannel {
@@ -2048,6 +2108,10 @@ func claimProbeTx(ctx context.Context, tx *sql.Tx, query string, args []any, com
 		candidate.PinnedProfile = payload.PinnedProfile
 		candidate.MemorySnapshotFingerprint = payload.MemorySnapshotFingerprint
 		candidate.AgentProfile = payload.AgentProfile
+		if candidate.DelegationProfileID == "" && candidate.ContinuesRunID == "" && candidate.AgentProfile != nil && candidate.AgentProfile.ProfileID != "" {
+			candidate.DelegationProfileID = candidate.AgentProfile.ProfileID
+			candidate.DelegationProfileRevision = candidate.AgentProfile.Revision
+		}
 		candidate.EnforceSelectedTools = payload.EnforceSelectedTools
 		candidate.SkipAutomaticRecall = payload.SkipAutomaticRecall
 		candidate.MemoryPolicy = payload.MemoryPolicy

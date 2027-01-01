@@ -27,12 +27,15 @@ const (
 type InboundMcpScope int32
 
 const (
-	InboundMcpScope_INBOUND_MCP_SCOPE_UNSPECIFIED      InboundMcpScope = 0
-	InboundMcpScope_INBOUND_MCP_SCOPE_MEMORY_READ      InboundMcpScope = 1
-	InboundMcpScope_INBOUND_MCP_SCOPE_MEMORY_PROPOSE   InboundMcpScope = 2
-	InboundMcpScope_INBOUND_MCP_SCOPE_TASKS_SUBMIT     InboundMcpScope = 3
-	InboundMcpScope_INBOUND_MCP_SCOPE_TASKS_READ       InboundMcpScope = 4
-	InboundMcpScope_INBOUND_MCP_SCOPE_EVENTS_SUBSCRIBE InboundMcpScope = 5
+	InboundMcpScope_INBOUND_MCP_SCOPE_UNSPECIFIED        InboundMcpScope = 0
+	InboundMcpScope_INBOUND_MCP_SCOPE_MEMORY_READ        InboundMcpScope = 1
+	InboundMcpScope_INBOUND_MCP_SCOPE_MEMORY_PROPOSE     InboundMcpScope = 2
+	InboundMcpScope_INBOUND_MCP_SCOPE_TASKS_SUBMIT       InboundMcpScope = 3
+	InboundMcpScope_INBOUND_MCP_SCOPE_TASKS_READ         InboundMcpScope = 4
+	InboundMcpScope_INBOUND_MCP_SCOPE_EVENTS_SUBSCRIBE   InboundMcpScope = 5
+	InboundMcpScope_INBOUND_MCP_SCOPE_TEAM_READ          InboundMcpScope = 6
+	InboundMcpScope_INBOUND_MCP_SCOPE_TEAM_DELEGATE      InboundMcpScope = 7
+	InboundMcpScope_INBOUND_MCP_SCOPE_MEMORY_TRACES_READ InboundMcpScope = 8
 )
 
 // Enum value maps for InboundMcpScope.
@@ -44,14 +47,20 @@ var (
 		3: "INBOUND_MCP_SCOPE_TASKS_SUBMIT",
 		4: "INBOUND_MCP_SCOPE_TASKS_READ",
 		5: "INBOUND_MCP_SCOPE_EVENTS_SUBSCRIBE",
+		6: "INBOUND_MCP_SCOPE_TEAM_READ",
+		7: "INBOUND_MCP_SCOPE_TEAM_DELEGATE",
+		8: "INBOUND_MCP_SCOPE_MEMORY_TRACES_READ",
 	}
 	InboundMcpScope_value = map[string]int32{
-		"INBOUND_MCP_SCOPE_UNSPECIFIED":      0,
-		"INBOUND_MCP_SCOPE_MEMORY_READ":      1,
-		"INBOUND_MCP_SCOPE_MEMORY_PROPOSE":   2,
-		"INBOUND_MCP_SCOPE_TASKS_SUBMIT":     3,
-		"INBOUND_MCP_SCOPE_TASKS_READ":       4,
-		"INBOUND_MCP_SCOPE_EVENTS_SUBSCRIBE": 5,
+		"INBOUND_MCP_SCOPE_UNSPECIFIED":        0,
+		"INBOUND_MCP_SCOPE_MEMORY_READ":        1,
+		"INBOUND_MCP_SCOPE_MEMORY_PROPOSE":     2,
+		"INBOUND_MCP_SCOPE_TASKS_SUBMIT":       3,
+		"INBOUND_MCP_SCOPE_TASKS_READ":         4,
+		"INBOUND_MCP_SCOPE_EVENTS_SUBSCRIBE":   5,
+		"INBOUND_MCP_SCOPE_TEAM_READ":          6,
+		"INBOUND_MCP_SCOPE_TEAM_DELEGATE":      7,
+		"INBOUND_MCP_SCOPE_MEMORY_TRACES_READ": 8,
 	}
 )
 
@@ -1918,14 +1927,17 @@ const file_turing_v1_inbound_mcp_proto_rawDesc = "" +
 	"\fcallback_url\x18\x03 \x01(\tR\vcallbackUrl\"B\n" +
 	"!DenyInboundMcpOAuthRequestRequest\x12\x1d\n" +
 	"\n" +
-	"request_id\x18\x01 \x01(\tR\trequestId*\xeb\x01\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId*\xdb\x02\n" +
 	"\x0fInboundMcpScope\x12!\n" +
 	"\x1dINBOUND_MCP_SCOPE_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dINBOUND_MCP_SCOPE_MEMORY_READ\x10\x01\x12$\n" +
 	" INBOUND_MCP_SCOPE_MEMORY_PROPOSE\x10\x02\x12\"\n" +
 	"\x1eINBOUND_MCP_SCOPE_TASKS_SUBMIT\x10\x03\x12 \n" +
 	"\x1cINBOUND_MCP_SCOPE_TASKS_READ\x10\x04\x12&\n" +
-	"\"INBOUND_MCP_SCOPE_EVENTS_SUBSCRIBE\x10\x05*\x90\x01\n" +
+	"\"INBOUND_MCP_SCOPE_EVENTS_SUBSCRIBE\x10\x05\x12\x1f\n" +
+	"\x1bINBOUND_MCP_SCOPE_TEAM_READ\x10\x06\x12#\n" +
+	"\x1fINBOUND_MCP_SCOPE_TEAM_DELEGATE\x10\a\x12(\n" +
+	"$INBOUND_MCP_SCOPE_MEMORY_TRACES_READ\x10\b*\x90\x01\n" +
 	"\x16InboundMcpClientStatus\x12)\n" +
 	"%INBOUND_MCP_CLIENT_STATUS_UNSPECIFIED\x10\x00\x12$\n" +
 	" INBOUND_MCP_CLIENT_STATUS_ACTIVE\x10\x01\x12%\n" +

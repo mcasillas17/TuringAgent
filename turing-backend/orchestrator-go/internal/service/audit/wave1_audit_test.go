@@ -62,6 +62,14 @@ func TestWave1AuditProjectionsAllowlistSafeFieldsAndDropSecrets(t *testing.T) {
 			payload:   `{"toolName":"turing.memory.search","status":"ok","reason":"","arguments":"SENTINEL_INBOUND_SECRET"}`,
 		},
 		{
+			id:        "w1_imcp_delegate_tool",
+			actorType: "mcp",
+			actorID:   "mcpcli_1",
+			action:    "inbound_mcp.tool.called",
+			target:    "turing.tasks.delegate",
+			payload:   `{"toolName":"turing.tasks.delegate","profileId":"research","status":"ok","task":"SENTINEL_INBOUND_SECRET"}`,
+		},
+		{
 			id:        "w1_imcp_sub",
 			actorType: "mcp",
 			actorID:   "mcpcli_1",
@@ -181,6 +189,10 @@ func TestWave1AuditProjectionsAllowlistSafeFieldsAndDropSecrets(t *testing.T) {
 	}
 	if got := byID["w1_imcp_tool"].GetPayload(); got.GetToolName() != "turing.memory.search" || got.GetStatus() != "ok" {
 		t.Fatalf("inbound_mcp.tool.called payload = %+v", got)
+	}
+	if got := byID["w1_imcp_delegate_tool"].GetPayload(); got.GetToolName() != "turing.tasks.delegate" ||
+		got.GetDisplayName() != "research" || got.GetStatus() != "ok" {
+		t.Fatalf("inbound_mcp.tool.called (delegate) payload = %+v", got)
 	}
 	if got := byID["w1_imcp_sub"].GetPayload(); got.GetMethod() != "run.completed" ||
 		got.GetEndpointHost() != "hooks.dots.example" || got.GetStatus() != "created" {

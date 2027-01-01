@@ -31,6 +31,9 @@ var allInboundMCPScopes = []string{
 	repository.InboundMCPScopeTasksSubmit,
 	repository.InboundMCPScopeTasksRead,
 	repository.InboundMCPScopeEventsSubscribe,
+	repository.InboundMCPScopeTeamRead,
+	repository.InboundMCPScopeTeamDelegate,
+	repository.InboundMCPScopeMemoryTracesRead,
 }
 
 func (s *Server) handleOAuthProtectedResource(w http.ResponseWriter, r *http.Request) {

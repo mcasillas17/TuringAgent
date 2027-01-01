@@ -601,7 +601,9 @@ func serverCapabilities(client repository.InboundMCPClient) map[string]any {
 	if client.HasScope(repository.InboundMCPScopeEventsSubscribe) {
 		caps["events"] = map[string]any{}
 	}
-	if client.HasScope(repository.InboundMCPScopeTasksSubmit) || client.HasScope(repository.InboundMCPScopeTasksRead) {
+	if client.HasScope(repository.InboundMCPScopeTasksSubmit) ||
+		client.HasScope(repository.InboundMCPScopeTasksRead) ||
+		client.HasScope(repository.InboundMCPScopeTeamDelegate) {
 		caps["extensions"] = map[string]any{
 			"io.modelcontextprotocol/tasks": map[string]any{},
 		}

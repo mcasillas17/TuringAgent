@@ -19,9 +19,11 @@ import (
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/webhooksign"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/embeddings"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/memoryfiles"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/events"
+	teamsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/team"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -78,6 +80,12 @@ type RunCanceller interface {
 	CancelRun(ctx context.Context, runID string, reason string)
 }
 
+type TeamProvider interface {
+	Enabled() bool
+	ListAgentProfiles(ctx context.Context, req *turingv1.ListAgentProfilesRequest) (*turingv1.ListAgentProfilesResponse, error)
+	ResolveLocalSpecialistForExternalMCP(ctx context.Context, profileID string) (teamsvc.ExternalMCPLocalSpecialist, error)
+}
+
 type Options struct {
 	LocalModel                  string
 	AllowedOrigins              []string
@@ -97,6 +105,8 @@ type Options struct {
 	HTTPClient                  *http.Client
 	RetryBackoffs               []time.Duration
 	VerificationCacheTTL        time.Duration
+	Embedder                    embeddings.Embedder
+	Team                        TeamProvider
 }
 
 type verifyCacheKey struct {
@@ -122,6 +132,10 @@ type Server struct {
 	dispatcher                  RunDispatcher
 	sealer                      CredentialSealer
 	audit                       AuditRecorder
+	embedderMu                  sync.RWMutex
+	embedder                    embeddings.Embedder
+	teamMu                      sync.RWMutex
+	team                        TeamProvider
 	localModel                  string
 	allowedOrigins              map[string]struct{}
 	publicURL                   string
@@ -252,6 +266,8 @@ func New(
 		dispatcher:                  dispatcher,
 		sealer:                      sealer,
 		audit:                       audit,
+		embedder:                    opts.Embedder,
+		team:                        opts.Team,
 		localModel:                  localModel,
 		allowedOrigins:              allowedOrigins,
 		publicURL:                   publicURL,
@@ -609,6 +625,32 @@ func (s *Server) SetHTTPClient(client *http.Client) {
 	s.httpClient = backendegress.NoRedirectClient(client)
 }
 
+func (s *Server) SetEmbedder(embedder embeddings.Embedder) {
+	s.embedderMu.Lock()
+	s.embedder = embedder
+	s.embedderMu.Unlock()
+}
+
+func (s *Server) getEmbedder() embeddings.Embedder {
+	s.embedderMu.RLock()
+	embedder := s.embedder
+	s.embedderMu.RUnlock()
+	return embedder
+}
+
+func (s *Server) SetTeamProvider(team TeamProvider) {
+	s.teamMu.Lock()
+	s.team = team
+	s.teamMu.Unlock()
+}
+
+func (s *Server) getTeamProvider() TeamProvider {
+	s.teamMu.RLock()
+	team := s.team
+	s.teamMu.RUnlock()
+	return team
+}
+
 func (s *Server) outboundHTTPClient() *http.Client {
 	s.httpClientMu.RLock()
 	client := s.httpClient
@@ -758,6 +800,12 @@ func scopesFromProto(scopes []turingv1.InboundMcpScope) ([]string, error) {
 			out = append(out, repository.InboundMCPScopeTasksRead)
 		case turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_EVENTS_SUBSCRIBE:
 			out = append(out, repository.InboundMCPScopeEventsSubscribe)
+		case turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_TEAM_READ:
+			out = append(out, repository.InboundMCPScopeTeamRead)
+		case turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_TEAM_DELEGATE:
+			out = append(out, repository.InboundMCPScopeTeamDelegate)
+		case turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_MEMORY_TRACES_READ:
+			out = append(out, repository.InboundMCPScopeMemoryTracesRead)
 		default:
 			return nil, status.Error(codes.InvalidArgument, "inbound MCP scope is invalid")
 		}
@@ -777,6 +825,12 @@ func scopeToProto(scope string) turingv1.InboundMcpScope {
 		return turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_TASKS_READ
 	case repository.InboundMCPScopeEventsSubscribe:
 		return turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_EVENTS_SUBSCRIBE
+	case repository.InboundMCPScopeTeamRead:
+		return turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_TEAM_READ
+	case repository.InboundMCPScopeTeamDelegate:
+		return turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_TEAM_DELEGATE
+	case repository.InboundMCPScopeMemoryTracesRead:
+		return turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_MEMORY_TRACES_READ
 	default:
 		return turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_UNSPECIFIED
 	}

@@ -20,6 +20,12 @@ String localizedInboundMcpScopeLabel(
       return l10n.inboundMcpScopeTasksRead;
     case InboundMcpScope.eventsSubscribe:
       return l10n.inboundMcpScopeEventsSubscribe;
+    case InboundMcpScope.teamRead:
+      return l10n.inboundMcpScopeTeamRead;
+    case InboundMcpScope.teamDelegate:
+      return l10n.inboundMcpScopeTeamDelegate;
+    case InboundMcpScope.memoryTracesRead:
+      return l10n.inboundMcpScopeMemoryTracesRead;
     case InboundMcpScope.unknown:
       return l10n.inboundMcpScopeUnknown;
   }
@@ -40,6 +46,12 @@ String localizedInboundMcpScopeHint(
       return l10n.inboundMcpScopeTasksReadHint;
     case InboundMcpScope.eventsSubscribe:
       return l10n.inboundMcpScopeEventsSubscribeHint;
+    case InboundMcpScope.teamRead:
+      return l10n.inboundMcpScopeTeamReadHint;
+    case InboundMcpScope.teamDelegate:
+      return l10n.inboundMcpScopeTeamDelegateHint;
+    case InboundMcpScope.memoryTracesRead:
+      return l10n.inboundMcpScopeMemoryTracesReadHint;
     case InboundMcpScope.unknown:
       return l10n.inboundMcpScopeUnknown;
   }

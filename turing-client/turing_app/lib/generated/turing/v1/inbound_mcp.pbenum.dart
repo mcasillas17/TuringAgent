@@ -34,6 +34,14 @@ class InboundMcpScope extends $pb.ProtobufEnum {
   static const InboundMcpScope INBOUND_MCP_SCOPE_EVENTS_SUBSCRIBE =
       InboundMcpScope._(
           5, _omitEnumNames ? '' : 'INBOUND_MCP_SCOPE_EVENTS_SUBSCRIBE');
+  static const InboundMcpScope INBOUND_MCP_SCOPE_TEAM_READ =
+      InboundMcpScope._(6, _omitEnumNames ? '' : 'INBOUND_MCP_SCOPE_TEAM_READ');
+  static const InboundMcpScope INBOUND_MCP_SCOPE_TEAM_DELEGATE =
+      InboundMcpScope._(
+          7, _omitEnumNames ? '' : 'INBOUND_MCP_SCOPE_TEAM_DELEGATE');
+  static const InboundMcpScope INBOUND_MCP_SCOPE_MEMORY_TRACES_READ =
+      InboundMcpScope._(
+          8, _omitEnumNames ? '' : 'INBOUND_MCP_SCOPE_MEMORY_TRACES_READ');
 
   static const $core.List<InboundMcpScope> values = <InboundMcpScope>[
     INBOUND_MCP_SCOPE_UNSPECIFIED,
@@ -42,10 +50,13 @@ class InboundMcpScope extends $pb.ProtobufEnum {
     INBOUND_MCP_SCOPE_TASKS_SUBMIT,
     INBOUND_MCP_SCOPE_TASKS_READ,
     INBOUND_MCP_SCOPE_EVENTS_SUBSCRIBE,
+    INBOUND_MCP_SCOPE_TEAM_READ,
+    INBOUND_MCP_SCOPE_TEAM_DELEGATE,
+    INBOUND_MCP_SCOPE_MEMORY_TRACES_READ,
   ];
 
   static final $core.List<InboundMcpScope?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 5);
+      $pb.ProtobufEnum.$_initByValueList(values, 8);
   static InboundMcpScope? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

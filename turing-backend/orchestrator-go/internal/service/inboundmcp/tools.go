@@ -22,6 +22,9 @@ const (
 	toolMemoryPropose = "turing.memory.propose"
 	toolTasksSubmit   = "turing.tasks.submit"
 	toolTasksStatus   = "turing.tasks.status"
+	toolTeamList      = "turing.team.list"
+	toolTasksDelegate = "turing.tasks.delegate"
+	toolMemoryTraces  = "turing.memory.traces"
 
 	maxToolResponseBytes            = 16 * 1024
 	maxTaskStatusOutputPreviewBytes = 4096
@@ -36,6 +39,11 @@ const (
 	maxTaskPromptBytes    = 32768
 	maxIdempotencyBytes   = 128
 	maxRunIDBytes         = 128
+	maxProfileIDBytes     = 128
+	defaultTeamListLimit  = 20
+	maxTeamListLimit      = 50
+	defaultTracesLimit    = 20
+	maxTracesLimit        = 50
 	schemaMaxBytesKeyword = "x-turing-maxBytes"
 )
 
@@ -51,7 +59,7 @@ var inboundTools = []inboundToolDef{
 	{
 		name:        toolMemorySearch,
 		scope:       repository.InboundMCPScopeMemoryRead,
-		description: "Search accepted Turing memory beliefs permitted for MCP export (agent_shareable by default, or explicitly overridden for this client). Never exposes inbox proposals, withdrawn notes, persona.md, or profile.md.",
+		description: "Hybrid lexical and local semantic search over accepted Turing memory beliefs permitted for MCP export (agent_shareable by default, or explicitly overridden for this client). Never exposes inbox proposals, withdrawn notes, persona.md, or profile.md.",
 		inputSchema: map[string]any{
 			"type":                 "object",
 			"additionalProperties": false,
@@ -173,7 +181,109 @@ var inboundTools = []inboundToolDef{
 					"type":                "string",
 					"minLength":           1,
 					schemaMaxBytesKeyword: maxRunIDBytes,
-					"description":         "Run identifier returned by turing.tasks.submit (1..128 UTF-8 bytes).",
+					"description":         "Run identifier returned by turing.tasks.submit or turing.tasks.delegate (1..128 UTF-8 bytes).",
+				},
+			},
+		},
+	},
+	{
+		name:        toolTeamList,
+		scope:       repository.InboundMCPScopeTeamRead,
+		description: "List bounded metadata of active, strictly local Turing specialist profiles. Never exposes raw instructions, remote external agents, disabled or ungranted profiles, or internal secrets.",
+		inputSchema: map[string]any{
+			"type":                 "object",
+			"additionalProperties": false,
+			"properties": map[string]any{
+				"limit": map[string]any{
+					"type":        "integer",
+					"minimum":     1,
+					"maximum":     maxTeamListLimit,
+					"default":     defaultTeamListLimit,
+					"description": "Maximum number of specialist profiles to return (1..50, default 20).",
+				},
+			},
+		},
+	},
+	{
+		name:        toolTasksDelegate,
+		scope:       repository.InboundMCPScopeTeamDelegate,
+		description: "Queue a bounded task for an active local Turing specialist profile in an explicitly permitted chat session. Refuses remote-model, egressing, disabled, and ungranted profiles; enforces MEM-017 and native Turing approvals.",
+		execution: map[string]any{
+			"taskSupport": "optional",
+		},
+		inputSchema: map[string]any{
+			"type":                 "object",
+			"additionalProperties": false,
+			"required":             []string{"session_id", "profile_id", "task"},
+			"properties": map[string]any{
+				"session_id": map[string]any{
+					"type":                "string",
+					"minLength":           1,
+					schemaMaxBytesKeyword: maxSessionIDBytes,
+					"description":         "Explicitly permitted chat session ID.",
+				},
+				"profile_id": map[string]any{
+					"type":                "string",
+					"minLength":           1,
+					schemaMaxBytesKeyword: maxProfileIDBytes,
+					"description":         "Active local specialist profile ID returned by turing.team.list (1..128 UTF-8 bytes).",
+				},
+				"task": map[string]any{
+					"type":                "string",
+					"minLength":           1,
+					schemaMaxBytesKeyword: backendegress.DelegationBriefMaxTaskBytes,
+					"description":         "Task brief for the specialist (1..4096 UTF-8 bytes).",
+				},
+				"context": map[string]any{
+					"type":                "string",
+					schemaMaxBytesKeyword: backendegress.DelegationBriefMaxContextBytes,
+					"description":         "Optional additional context framed as untrusted brief data (0..8192 UTF-8 bytes).",
+				},
+				"idempotency_key": map[string]any{
+					"type":                "string",
+					"minLength":           1,
+					schemaMaxBytesKeyword: maxIdempotencyBytes,
+					"description":         "Optional idempotency key (1..128 UTF-8 bytes).",
+				},
+			},
+		},
+	},
+	{
+		name:        toolMemoryTraces,
+		scope:       repository.InboundMCPScopeMemoryTracesRead,
+		description: "Read bounded, content-free MEM-012 memory observability traces strictly for runs submitted by this MCP client in its permitted sessions. Never exposes other sessions' traces or private note bodies.",
+		inputSchema: map[string]any{
+			"type":                 "object",
+			"additionalProperties": false,
+			"properties": map[string]any{
+				"session_id": map[string]any{
+					"type":                "string",
+					"minLength":           1,
+					schemaMaxBytesKeyword: maxSessionIDBytes,
+					"description":         "Optional permitted chat session ID filter (1..256 UTF-8 bytes).",
+				},
+				"run_id": map[string]any{
+					"type":                "string",
+					"minLength":           1,
+					schemaMaxBytesKeyword: maxRunIDBytes,
+					"description":         "Optional run ID filter owned by this client (1..128 UTF-8 bytes).",
+				},
+				"event_kind": map[string]any{
+					"type": "string",
+					"enum": []string{
+						repository.MemoryTraceEventRetrieved,
+						repository.MemoryTraceEventInjected,
+						repository.MemoryTraceEventSuppressed,
+						repository.MemoryTraceEventExtracted,
+					},
+					"description": "Optional run-scoped trace event kind filter (retrieved, injected, suppressed, or extracted).",
+				},
+				"limit": map[string]any{
+					"type":        "integer",
+					"minimum":     1,
+					"maximum":     maxTracesLimit,
+					"default":     defaultTracesLimit,
+					"description": "Maximum number of trace entries to return (1..50, default 20).",
 				},
 			},
 		},
@@ -286,7 +396,7 @@ func (s *Server) handleToolsCall(
 		})
 		return nil, &rpcError{Code: rpcErrForbidden, Message: "client lacks explicit egress grant"}
 	}
-	if _, hasTask := params["task"]; hasTask && (tool.name != toolTasksSubmit || protocolVersion != ProtocolVersionModern) {
+	if _, hasTask := params["task"]; hasTask && ((tool.name != toolTasksSubmit && tool.name != toolTasksDelegate) || protocolVersion != ProtocolVersionModern) {
 		s.record(ctx, "", "mcp", client.ClientID, "inbound_mcp.tool.called", tool.name, map[string]any{
 			"clientId":        client.ClientID,
 			"toolName":        tool.name,
@@ -294,7 +404,7 @@ func (s *Server) handleToolsCall(
 			"reason":          "task_param_unsupported",
 			"protocolVersion": protocolVersion,
 		})
-		return nil, &rpcError{Code: rpcErrInvalidParams, Message: "task execution parameter is only supported for turing.tasks.submit in 2026-07-28 mode"}
+		return nil, &rpcError{Code: rpcErrInvalidParams, Message: "task execution parameter is only supported for turing.tasks.submit and turing.tasks.delegate in 2026-07-28 mode"}
 	}
 
 	args := map[string]json.RawMessage{}
@@ -348,6 +458,37 @@ func (s *Server) handleToolsCall(
 		}
 	case toolTasksStatus:
 		result, callErr = s.callTasksStatus(ctx, client, args)
+	case toolTeamList:
+		var auditReason string
+		result, callErr, auditReason = s.callTeamList(ctx, client, args)
+		if auditReason != "" {
+			extraAudit["reason"] = auditReason
+		}
+	case toolTasksDelegate:
+		var runID, sessionID, taskID, profileID, auditReason string
+		result, callErr, runID, sessionID, taskID, profileID, auditReason = s.callTasksDelegate(ctx, client, protocolVersion, params, args)
+		if runID != "" {
+			correlationID = runID
+			extraAudit["runId"] = runID
+		}
+		if sessionID != "" {
+			extraAudit["sessionId"] = sessionID
+		}
+		if taskID != "" {
+			extraAudit["taskId"] = taskID
+		}
+		if profileID != "" {
+			extraAudit["profileId"] = sanitizeAuditString(profileID, 128)
+		}
+		if auditReason != "" {
+			extraAudit["reason"] = auditReason
+		}
+	case toolMemoryTraces:
+		var auditReason string
+		result, callErr, auditReason = s.callMemoryTraces(ctx, client, args)
+		if auditReason != "" {
+			extraAudit["reason"] = auditReason
+		}
 	default:
 		callErr = &rpcError{Code: rpcErrInvalidParams, Message: "unknown tool"}
 	}
@@ -409,7 +550,7 @@ func (s *Server) callMemorySearch(ctx context.Context, client repository.Inbound
 		DestinationKind: backendegress.DestinationMCPExport,
 		Destination:     client.ClientID,
 	}
-	hits, err := s.repo.SearchMemoryNotesScoped(ctx, query, limit, scope)
+	hits, err := s.repo.SearchMemoryNotesHybrid(ctx, query, limit, scope, s.getEmbedder())
 	if err != nil {
 		return toolErrorResult("memory search failed"), nil
 	}

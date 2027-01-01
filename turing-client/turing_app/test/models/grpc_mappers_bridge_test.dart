@@ -18,6 +18,19 @@ import 'package:turing_flutter_app/models/webhook.dart';
 void main() {
   group('Inbound MCP mappers', () {
     test('maps every InboundMcpScope round-trip and handles unknown', () {
+      expect(
+        InboundMcpScope.selectable,
+        containsAll([
+          InboundMcpScope.memoryRead,
+          InboundMcpScope.memoryPropose,
+          InboundMcpScope.tasksSubmit,
+          InboundMcpScope.tasksRead,
+          InboundMcpScope.eventsSubscribe,
+          InboundMcpScope.teamRead,
+          InboundMcpScope.teamDelegate,
+          InboundMcpScope.memoryTracesRead,
+        ]),
+      );
       for (final scope in InboundMcpScope.selectable) {
         final proto = GrpcMappers.inboundMcpScopeToProto(scope);
         expect(
