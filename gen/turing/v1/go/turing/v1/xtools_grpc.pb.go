@@ -27,6 +27,9 @@ const (
 	XToolService_RejectToolCandidate_FullMethodName     = "/turing.v1.XToolService/RejectToolCandidate"
 	XToolService_SetToolCandidateEnabled_FullMethodName = "/turing.v1.XToolService/SetToolCandidateEnabled"
 	XToolService_DeleteToolCandidate_FullMethodName     = "/turing.v1.XToolService/DeleteToolCandidate"
+	XToolService_TestXToolCandidate_FullMethodName      = "/turing.v1.XToolService/TestXToolCandidate"
+	XToolService_ListXToolRevisions_FullMethodName      = "/turing.v1.XToolService/ListXToolRevisions"
+	XToolService_RollbackXToolCandidate_FullMethodName  = "/turing.v1.XToolService/RollbackXToolCandidate"
 	XToolService_ListXTools_FullMethodName              = "/turing.v1.XToolService/ListXTools"
 	XToolService_CallXTool_FullMethodName               = "/turing.v1.XToolService/CallXTool"
 )
@@ -47,6 +50,9 @@ type XToolServiceClient interface {
 	RejectToolCandidate(ctx context.Context, in *RejectToolCandidateRequest, opts ...grpc.CallOption) (*ToolCandidate, error)
 	SetToolCandidateEnabled(ctx context.Context, in *SetToolCandidateEnabledRequest, opts ...grpc.CallOption) (*ToolCandidate, error)
 	DeleteToolCandidate(ctx context.Context, in *DeleteToolCandidateRequest, opts ...grpc.CallOption) (*DeleteToolCandidateResponse, error)
+	TestXToolCandidate(ctx context.Context, in *TestXToolCandidateRequest, opts ...grpc.CallOption) (*TestXToolCandidateResponse, error)
+	ListXToolRevisions(ctx context.Context, in *ListXToolRevisionsRequest, opts ...grpc.CallOption) (*ListXToolRevisionsResponse, error)
+	RollbackXToolCandidate(ctx context.Context, in *RollbackXToolCandidateRequest, opts ...grpc.CallOption) (*RollbackXToolCandidateResponse, error)
 	ListXTools(ctx context.Context, in *ListXToolsRequest, opts ...grpc.CallOption) (*ListXToolsResponse, error)
 	CallXTool(ctx context.Context, in *CallXToolRequest, opts ...grpc.CallOption) (*CallXToolResponse, error)
 }
@@ -139,6 +145,36 @@ func (c *xToolServiceClient) DeleteToolCandidate(ctx context.Context, in *Delete
 	return out, nil
 }
 
+func (c *xToolServiceClient) TestXToolCandidate(ctx context.Context, in *TestXToolCandidateRequest, opts ...grpc.CallOption) (*TestXToolCandidateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TestXToolCandidateResponse)
+	err := c.cc.Invoke(ctx, XToolService_TestXToolCandidate_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *xToolServiceClient) ListXToolRevisions(ctx context.Context, in *ListXToolRevisionsRequest, opts ...grpc.CallOption) (*ListXToolRevisionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListXToolRevisionsResponse)
+	err := c.cc.Invoke(ctx, XToolService_ListXToolRevisions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *xToolServiceClient) RollbackXToolCandidate(ctx context.Context, in *RollbackXToolCandidateRequest, opts ...grpc.CallOption) (*RollbackXToolCandidateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RollbackXToolCandidateResponse)
+	err := c.cc.Invoke(ctx, XToolService_RollbackXToolCandidate_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *xToolServiceClient) ListXTools(ctx context.Context, in *ListXToolsRequest, opts ...grpc.CallOption) (*ListXToolsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListXToolsResponse)
@@ -175,6 +211,9 @@ type XToolServiceServer interface {
 	RejectToolCandidate(context.Context, *RejectToolCandidateRequest) (*ToolCandidate, error)
 	SetToolCandidateEnabled(context.Context, *SetToolCandidateEnabledRequest) (*ToolCandidate, error)
 	DeleteToolCandidate(context.Context, *DeleteToolCandidateRequest) (*DeleteToolCandidateResponse, error)
+	TestXToolCandidate(context.Context, *TestXToolCandidateRequest) (*TestXToolCandidateResponse, error)
+	ListXToolRevisions(context.Context, *ListXToolRevisionsRequest) (*ListXToolRevisionsResponse, error)
+	RollbackXToolCandidate(context.Context, *RollbackXToolCandidateRequest) (*RollbackXToolCandidateResponse, error)
 	ListXTools(context.Context, *ListXToolsRequest) (*ListXToolsResponse, error)
 	CallXTool(context.Context, *CallXToolRequest) (*CallXToolResponse, error)
 	mustEmbedUnimplementedXToolServiceServer()
@@ -210,6 +249,15 @@ func (UnimplementedXToolServiceServer) SetToolCandidateEnabled(context.Context, 
 }
 func (UnimplementedXToolServiceServer) DeleteToolCandidate(context.Context, *DeleteToolCandidateRequest) (*DeleteToolCandidateResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteToolCandidate not implemented")
+}
+func (UnimplementedXToolServiceServer) TestXToolCandidate(context.Context, *TestXToolCandidateRequest) (*TestXToolCandidateResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method TestXToolCandidate not implemented")
+}
+func (UnimplementedXToolServiceServer) ListXToolRevisions(context.Context, *ListXToolRevisionsRequest) (*ListXToolRevisionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListXToolRevisions not implemented")
+}
+func (UnimplementedXToolServiceServer) RollbackXToolCandidate(context.Context, *RollbackXToolCandidateRequest) (*RollbackXToolCandidateResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RollbackXToolCandidate not implemented")
 }
 func (UnimplementedXToolServiceServer) ListXTools(context.Context, *ListXToolsRequest) (*ListXToolsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListXTools not implemented")
@@ -382,6 +430,60 @@ func _XToolService_DeleteToolCandidate_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _XToolService_TestXToolCandidate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TestXToolCandidateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(XToolServiceServer).TestXToolCandidate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: XToolService_TestXToolCandidate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(XToolServiceServer).TestXToolCandidate(ctx, req.(*TestXToolCandidateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _XToolService_ListXToolRevisions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListXToolRevisionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(XToolServiceServer).ListXToolRevisions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: XToolService_ListXToolRevisions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(XToolServiceServer).ListXToolRevisions(ctx, req.(*ListXToolRevisionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _XToolService_RollbackXToolCandidate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RollbackXToolCandidateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(XToolServiceServer).RollbackXToolCandidate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: XToolService_RollbackXToolCandidate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(XToolServiceServer).RollbackXToolCandidate(ctx, req.(*RollbackXToolCandidateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _XToolService_ListXTools_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListXToolsRequest)
 	if err := dec(in); err != nil {
@@ -456,6 +558,18 @@ var XToolService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteToolCandidate",
 			Handler:    _XToolService_DeleteToolCandidate_Handler,
+		},
+		{
+			MethodName: "TestXToolCandidate",
+			Handler:    _XToolService_TestXToolCandidate_Handler,
+		},
+		{
+			MethodName: "ListXToolRevisions",
+			Handler:    _XToolService_ListXToolRevisions_Handler,
+		},
+		{
+			MethodName: "RollbackXToolCandidate",
+			Handler:    _XToolService_RollbackXToolCandidate_Handler,
 		},
 		{
 			MethodName: "ListXTools",

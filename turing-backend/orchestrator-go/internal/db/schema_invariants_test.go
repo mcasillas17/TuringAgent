@@ -364,6 +364,12 @@ var currentSchemaTablePolicies = []schemaTablePolicy{
 		kind:      schemaTableIndependent,
 		rationale: "Custom executable tool candidates are owner-managed capability records with explicit review, hash-bound approval, enablement, and deletion lifecycles; optional session/run provenance links clear via ON DELETE SET NULL.",
 	},
+	{
+		table:       "xtool_revisions",
+		kind:        schemaTableCascadeOwned,
+		sourceTable: "xtool_candidates",
+		rationale:   "Immutable approved/applied custom tool revision snapshots cascade cleanly when their owning xtool_candidates row is deleted.",
+	},
 }
 
 func TestDerivedStateSchemaPoliciesCoverCurrentSchema(t *testing.T) {

@@ -92,6 +92,29 @@ class XToolServiceClient extends $grpc.Client {
     return $createUnaryCall(_$deleteToolCandidate, request, options: options);
   }
 
+  $grpc.ResponseFuture<$0.TestXToolCandidateResponse> testXToolCandidate(
+    $0.TestXToolCandidateRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$testXToolCandidate, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.ListXToolRevisionsResponse> listXToolRevisions(
+    $0.ListXToolRevisionsRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$listXToolRevisions, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.RollbackXToolCandidateResponse>
+      rollbackXToolCandidate(
+    $0.RollbackXToolCandidateRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$rollbackXToolCandidate, request,
+        options: options);
+  }
+
   $grpc.ResponseFuture<$0.ListXToolsResponse> listXTools(
     $0.ListXToolsRequest request, {
     $grpc.CallOptions? options,
@@ -148,6 +171,21 @@ class XToolServiceClient extends $grpc.Client {
       '/turing.v1.XToolService/DeleteToolCandidate',
       ($0.DeleteToolCandidateRequest value) => value.writeToBuffer(),
       $0.DeleteToolCandidateResponse.fromBuffer);
+  static final _$testXToolCandidate = $grpc.ClientMethod<
+          $0.TestXToolCandidateRequest, $0.TestXToolCandidateResponse>(
+      '/turing.v1.XToolService/TestXToolCandidate',
+      ($0.TestXToolCandidateRequest value) => value.writeToBuffer(),
+      $0.TestXToolCandidateResponse.fromBuffer);
+  static final _$listXToolRevisions = $grpc.ClientMethod<
+          $0.ListXToolRevisionsRequest, $0.ListXToolRevisionsResponse>(
+      '/turing.v1.XToolService/ListXToolRevisions',
+      ($0.ListXToolRevisionsRequest value) => value.writeToBuffer(),
+      $0.ListXToolRevisionsResponse.fromBuffer);
+  static final _$rollbackXToolCandidate = $grpc.ClientMethod<
+          $0.RollbackXToolCandidateRequest, $0.RollbackXToolCandidateResponse>(
+      '/turing.v1.XToolService/RollbackXToolCandidate',
+      ($0.RollbackXToolCandidateRequest value) => value.writeToBuffer(),
+      $0.RollbackXToolCandidateResponse.fromBuffer);
   static final _$listXTools =
       $grpc.ClientMethod<$0.ListXToolsRequest, $0.ListXToolsResponse>(
           '/turing.v1.XToolService/ListXTools',
@@ -237,6 +275,33 @@ abstract class XToolServiceBase extends $grpc.Service {
         ($core.List<$core.int> value) =>
             $0.DeleteToolCandidateRequest.fromBuffer(value),
         ($0.DeleteToolCandidateResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.TestXToolCandidateRequest,
+            $0.TestXToolCandidateResponse>(
+        'TestXToolCandidate',
+        testXToolCandidate_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.TestXToolCandidateRequest.fromBuffer(value),
+        ($0.TestXToolCandidateResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ListXToolRevisionsRequest,
+            $0.ListXToolRevisionsResponse>(
+        'ListXToolRevisions',
+        listXToolRevisions_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ListXToolRevisionsRequest.fromBuffer(value),
+        ($0.ListXToolRevisionsResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.RollbackXToolCandidateRequest,
+            $0.RollbackXToolCandidateResponse>(
+        'RollbackXToolCandidate',
+        rollbackXToolCandidate_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.RollbackXToolCandidateRequest.fromBuffer(value),
+        ($0.RollbackXToolCandidateResponse value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.ListXToolsRequest, $0.ListXToolsResponse>(
         'ListXTools',
         listXTools_Pre,
@@ -323,6 +388,33 @@ abstract class XToolServiceBase extends $grpc.Service {
 
   $async.Future<$0.DeleteToolCandidateResponse> deleteToolCandidate(
       $grpc.ServiceCall call, $0.DeleteToolCandidateRequest request);
+
+  $async.Future<$0.TestXToolCandidateResponse> testXToolCandidate_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.TestXToolCandidateRequest> $request) async {
+    return testXToolCandidate($call, await $request);
+  }
+
+  $async.Future<$0.TestXToolCandidateResponse> testXToolCandidate(
+      $grpc.ServiceCall call, $0.TestXToolCandidateRequest request);
+
+  $async.Future<$0.ListXToolRevisionsResponse> listXToolRevisions_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.ListXToolRevisionsRequest> $request) async {
+    return listXToolRevisions($call, await $request);
+  }
+
+  $async.Future<$0.ListXToolRevisionsResponse> listXToolRevisions(
+      $grpc.ServiceCall call, $0.ListXToolRevisionsRequest request);
+
+  $async.Future<$0.RollbackXToolCandidateResponse> rollbackXToolCandidate_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.RollbackXToolCandidateRequest> $request) async {
+    return rollbackXToolCandidate($call, await $request);
+  }
+
+  $async.Future<$0.RollbackXToolCandidateResponse> rollbackXToolCandidate(
+      $grpc.ServiceCall call, $0.RollbackXToolCandidateRequest request);
 
   $async.Future<$0.ListXToolsResponse> listXTools_Pre($grpc.ServiceCall $call,
       $async.Future<$0.ListXToolsRequest> $request) async {

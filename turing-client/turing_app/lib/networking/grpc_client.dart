@@ -4439,6 +4439,68 @@ class TuringGrpcApi
   }
 
   @override
+  Future<XToolTestRunResult> testXToolCandidate({
+    required String candidateId,
+    required String sourceSha256,
+    List<XToolTestCaseInput> testCases = const [],
+    bool allowUnisolatedSubprocess = false,
+  }) {
+    return _statusCall('xtools', () async {
+      final response = await _xtools.testXToolCandidate(
+        xtoolpb.TestXToolCandidateRequest(
+          candidateId: candidateId,
+          sourceSha256: sourceSha256,
+          allowUnisolatedSubprocess: allowUnisolatedSubprocess,
+          testCases: testCases.map(
+            (tc) => xtoolpb.XToolTestCase(
+              name: tc.name,
+              inputJson: tc.inputJson,
+              expectedExitCode: tc.expectedExitCode,
+              expectedStdoutContains: tc.expectedStdoutContains,
+            ),
+          ),
+        ),
+        options: grpc.CallOptions(timeout: const Duration(seconds: 75)),
+      );
+      return GrpcMappers.xtoolTestRunResultToModel(response);
+    });
+  }
+
+  @override
+  Future<List<XToolRevision>> listXToolRevisions({
+    required String candidateId,
+  }) {
+    return _statusCall('xtools', () async {
+      final response = await _xtools.listXToolRevisions(
+        xtoolpb.ListXToolRevisionsRequest(candidateId: candidateId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return List.unmodifiable(
+        response.revisions.map(GrpcMappers.xtoolRevisionToModel),
+      );
+    });
+  }
+
+  @override
+  Future<XToolRollbackResult> rollbackXToolCandidate({
+    required String candidateId,
+    required String targetRevisionId,
+    required String expectedCurrentSourceSha256,
+  }) {
+    return _statusCall('xtools', () async {
+      final response = await _xtools.rollbackXToolCandidate(
+        xtoolpb.RollbackXToolCandidateRequest(
+          candidateId: candidateId,
+          targetRevisionId: targetRevisionId,
+          expectedCurrentSourceSha256: expectedCurrentSourceSha256,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.xtoolRollbackResultToModel(response);
+    });
+  }
+
+  @override
   Future<WatchListSnapshot> listWatches() {
     return _statusCall('watches', () async {
       final response = await _watches.listWatches(

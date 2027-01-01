@@ -240,6 +240,12 @@ type Config struct {
 	// XToolsWorkspaceRoot optionally overrides the base directory for ephemeral
 	// 0700 per-invocation workspaces. Empty uses a subdirectory beside DatabasePath.
 	XToolsWorkspaceRoot string
+	// XToolsSandboxMode selects "subprocess" (default portable fallback) or
+	// "container" (ephemeral unprivileged network-isolated container sandbox).
+	XToolsSandboxMode xtools.SandboxMode
+	// XToolsContainer holds validated container-sandbox settings when
+	// XToolsSandboxMode == "container".
+	XToolsContainer xtools.ContainerConfig
 	// MCPClientEra selects whether MCP clients speak legacy 2025-11-25 only
 	// ("legacy", default) or probe modern 2026-07-28 via server/discover first
 	// with legacy fallback ("dual").
@@ -1025,6 +1031,35 @@ func LoadFromMap(env map[string]string) (Config, error) {
 			return Config{}, fmt.Errorf("TURING_XTOOLS_WORKSPACE_ROOT must be a clean non-root absolute path")
 		}
 	}
+	xtoolsSandboxMode, err := xtools.ValidateSandboxMode(env["TURING_XTOOLS_SANDBOX_MODE"])
+	if err != nil {
+		return Config{}, err
+	}
+	xtoolsContainerMemMB, err := positiveIntValue("TURING_XTOOLS_CONTAINER_MEMORY_MB", xtools.DefaultContainerMemoryMB)
+	if err != nil {
+		return Config{}, err
+	}
+	xtoolsContainerPIDs, err := positiveIntValue("TURING_XTOOLS_CONTAINER_PIDS_LIMIT", xtools.DefaultContainerPIDsLimit)
+	if err != nil {
+		return Config{}, err
+	}
+	xtoolsContainerTmpfsMB, err := positiveIntValue("TURING_XTOOLS_CONTAINER_TMPFS_MB", xtools.DefaultContainerTmpfsMB)
+	if err != nil {
+		return Config{}, err
+	}
+	xtoolsContainerCfg, err := xtools.ValidateContainerConfig(xtools.ContainerConfig{
+		RuntimeBinary: env["TURING_XTOOLS_CONTAINER_RUNTIME"],
+		Image:         env["TURING_XTOOLS_CONTAINER_IMAGE"],
+		User:          env["TURING_XTOOLS_CONTAINER_USER"],
+		MemoryMB:      xtoolsContainerMemMB,
+		CPUs:          env["TURING_XTOOLS_CONTAINER_CPUS"],
+		PIDsLimit:     xtoolsContainerPIDs,
+		TmpfsMB:       xtoolsContainerTmpfsMB,
+		NetworkMode:   env["TURING_XTOOLS_CONTAINER_NETWORK"],
+	}, xtoolsSandboxMode == xtools.SandboxModeContainer)
+	if err != nil {
+		return Config{}, err
+	}
 	return Config{
 		ClientAPIKey:                clientKey,
 		RuntimeToken:                runtimeToken,
@@ -1131,6 +1166,8 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		XToolsTimeoutMS:             xtoolsTimeoutMS,
 		XToolsMaxOutputBytes:        xtoolsMaxOutputBytes,
 		XToolsWorkspaceRoot:         xtoolsWorkspaceRoot,
+		XToolsSandboxMode:           xtoolsSandboxMode,
+		XToolsContainer:             xtoolsContainerCfg,
 	}, nil
 }
 

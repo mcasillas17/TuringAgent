@@ -270,6 +270,9 @@ var publicMethodScopes = map[string][]string{
 	turingv1.XToolService_RejectToolCandidate_FullMethodName:     {repository.DeviceScopeApprovals, repository.DeviceScopeWorkspace},
 	turingv1.XToolService_SetToolCandidateEnabled_FullMethodName: {repository.DeviceScopeWorkspace},
 	turingv1.XToolService_DeleteToolCandidate_FullMethodName:     {repository.DeviceScopeWorkspace},
+	turingv1.XToolService_TestXToolCandidate_FullMethodName:      {repository.DeviceScopeWorkspace},
+	turingv1.XToolService_ListXToolRevisions_FullMethodName:      {repository.DeviceScopeRead, repository.DeviceScopeApprovals},
+	turingv1.XToolService_RollbackXToolCandidate_FullMethodName:  {repository.DeviceScopeWorkspace},
 
 	// ChannelService (public owner management facet only; internal channel-gateway
 	// ingest/poll/report RPCs stay unmapped -> denied for devices)

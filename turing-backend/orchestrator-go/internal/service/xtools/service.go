@@ -42,10 +42,15 @@ type AttentionHintPublisher interface {
 	PublishAttentionChanged()
 }
 
+// Runner is the pluggable out-of-process sandbox execution backend used by
+// XToolService (satisfied by internal/xtools.Runner for portable subprocess
+// execution and internal/xtools.ContainerRunner for network-isolated containers).
+type Runner = xtoolrt.SandboxRunner
+
 type Server struct {
 	turingv1.UnimplementedXToolServiceServer
 	repo      *repository.Repository
-	runner    *xtoolrt.Runner
+	runner    Runner
 	enabled   bool
 	audit     AuditRecorder
 	approvals ApprovalEnforcer
@@ -53,7 +58,7 @@ type Server struct {
 	hints     AttentionHintPublisher
 }
 
-func New(repo *repository.Repository, runner *xtoolrt.Runner, enabled bool, audit AuditRecorder) *Server {
+func New(repo *repository.Repository, runner Runner, enabled bool, audit AuditRecorder) *Server {
 	return &Server{
 		repo:    repo,
 		runner:  runner,
@@ -104,6 +109,17 @@ func (s *Server) maxOutputBytes() int {
 		return s.runner.MaxOutputBytes()
 	}
 	return xtoolrt.DefaultOutputBytes
+}
+
+func (s *Server) sandboxMode() string {
+	if s.runner != nil {
+		return string(s.runner.SandboxMode())
+	}
+	return string(xtoolrt.SandboxModeSubprocess)
+}
+
+func (s *Server) networkIsolated() bool {
+	return s.runner != nil && s.runner.NetworkIsolated()
 }
 
 func (s *Server) CreateToolCandidate(ctx context.Context, req *turingv1.CreateToolCandidateRequest) (*turingv1.ToolCandidate, error) {
@@ -215,10 +231,12 @@ func (s *Server) ListToolCandidates(ctx context.Context, _ *turingv1.ListToolCan
 		out = append(out, candidateToProto(item))
 	}
 	return &turingv1.ListToolCandidatesResponse{
-		Candidates:     out,
-		RuntimeEnabled: s.enabled,
-		MaxTimeoutMs:   int32(s.maxTimeoutMS()),
-		MaxOutputBytes: int32(s.maxOutputBytes()),
+		Candidates:      out,
+		RuntimeEnabled:  s.enabled,
+		MaxTimeoutMs:    int32(s.maxTimeoutMS()),
+		MaxOutputBytes:  int32(s.maxOutputBytes()),
+		SandboxMode:     s.sandboxMode(),
+		NetworkIsolated: s.networkIsolated(),
 	}, nil
 }
 
@@ -241,11 +259,11 @@ func (s *Server) ApproveToolCandidate(ctx context.Context, req *turingv1.Approve
 	if expectedHash == "" {
 		return nil, status.Error(codes.InvalidArgument, "source_sha256 is required to approve a tool candidate")
 	}
-	approved, err := s.repo.ApproveXToolCandidate(ctx, strings.TrimSpace(req.GetCandidateId()), expectedHash)
+	actorType, actorID := auth.ActorFromContext(ctx)
+	approved, err := s.repo.ApproveXToolCandidate(ctx, strings.TrimSpace(req.GetCandidateId()), expectedHash, actorType, actorID)
 	if err != nil {
 		return nil, mapCandidateError(err, "approve tool candidate failed")
 	}
-	actorType, actorID := auth.ActorFromContext(ctx)
 	s.record(ctx, "", actorType, actorID, "xtool.candidate.approved", approved.CandidateID, map[string]any{
 		"toolName":     approved.ToolName(),
 		"runtime":      approved.Runtime,
@@ -408,6 +426,8 @@ func mapCandidateError(err error, fallback string) error {
 	switch {
 	case errors.Is(err, repository.ErrXToolCandidateNotFound):
 		return status.Error(codes.NotFound, "tool candidate not found")
+	case errors.Is(err, repository.ErrXToolRevisionNotFound):
+		return status.Error(codes.NotFound, "tool candidate revision not found")
 	case errors.Is(err, repository.ErrXToolCandidateNameTaken):
 		return status.Error(codes.AlreadyExists, "a tool candidate with that name already exists")
 	case errors.Is(err, repository.ErrXToolCandidateLimit):
@@ -415,6 +435,8 @@ func mapCandidateError(err error, fallback string) error {
 	case errors.Is(err, repository.ErrXToolHashMismatch):
 		return status.Error(codes.FailedPrecondition, err.Error())
 	case errors.Is(err, repository.ErrXToolNotApproved):
+		return status.Error(codes.FailedPrecondition, err.Error())
+	case errors.Is(err, repository.ErrXToolRollbackNoOp):
 		return status.Error(codes.FailedPrecondition, err.Error())
 	default:
 		return status.Error(codes.Internal, fallback)
@@ -528,6 +550,24 @@ func candidateToProto(c repository.XToolCandidate) *turingv1.ToolCandidate {
 		SourceDiff:           diff,
 		CreatedAt:            parseProtoTimestamp(c.CreatedAt),
 		UpdatedAt:            parseProtoTimestamp(c.UpdatedAt),
+		RevisionCount:        int32(c.RevisionCount),
+	}
+	if c.LastTestSourceSHA256 != "" && xtoolrt.EqualSHA256(c.LastTestSourceSHA256, c.SourceSHA256) {
+		summary := &turingv1.XToolTestSummary{
+			SourceSha256:    c.LastTestSourceSHA256,
+			Passed:          c.LastTestPassed,
+			PassedCount:     int32(c.LastTestPassedCount),
+			FailedCount:     int32(c.LastTestFailedCount),
+			ExitCode:        int32(c.LastTestExitCode),
+			DurationMs:      c.LastTestDurationMS,
+			OutputPreview:   c.LastTestOutputPreview,
+			SandboxMode:     c.LastTestSandboxMode,
+			NetworkIsolated: c.LastTestNetworkIsolated,
+		}
+		if c.LastTestAt.Valid {
+			summary.TestedAt = parseProtoTimestamp(c.LastTestAt.String)
+		}
+		out.LastTestSummary = summary
 	}
 	if c.ApprovedAt.Valid {
 		out.ApprovedAt = parseProtoTimestamp(c.ApprovedAt.String)

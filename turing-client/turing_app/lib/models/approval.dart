@@ -70,6 +70,7 @@ class XToolExecutionPreview {
     required this.declaredEnv,
     required this.networkDisabled,
     required this.ephemeralWorkspace,
+    this.sandboxMode = 'subprocess',
   });
 
   final String candidateId;
@@ -82,6 +83,7 @@ class XToolExecutionPreview {
   final List<String> declaredEnv;
   final bool networkDisabled;
   final bool ephemeralWorkspace;
+  final String sandboxMode;
 }
 
 class ApprovalDetails {

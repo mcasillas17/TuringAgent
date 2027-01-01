@@ -73,11 +73,11 @@ func TestXToolCandidateRevisionBoundLifecycleAndAttentionProjection(t *testing.T
 		t.Fatalf("enable before approve err = %v, want ErrXToolNotApproved", err)
 	}
 	// Approving with wrong SHA-256 fails closed.
-	if _, err := repo.ApproveXToolCandidate(ctx, created.CandidateID, "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"); !errors.Is(err, ErrXToolHashMismatch) {
+	if _, err := repo.ApproveXToolCandidate(ctx, created.CandidateID, "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "client", "owner-1"); !errors.Is(err, ErrXToolHashMismatch) {
 		t.Fatalf("approve wrong hash err = %v, want ErrXToolHashMismatch", err)
 	}
 	// Approving with exact SHA-256 succeeds, and keeps enabled=false (XTOOL-002).
-	approved, err := repo.ApproveXToolCandidate(ctx, created.CandidateID, hash1)
+	approved, err := repo.ApproveXToolCandidate(ctx, created.CandidateID, hash1, "client", "owner-1")
 	if err != nil {
 		t.Fatalf("ApproveXToolCandidate: %v", err)
 	}
@@ -163,5 +163,122 @@ func TestAutomationsRefuseXTools(t *testing.T) {
 	})
 	if !errors.Is(err, ErrAutomationXToolUnsupported) {
 		t.Fatalf("CreateAutomation(xtools) err = %v, want ErrAutomationXToolUnsupported", err)
+	}
+}
+
+func TestXToolRepositoryTestSummaryAndCrossCandidateRollbackIsolation(t *testing.T) {
+	ctx := context.Background()
+	repo := openXToolsTestRepo(t)
+
+	srcA := "echo a\n"
+	hashA := xtools.SourceSHA256(srcA)
+	candA, err := repo.CreateXToolCandidate(ctx, NewXToolCandidate{
+		Name:            "tool_a",
+		DisplayName:     "Tool A",
+		Description:     "First tool",
+		Runtime:         string(xtools.RuntimePosixSh),
+		InputSchemaJSON: `{"type":"object","properties":{}}`,
+		SourceCode:      srcA,
+		SourceSHA256:    hashA,
+		TimeoutMS:       3000,
+		MaxOutputBytes:  2048,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srcB := "echo b\n"
+	hashB := xtools.SourceSHA256(srcB)
+	candB, err := repo.CreateXToolCandidate(ctx, NewXToolCandidate{
+		Name:            "tool_b",
+		DisplayName:     "Tool B",
+		Description:     "Second tool",
+		Runtime:         string(xtools.RuntimePosixSh),
+		InputSchemaJSON: `{"type":"object","properties":{}}`,
+		SourceCode:      srcB,
+		SourceSHA256:    hashB,
+		TimeoutMS:       3000,
+		MaxOutputBytes:  2048,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Recording test summary with wrong hash fails closed.
+	if _, err := repo.RecordXToolCandidateTest(ctx, RecordXToolCandidateTestInput{
+		CandidateID:  candA.CandidateID,
+		SourceSHA256: hashB,
+		Passed:       true,
+		PassedCount:  1,
+		SandboxMode:  "subprocess",
+	}); !errors.Is(err, ErrXToolHashMismatch) {
+		t.Fatalf("RecordXToolCandidateTest wrong hash = %v, want ErrXToolHashMismatch", err)
+	}
+
+	if _, err := repo.ApproveXToolCandidate(ctx, candA.CandidateID, hashA, "client", "owner-1"); err != nil {
+		t.Fatal(err)
+	}
+	revsA, hasMore, err := repo.ListXToolRevisions(ctx, candA.CandidateID, 10)
+	if err != nil || hasMore || len(revsA) != 1 || revsA[0].ActorID != "owner-1" {
+		t.Fatalf("ListXToolRevisions(A) = %+v, hasMore=%v, err=%v", revsA, hasMore, err)
+	}
+
+	// No-op rollback to the already-current approved revision is refused.
+	if _, _, err := repo.RollbackXToolCandidate(ctx, RollbackXToolCandidateInput{
+		CandidateID:                 candA.CandidateID,
+		TargetRevisionID:            revsA[0].RevisionID,
+		ExpectedCurrentSourceSHA256: hashA,
+		MaxTimeoutMS:                10000,
+		MaxOutputBytes:              16384,
+	}); !errors.Is(err, ErrXToolRollbackNoOp) {
+		t.Fatalf("no-op rollback err = %v, want ErrXToolRollbackNoOp", err)
+	}
+
+	// Settings-only edit (same source_sha256, newer updated_at) rejects stale
+	// test summary persistence via ExpectedUpdatedAt CAS check.
+	staleUpdatedAt := candA.UpdatedAt
+	time.Sleep(2 * time.Millisecond)
+	if _, err := repo.UpdateXToolCandidate(ctx, UpdateXToolCandidateInput{
+		CandidateID:     candA.CandidateID,
+		DisplayName:     "Tool A",
+		Description:     "Settings changed only",
+		Runtime:         string(xtools.RuntimePosixSh),
+		InputSchemaJSON: `{"type":"object","properties":{}}`,
+		SourceCode:      srcA,
+		SourceSHA256:    hashA,
+		DeclaredEnv:     []string{"NEW_VAR=1"},
+		TimeoutMS:       4000,
+		MaxOutputBytes:  2048,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.RecordXToolCandidateTest(ctx, RecordXToolCandidateTestInput{
+		CandidateID:       candA.CandidateID,
+		SourceSHA256:      hashA,
+		ExpectedUpdatedAt: staleUpdatedAt,
+		Passed:            true,
+		PassedCount:       1,
+		SandboxMode:       "subprocess",
+	}); !errors.Is(err, ErrXToolHashMismatch) {
+		t.Fatalf("RecordXToolCandidateTest after settings-only edit = %v, want ErrXToolHashMismatch", err)
+	}
+
+	// Approving edited settings adds Revision 2; limit=1 returns hasMore=true.
+	if _, err := repo.ApproveXToolCandidate(ctx, candA.CandidateID, hashA, "client", "owner-1"); err != nil {
+		t.Fatal(err)
+	}
+	paged, pageHasMore, err := repo.ListXToolRevisions(ctx, candA.CandidateID, 1)
+	if err != nil || len(paged) != 1 || !pageHasMore || paged[0].RevisionNumber != 2 {
+		t.Fatalf("paged revisions = %+v hasMore=%v err=%v, want rev 2 + hasMore", paged, pageHasMore, err)
+	}
+
+	// Cannot roll back candidate B using a revision belonging to candidate A.
+	if _, _, err := repo.RollbackXToolCandidate(ctx, RollbackXToolCandidateInput{
+		CandidateID:                 candB.CandidateID,
+		TargetRevisionID:            revsA[0].RevisionID,
+		ExpectedCurrentSourceSHA256: hashB,
+		MaxTimeoutMS:                10000,
+		MaxOutputBytes:              16384,
+	}); !errors.Is(err, ErrXToolRevisionNotFound) {
+		t.Fatalf("cross-candidate rollback err = %v, want ErrXToolRevisionNotFound", err)
 	}
 }

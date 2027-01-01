@@ -337,9 +337,14 @@ type ToolCandidate struct {
 	PreviousSourceCode   string                 `protobuf:"bytes,22,opt,name=previous_source_code,json=previousSourceCode,proto3" json:"previous_source_code,omitempty"`
 	PreviousSourceSha256 string                 `protobuf:"bytes,23,opt,name=previous_source_sha256,json=previousSourceSha256,proto3" json:"previous_source_sha256,omitempty"`
 	// Unified diff from previous_source_code to source_code for owner review.
-	SourceDiff    string                 `protobuf:"bytes,24,opt,name=source_diff,json=sourceDiff,proto3" json:"source_diff,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,25,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,26,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	SourceDiff string                 `protobuf:"bytes,24,opt,name=source_diff,json=sourceDiff,proto3" json:"source_diff,omitempty"`
+	CreatedAt  *timestamppb.Timestamp `protobuf:"bytes,25,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt  *timestamppb.Timestamp `protobuf:"bytes,26,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Latest bounded sandbox test summary bound strictly to source_sha256.
+	// Cleared whenever the candidate is edited or rolled back.
+	LastTestSummary *XToolTestSummary `protobuf:"bytes,27,opt,name=last_test_summary,json=lastTestSummary,proto3" json:"last_test_summary,omitempty"`
+	// Number of immutable approved/applied revisions stored for this candidate.
+	RevisionCount int32 `protobuf:"varint,28,opt,name=revision_count,json=revisionCount,proto3" json:"revision_count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -556,6 +561,862 @@ func (x *ToolCandidate) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *ToolCandidate) GetLastTestSummary() *XToolTestSummary {
+	if x != nil {
+		return x.LastTestSummary
+	}
+	return nil
+}
+
+func (x *ToolCandidate) GetRevisionCount() int32 {
+	if x != nil {
+		return x.RevisionCount
+	}
+	return 0
+}
+
+// Bounded summary of the latest sandbox test-fixture run against a specific
+// candidate source_sha256 (XTOOL-002).
+type XToolTestSummary struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	SourceSha256 string                 `protobuf:"bytes,1,opt,name=source_sha256,json=sourceSha256,proto3" json:"source_sha256,omitempty"`
+	Passed       bool                   `protobuf:"varint,2,opt,name=passed,proto3" json:"passed,omitempty"`
+	PassedCount  int32                  `protobuf:"varint,3,opt,name=passed_count,json=passedCount,proto3" json:"passed_count,omitempty"`
+	FailedCount  int32                  `protobuf:"varint,4,opt,name=failed_count,json=failedCount,proto3" json:"failed_count,omitempty"`
+	ExitCode     int32                  `protobuf:"varint,5,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
+	DurationMs   int64                  `protobuf:"varint,6,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
+	// Redacted, bounded combined stdout/stderr preview.
+	OutputPreview string `protobuf:"bytes,7,opt,name=output_preview,json=outputPreview,proto3" json:"output_preview,omitempty"`
+	// Active sandbox backend that executed the tests ("subprocess" or "container").
+	SandboxMode     string                 `protobuf:"bytes,8,opt,name=sandbox_mode,json=sandboxMode,proto3" json:"sandbox_mode,omitempty"`
+	NetworkIsolated bool                   `protobuf:"varint,9,opt,name=network_isolated,json=networkIsolated,proto3" json:"network_isolated,omitempty"`
+	TestedAt        *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=tested_at,json=testedAt,proto3" json:"tested_at,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *XToolTestSummary) Reset() {
+	*x = XToolTestSummary{}
+	mi := &file_turing_v1_xtools_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *XToolTestSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*XToolTestSummary) ProtoMessage() {}
+
+func (x *XToolTestSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_xtools_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use XToolTestSummary.ProtoReflect.Descriptor instead.
+func (*XToolTestSummary) Descriptor() ([]byte, []int) {
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *XToolTestSummary) GetSourceSha256() string {
+	if x != nil {
+		return x.SourceSha256
+	}
+	return ""
+}
+
+func (x *XToolTestSummary) GetPassed() bool {
+	if x != nil {
+		return x.Passed
+	}
+	return false
+}
+
+func (x *XToolTestSummary) GetPassedCount() int32 {
+	if x != nil {
+		return x.PassedCount
+	}
+	return 0
+}
+
+func (x *XToolTestSummary) GetFailedCount() int32 {
+	if x != nil {
+		return x.FailedCount
+	}
+	return 0
+}
+
+func (x *XToolTestSummary) GetExitCode() int32 {
+	if x != nil {
+		return x.ExitCode
+	}
+	return 0
+}
+
+func (x *XToolTestSummary) GetDurationMs() int64 {
+	if x != nil {
+		return x.DurationMs
+	}
+	return 0
+}
+
+func (x *XToolTestSummary) GetOutputPreview() string {
+	if x != nil {
+		return x.OutputPreview
+	}
+	return ""
+}
+
+func (x *XToolTestSummary) GetSandboxMode() string {
+	if x != nil {
+		return x.SandboxMode
+	}
+	return ""
+}
+
+func (x *XToolTestSummary) GetNetworkIsolated() bool {
+	if x != nil {
+		return x.NetworkIsolated
+	}
+	return false
+}
+
+func (x *XToolTestSummary) GetTestedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.TestedAt
+	}
+	return nil
+}
+
+type XToolTestCase struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Optional short label for this test case (defaults to "case-N").
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// JSON object string validated against the candidate's input_schema_json.
+	InputJson string `protobuf:"bytes,2,opt,name=input_json,json=inputJson,proto3" json:"input_json,omitempty"`
+	// Expected exit code (0..255; defaults to 0).
+	ExpectedExitCode int32 `protobuf:"varint,3,opt,name=expected_exit_code,json=expectedExitCode,proto3" json:"expected_exit_code,omitempty"`
+	// Optional substring that must appear in stdout for this case to pass.
+	ExpectedStdoutContains string `protobuf:"bytes,4,opt,name=expected_stdout_contains,json=expectedStdoutContains,proto3" json:"expected_stdout_contains,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *XToolTestCase) Reset() {
+	*x = XToolTestCase{}
+	mi := &file_turing_v1_xtools_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *XToolTestCase) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*XToolTestCase) ProtoMessage() {}
+
+func (x *XToolTestCase) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_xtools_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use XToolTestCase.ProtoReflect.Descriptor instead.
+func (*XToolTestCase) Descriptor() ([]byte, []int) {
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *XToolTestCase) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *XToolTestCase) GetInputJson() string {
+	if x != nil {
+		return x.InputJson
+	}
+	return ""
+}
+
+func (x *XToolTestCase) GetExpectedExitCode() int32 {
+	if x != nil {
+		return x.ExpectedExitCode
+	}
+	return 0
+}
+
+func (x *XToolTestCase) GetExpectedStdoutContains() string {
+	if x != nil {
+		return x.ExpectedStdoutContains
+	}
+	return ""
+}
+
+type XToolTestCaseResult struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Name       string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Passed     bool                   `protobuf:"varint,2,opt,name=passed,proto3" json:"passed,omitempty"`
+	Outcome    string                 `protobuf:"bytes,3,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	ExitCode   int32                  `protobuf:"varint,4,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
+	DurationMs int64                  `protobuf:"varint,5,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
+	// Redacted, bounded stdout/stderr previews.
+	StdoutPreview   string `protobuf:"bytes,6,opt,name=stdout_preview,json=stdoutPreview,proto3" json:"stdout_preview,omitempty"`
+	StderrPreview   string `protobuf:"bytes,7,opt,name=stderr_preview,json=stderrPreview,proto3" json:"stderr_preview,omitempty"`
+	OutputTruncated bool   `protobuf:"varint,8,opt,name=output_truncated,json=outputTruncated,proto3" json:"output_truncated,omitempty"`
+	FailureReason   string `protobuf:"bytes,9,opt,name=failure_reason,json=failureReason,proto3" json:"failure_reason,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *XToolTestCaseResult) Reset() {
+	*x = XToolTestCaseResult{}
+	mi := &file_turing_v1_xtools_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *XToolTestCaseResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*XToolTestCaseResult) ProtoMessage() {}
+
+func (x *XToolTestCaseResult) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_xtools_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use XToolTestCaseResult.ProtoReflect.Descriptor instead.
+func (*XToolTestCaseResult) Descriptor() ([]byte, []int) {
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *XToolTestCaseResult) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *XToolTestCaseResult) GetPassed() bool {
+	if x != nil {
+		return x.Passed
+	}
+	return false
+}
+
+func (x *XToolTestCaseResult) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+func (x *XToolTestCaseResult) GetExitCode() int32 {
+	if x != nil {
+		return x.ExitCode
+	}
+	return 0
+}
+
+func (x *XToolTestCaseResult) GetDurationMs() int64 {
+	if x != nil {
+		return x.DurationMs
+	}
+	return 0
+}
+
+func (x *XToolTestCaseResult) GetStdoutPreview() string {
+	if x != nil {
+		return x.StdoutPreview
+	}
+	return ""
+}
+
+func (x *XToolTestCaseResult) GetStderrPreview() string {
+	if x != nil {
+		return x.StderrPreview
+	}
+	return ""
+}
+
+func (x *XToolTestCaseResult) GetOutputTruncated() bool {
+	if x != nil {
+		return x.OutputTruncated
+	}
+	return false
+}
+
+func (x *XToolTestCaseResult) GetFailureReason() string {
+	if x != nil {
+		return x.FailureReason
+	}
+	return ""
+}
+
+type TestXToolCandidateRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	CandidateId string                 `protobuf:"bytes,1,opt,name=candidate_id,json=candidateId,proto3" json:"candidate_id,omitempty"`
+	// Required exact SHA-256 binding against the candidate's current source_sha256.
+	SourceSha256 string `protobuf:"bytes,2,opt,name=source_sha256,json=sourceSha256,proto3" json:"source_sha256,omitempty"`
+	// Bounded fixture cases (up to 8). If empty, runs one default "{}" smoke case.
+	TestCases []*XToolTestCase `protobuf:"bytes,3,rep,name=test_cases,json=testCases,proto3" json:"test_cases,omitempty"`
+	// Required explicit acknowledgement when the orchestrator is running the
+	// non-isolated subprocess fallback (TURING_XTOOLS_SANDBOX_MODE=subprocess).
+	// Not required in container sandbox mode (--network=none).
+	AllowUnisolatedSubprocess bool `protobuf:"varint,4,opt,name=allow_unisolated_subprocess,json=allowUnisolatedSubprocess,proto3" json:"allow_unisolated_subprocess,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
+}
+
+func (x *TestXToolCandidateRequest) Reset() {
+	*x = TestXToolCandidateRequest{}
+	mi := &file_turing_v1_xtools_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TestXToolCandidateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TestXToolCandidateRequest) ProtoMessage() {}
+
+func (x *TestXToolCandidateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_xtools_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TestXToolCandidateRequest.ProtoReflect.Descriptor instead.
+func (*TestXToolCandidateRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *TestXToolCandidateRequest) GetCandidateId() string {
+	if x != nil {
+		return x.CandidateId
+	}
+	return ""
+}
+
+func (x *TestXToolCandidateRequest) GetSourceSha256() string {
+	if x != nil {
+		return x.SourceSha256
+	}
+	return ""
+}
+
+func (x *TestXToolCandidateRequest) GetTestCases() []*XToolTestCase {
+	if x != nil {
+		return x.TestCases
+	}
+	return nil
+}
+
+func (x *TestXToolCandidateRequest) GetAllowUnisolatedSubprocess() bool {
+	if x != nil {
+		return x.AllowUnisolatedSubprocess
+	}
+	return false
+}
+
+type TestXToolCandidateResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Candidate     *ToolCandidate         `protobuf:"bytes,1,opt,name=candidate,proto3" json:"candidate,omitempty"`
+	Summary       *XToolTestSummary      `protobuf:"bytes,2,opt,name=summary,proto3" json:"summary,omitempty"`
+	Results       []*XToolTestCaseResult `protobuf:"bytes,3,rep,name=results,proto3" json:"results,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TestXToolCandidateResponse) Reset() {
+	*x = TestXToolCandidateResponse{}
+	mi := &file_turing_v1_xtools_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TestXToolCandidateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TestXToolCandidateResponse) ProtoMessage() {}
+
+func (x *TestXToolCandidateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_xtools_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TestXToolCandidateResponse.ProtoReflect.Descriptor instead.
+func (*TestXToolCandidateResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *TestXToolCandidateResponse) GetCandidate() *ToolCandidate {
+	if x != nil {
+		return x.Candidate
+	}
+	return nil
+}
+
+func (x *TestXToolCandidateResponse) GetSummary() *XToolTestSummary {
+	if x != nil {
+		return x.Summary
+	}
+	return nil
+}
+
+func (x *TestXToolCandidateResponse) GetResults() []*XToolTestCaseResult {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
+// One immutable approved or rolled-back revision of a custom tool candidate.
+type XToolRevision struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	RevisionId      string                 `protobuf:"bytes,1,opt,name=revision_id,json=revisionId,proto3" json:"revision_id,omitempty"`
+	CandidateId     string                 `protobuf:"bytes,2,opt,name=candidate_id,json=candidateId,proto3" json:"candidate_id,omitempty"`
+	RevisionNumber  int32                  `protobuf:"varint,3,opt,name=revision_number,json=revisionNumber,proto3" json:"revision_number,omitempty"`
+	SourceSha256    string                 `protobuf:"bytes,4,opt,name=source_sha256,json=sourceSha256,proto3" json:"source_sha256,omitempty"`
+	ManifestJson    string                 `protobuf:"bytes,5,opt,name=manifest_json,json=manifestJson,proto3" json:"manifest_json,omitempty"`
+	DisplayName     string                 `protobuf:"bytes,6,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	Description     string                 `protobuf:"bytes,7,opt,name=description,proto3" json:"description,omitempty"`
+	Runtime         XToolRuntime           `protobuf:"varint,8,opt,name=runtime,proto3,enum=turing.v1.XToolRuntime" json:"runtime,omitempty"`
+	InputSchemaJson string                 `protobuf:"bytes,9,opt,name=input_schema_json,json=inputSchemaJson,proto3" json:"input_schema_json,omitempty"`
+	SourceCode      string                 `protobuf:"bytes,10,opt,name=source_code,json=sourceCode,proto3" json:"source_code,omitempty"`
+	DeclaredEnv     []string               `protobuf:"bytes,11,rep,name=declared_env,json=declaredEnv,proto3" json:"declared_env,omitempty"`
+	TimeoutMs       int32                  `protobuf:"varint,12,opt,name=timeout_ms,json=timeoutMs,proto3" json:"timeout_ms,omitempty"`
+	MaxOutputBytes  int32                  `protobuf:"varint,13,opt,name=max_output_bytes,json=maxOutputBytes,proto3" json:"max_output_bytes,omitempty"`
+	ScanFindings    []*XToolScanFinding    `protobuf:"bytes,14,rep,name=scan_findings,json=scanFindings,proto3" json:"scan_findings,omitempty"`
+	// "approved" or "rolled_back".
+	Action                   string                 `protobuf:"bytes,15,opt,name=action,proto3" json:"action,omitempty"`
+	ActorType                string                 `protobuf:"bytes,16,opt,name=actor_type,json=actorType,proto3" json:"actor_type,omitempty"`
+	ActorId                  string                 `protobuf:"bytes,17,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	RolledBackFromRevisionId string                 `protobuf:"bytes,18,opt,name=rolled_back_from_revision_id,json=rolledBackFromRevisionId,proto3" json:"rolled_back_from_revision_id,omitempty"`
+	CreatedAt                *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
+}
+
+func (x *XToolRevision) Reset() {
+	*x = XToolRevision{}
+	mi := &file_turing_v1_xtools_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *XToolRevision) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*XToolRevision) ProtoMessage() {}
+
+func (x *XToolRevision) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_xtools_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use XToolRevision.ProtoReflect.Descriptor instead.
+func (*XToolRevision) Descriptor() ([]byte, []int) {
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *XToolRevision) GetRevisionId() string {
+	if x != nil {
+		return x.RevisionId
+	}
+	return ""
+}
+
+func (x *XToolRevision) GetCandidateId() string {
+	if x != nil {
+		return x.CandidateId
+	}
+	return ""
+}
+
+func (x *XToolRevision) GetRevisionNumber() int32 {
+	if x != nil {
+		return x.RevisionNumber
+	}
+	return 0
+}
+
+func (x *XToolRevision) GetSourceSha256() string {
+	if x != nil {
+		return x.SourceSha256
+	}
+	return ""
+}
+
+func (x *XToolRevision) GetManifestJson() string {
+	if x != nil {
+		return x.ManifestJson
+	}
+	return ""
+}
+
+func (x *XToolRevision) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *XToolRevision) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *XToolRevision) GetRuntime() XToolRuntime {
+	if x != nil {
+		return x.Runtime
+	}
+	return XToolRuntime_XTOOL_RUNTIME_UNSPECIFIED
+}
+
+func (x *XToolRevision) GetInputSchemaJson() string {
+	if x != nil {
+		return x.InputSchemaJson
+	}
+	return ""
+}
+
+func (x *XToolRevision) GetSourceCode() string {
+	if x != nil {
+		return x.SourceCode
+	}
+	return ""
+}
+
+func (x *XToolRevision) GetDeclaredEnv() []string {
+	if x != nil {
+		return x.DeclaredEnv
+	}
+	return nil
+}
+
+func (x *XToolRevision) GetTimeoutMs() int32 {
+	if x != nil {
+		return x.TimeoutMs
+	}
+	return 0
+}
+
+func (x *XToolRevision) GetMaxOutputBytes() int32 {
+	if x != nil {
+		return x.MaxOutputBytes
+	}
+	return 0
+}
+
+func (x *XToolRevision) GetScanFindings() []*XToolScanFinding {
+	if x != nil {
+		return x.ScanFindings
+	}
+	return nil
+}
+
+func (x *XToolRevision) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *XToolRevision) GetActorType() string {
+	if x != nil {
+		return x.ActorType
+	}
+	return ""
+}
+
+func (x *XToolRevision) GetActorId() string {
+	if x != nil {
+		return x.ActorId
+	}
+	return ""
+}
+
+func (x *XToolRevision) GetRolledBackFromRevisionId() string {
+	if x != nil {
+		return x.RolledBackFromRevisionId
+	}
+	return ""
+}
+
+func (x *XToolRevision) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+type ListXToolRevisionsRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	CandidateId string                 `protobuf:"bytes,1,opt,name=candidate_id,json=candidateId,proto3" json:"candidate_id,omitempty"`
+	// Maximum revisions returned (default 25, max 50; further bounded by gRPC size safety ceiling).
+	Limit         int32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListXToolRevisionsRequest) Reset() {
+	*x = ListXToolRevisionsRequest{}
+	mi := &file_turing_v1_xtools_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListXToolRevisionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListXToolRevisionsRequest) ProtoMessage() {}
+
+func (x *ListXToolRevisionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_xtools_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListXToolRevisionsRequest.ProtoReflect.Descriptor instead.
+func (*ListXToolRevisionsRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ListXToolRevisionsRequest) GetCandidateId() string {
+	if x != nil {
+		return x.CandidateId
+	}
+	return ""
+}
+
+func (x *ListXToolRevisionsRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ListXToolRevisionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Revisions     []*XToolRevision       `protobuf:"bytes,1,rep,name=revisions,proto3" json:"revisions,omitempty"`
+	HasMore       bool                   `protobuf:"varint,2,opt,name=has_more,json=hasMore,proto3" json:"has_more,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListXToolRevisionsResponse) Reset() {
+	*x = ListXToolRevisionsResponse{}
+	mi := &file_turing_v1_xtools_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListXToolRevisionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListXToolRevisionsResponse) ProtoMessage() {}
+
+func (x *ListXToolRevisionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_xtools_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListXToolRevisionsResponse.ProtoReflect.Descriptor instead.
+func (*ListXToolRevisionsResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ListXToolRevisionsResponse) GetRevisions() []*XToolRevision {
+	if x != nil {
+		return x.Revisions
+	}
+	return nil
+}
+
+func (x *ListXToolRevisionsResponse) GetHasMore() bool {
+	if x != nil {
+		return x.HasMore
+	}
+	return false
+}
+
+type RollbackXToolCandidateRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	CandidateId      string                 `protobuf:"bytes,1,opt,name=candidate_id,json=candidateId,proto3" json:"candidate_id,omitempty"`
+	TargetRevisionId string                 `protobuf:"bytes,2,opt,name=target_revision_id,json=targetRevisionId,proto3" json:"target_revision_id,omitempty"`
+	// Required compare-and-set binding against the candidate's current source_sha256.
+	ExpectedCurrentSourceSha256 string `protobuf:"bytes,3,opt,name=expected_current_source_sha256,json=expectedCurrentSourceSha256,proto3" json:"expected_current_source_sha256,omitempty"`
+	unknownFields               protoimpl.UnknownFields
+	sizeCache                   protoimpl.SizeCache
+}
+
+func (x *RollbackXToolCandidateRequest) Reset() {
+	*x = RollbackXToolCandidateRequest{}
+	mi := &file_turing_v1_xtools_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RollbackXToolCandidateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RollbackXToolCandidateRequest) ProtoMessage() {}
+
+func (x *RollbackXToolCandidateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_xtools_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RollbackXToolCandidateRequest.ProtoReflect.Descriptor instead.
+func (*RollbackXToolCandidateRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *RollbackXToolCandidateRequest) GetCandidateId() string {
+	if x != nil {
+		return x.CandidateId
+	}
+	return ""
+}
+
+func (x *RollbackXToolCandidateRequest) GetTargetRevisionId() string {
+	if x != nil {
+		return x.TargetRevisionId
+	}
+	return ""
+}
+
+func (x *RollbackXToolCandidateRequest) GetExpectedCurrentSourceSha256() string {
+	if x != nil {
+		return x.ExpectedCurrentSourceSha256
+	}
+	return ""
+}
+
+type RollbackXToolCandidateResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Candidate       *ToolCandidate         `protobuf:"bytes,1,opt,name=candidate,proto3" json:"candidate,omitempty"`
+	AppliedRevision *XToolRevision         `protobuf:"bytes,2,opt,name=applied_revision,json=appliedRevision,proto3" json:"applied_revision,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *RollbackXToolCandidateResponse) Reset() {
+	*x = RollbackXToolCandidateResponse{}
+	mi := &file_turing_v1_xtools_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RollbackXToolCandidateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RollbackXToolCandidateResponse) ProtoMessage() {}
+
+func (x *RollbackXToolCandidateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_xtools_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RollbackXToolCandidateResponse.ProtoReflect.Descriptor instead.
+func (*RollbackXToolCandidateResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *RollbackXToolCandidateResponse) GetCandidate() *ToolCandidate {
+	if x != nil {
+		return x.Candidate
+	}
+	return nil
+}
+
+func (x *RollbackXToolCandidateResponse) GetAppliedRevision() *XToolRevision {
+	if x != nil {
+		return x.AppliedRevision
+	}
+	return nil
+}
+
 type CreateToolCandidateRequest struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	Name            string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -573,7 +1434,7 @@ type CreateToolCandidateRequest struct {
 
 func (x *CreateToolCandidateRequest) Reset() {
 	*x = CreateToolCandidateRequest{}
-	mi := &file_turing_v1_xtools_proto_msgTypes[2]
+	mi := &file_turing_v1_xtools_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -585,7 +1446,7 @@ func (x *CreateToolCandidateRequest) String() string {
 func (*CreateToolCandidateRequest) ProtoMessage() {}
 
 func (x *CreateToolCandidateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_xtools_proto_msgTypes[2]
+	mi := &file_turing_v1_xtools_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -598,7 +1459,7 @@ func (x *CreateToolCandidateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateToolCandidateRequest.ProtoReflect.Descriptor instead.
 func (*CreateToolCandidateRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{2}
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *CreateToolCandidateRequest) GetName() string {
@@ -681,7 +1542,7 @@ type UpdateToolCandidateRequest struct {
 
 func (x *UpdateToolCandidateRequest) Reset() {
 	*x = UpdateToolCandidateRequest{}
-	mi := &file_turing_v1_xtools_proto_msgTypes[3]
+	mi := &file_turing_v1_xtools_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -693,7 +1554,7 @@ func (x *UpdateToolCandidateRequest) String() string {
 func (*UpdateToolCandidateRequest) ProtoMessage() {}
 
 func (x *UpdateToolCandidateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_xtools_proto_msgTypes[3]
+	mi := &file_turing_v1_xtools_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -706,7 +1567,7 @@ func (x *UpdateToolCandidateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateToolCandidateRequest.ProtoReflect.Descriptor instead.
 func (*UpdateToolCandidateRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{3}
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *UpdateToolCandidateRequest) GetCandidateId() string {
@@ -780,7 +1641,7 @@ type ListToolCandidatesRequest struct {
 
 func (x *ListToolCandidatesRequest) Reset() {
 	*x = ListToolCandidatesRequest{}
-	mi := &file_turing_v1_xtools_proto_msgTypes[4]
+	mi := &file_turing_v1_xtools_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -792,7 +1653,7 @@ func (x *ListToolCandidatesRequest) String() string {
 func (*ListToolCandidatesRequest) ProtoMessage() {}
 
 func (x *ListToolCandidatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_xtools_proto_msgTypes[4]
+	mi := &file_turing_v1_xtools_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -805,7 +1666,7 @@ func (x *ListToolCandidatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListToolCandidatesRequest.ProtoReflect.Descriptor instead.
 func (*ListToolCandidatesRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{4}
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{14}
 }
 
 type ListToolCandidatesResponse struct {
@@ -816,13 +1677,17 @@ type ListToolCandidatesResponse struct {
 	RuntimeEnabled bool  `protobuf:"varint,2,opt,name=runtime_enabled,json=runtimeEnabled,proto3" json:"runtime_enabled,omitempty"`
 	MaxTimeoutMs   int32 `protobuf:"varint,3,opt,name=max_timeout_ms,json=maxTimeoutMs,proto3" json:"max_timeout_ms,omitempty"`
 	MaxOutputBytes int32 `protobuf:"varint,4,opt,name=max_output_bytes,json=maxOutputBytes,proto3" json:"max_output_bytes,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Active sandbox backend ("subprocess" or "container").
+	SandboxMode string `protobuf:"bytes,5,opt,name=sandbox_mode,json=sandboxMode,proto3" json:"sandbox_mode,omitempty"`
+	// True only when the active backend enforces OS network isolation (--network=none).
+	NetworkIsolated bool `protobuf:"varint,6,opt,name=network_isolated,json=networkIsolated,proto3" json:"network_isolated,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ListToolCandidatesResponse) Reset() {
 	*x = ListToolCandidatesResponse{}
-	mi := &file_turing_v1_xtools_proto_msgTypes[5]
+	mi := &file_turing_v1_xtools_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -834,7 +1699,7 @@ func (x *ListToolCandidatesResponse) String() string {
 func (*ListToolCandidatesResponse) ProtoMessage() {}
 
 func (x *ListToolCandidatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_xtools_proto_msgTypes[5]
+	mi := &file_turing_v1_xtools_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -847,7 +1712,7 @@ func (x *ListToolCandidatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListToolCandidatesResponse.ProtoReflect.Descriptor instead.
 func (*ListToolCandidatesResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{5}
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListToolCandidatesResponse) GetCandidates() []*ToolCandidate {
@@ -878,6 +1743,20 @@ func (x *ListToolCandidatesResponse) GetMaxOutputBytes() int32 {
 	return 0
 }
 
+func (x *ListToolCandidatesResponse) GetSandboxMode() string {
+	if x != nil {
+		return x.SandboxMode
+	}
+	return ""
+}
+
+func (x *ListToolCandidatesResponse) GetNetworkIsolated() bool {
+	if x != nil {
+		return x.NetworkIsolated
+	}
+	return false
+}
+
 type GetToolCandidateRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	CandidateId   string                 `protobuf:"bytes,1,opt,name=candidate_id,json=candidateId,proto3" json:"candidate_id,omitempty"`
@@ -887,7 +1766,7 @@ type GetToolCandidateRequest struct {
 
 func (x *GetToolCandidateRequest) Reset() {
 	*x = GetToolCandidateRequest{}
-	mi := &file_turing_v1_xtools_proto_msgTypes[6]
+	mi := &file_turing_v1_xtools_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -899,7 +1778,7 @@ func (x *GetToolCandidateRequest) String() string {
 func (*GetToolCandidateRequest) ProtoMessage() {}
 
 func (x *GetToolCandidateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_xtools_proto_msgTypes[6]
+	mi := &file_turing_v1_xtools_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -912,7 +1791,7 @@ func (x *GetToolCandidateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetToolCandidateRequest.ProtoReflect.Descriptor instead.
 func (*GetToolCandidateRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{6}
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetToolCandidateRequest) GetCandidateId() string {
@@ -933,7 +1812,7 @@ type ApproveToolCandidateRequest struct {
 
 func (x *ApproveToolCandidateRequest) Reset() {
 	*x = ApproveToolCandidateRequest{}
-	mi := &file_turing_v1_xtools_proto_msgTypes[7]
+	mi := &file_turing_v1_xtools_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -945,7 +1824,7 @@ func (x *ApproveToolCandidateRequest) String() string {
 func (*ApproveToolCandidateRequest) ProtoMessage() {}
 
 func (x *ApproveToolCandidateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_xtools_proto_msgTypes[7]
+	mi := &file_turing_v1_xtools_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -958,7 +1837,7 @@ func (x *ApproveToolCandidateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproveToolCandidateRequest.ProtoReflect.Descriptor instead.
 func (*ApproveToolCandidateRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{7}
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ApproveToolCandidateRequest) GetCandidateId() string {
@@ -987,7 +1866,7 @@ type RejectToolCandidateRequest struct {
 
 func (x *RejectToolCandidateRequest) Reset() {
 	*x = RejectToolCandidateRequest{}
-	mi := &file_turing_v1_xtools_proto_msgTypes[8]
+	mi := &file_turing_v1_xtools_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -999,7 +1878,7 @@ func (x *RejectToolCandidateRequest) String() string {
 func (*RejectToolCandidateRequest) ProtoMessage() {}
 
 func (x *RejectToolCandidateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_xtools_proto_msgTypes[8]
+	mi := &file_turing_v1_xtools_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1012,7 +1891,7 @@ func (x *RejectToolCandidateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RejectToolCandidateRequest.ProtoReflect.Descriptor instead.
 func (*RejectToolCandidateRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{8}
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RejectToolCandidateRequest) GetCandidateId() string {
@@ -1049,7 +1928,7 @@ type SetToolCandidateEnabledRequest struct {
 
 func (x *SetToolCandidateEnabledRequest) Reset() {
 	*x = SetToolCandidateEnabledRequest{}
-	mi := &file_turing_v1_xtools_proto_msgTypes[9]
+	mi := &file_turing_v1_xtools_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1061,7 +1940,7 @@ func (x *SetToolCandidateEnabledRequest) String() string {
 func (*SetToolCandidateEnabledRequest) ProtoMessage() {}
 
 func (x *SetToolCandidateEnabledRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_xtools_proto_msgTypes[9]
+	mi := &file_turing_v1_xtools_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1074,7 +1953,7 @@ func (x *SetToolCandidateEnabledRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetToolCandidateEnabledRequest.ProtoReflect.Descriptor instead.
 func (*SetToolCandidateEnabledRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{9}
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SetToolCandidateEnabledRequest) GetCandidateId() string {
@@ -1107,7 +1986,7 @@ type DeleteToolCandidateRequest struct {
 
 func (x *DeleteToolCandidateRequest) Reset() {
 	*x = DeleteToolCandidateRequest{}
-	mi := &file_turing_v1_xtools_proto_msgTypes[10]
+	mi := &file_turing_v1_xtools_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1119,7 +1998,7 @@ func (x *DeleteToolCandidateRequest) String() string {
 func (*DeleteToolCandidateRequest) ProtoMessage() {}
 
 func (x *DeleteToolCandidateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_xtools_proto_msgTypes[10]
+	mi := &file_turing_v1_xtools_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1132,7 +2011,7 @@ func (x *DeleteToolCandidateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteToolCandidateRequest.ProtoReflect.Descriptor instead.
 func (*DeleteToolCandidateRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{10}
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *DeleteToolCandidateRequest) GetCandidateId() string {
@@ -1150,7 +2029,7 @@ type DeleteToolCandidateResponse struct {
 
 func (x *DeleteToolCandidateResponse) Reset() {
 	*x = DeleteToolCandidateResponse{}
-	mi := &file_turing_v1_xtools_proto_msgTypes[11]
+	mi := &file_turing_v1_xtools_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1162,7 +2041,7 @@ func (x *DeleteToolCandidateResponse) String() string {
 func (*DeleteToolCandidateResponse) ProtoMessage() {}
 
 func (x *DeleteToolCandidateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_xtools_proto_msgTypes[11]
+	mi := &file_turing_v1_xtools_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1175,7 +2054,7 @@ func (x *DeleteToolCandidateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteToolCandidateResponse.ProtoReflect.Descriptor instead.
 func (*DeleteToolCandidateResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{11}
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{21}
 }
 
 type XToolDescriptor struct {
@@ -1191,7 +2070,7 @@ type XToolDescriptor struct {
 
 func (x *XToolDescriptor) Reset() {
 	*x = XToolDescriptor{}
-	mi := &file_turing_v1_xtools_proto_msgTypes[12]
+	mi := &file_turing_v1_xtools_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1203,7 +2082,7 @@ func (x *XToolDescriptor) String() string {
 func (*XToolDescriptor) ProtoMessage() {}
 
 func (x *XToolDescriptor) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_xtools_proto_msgTypes[12]
+	mi := &file_turing_v1_xtools_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1216,7 +2095,7 @@ func (x *XToolDescriptor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use XToolDescriptor.ProtoReflect.Descriptor instead.
 func (*XToolDescriptor) Descriptor() ([]byte, []int) {
-	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{12}
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *XToolDescriptor) GetToolName() string {
@@ -1262,7 +2141,7 @@ type ListXToolsRequest struct {
 
 func (x *ListXToolsRequest) Reset() {
 	*x = ListXToolsRequest{}
-	mi := &file_turing_v1_xtools_proto_msgTypes[13]
+	mi := &file_turing_v1_xtools_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1274,7 +2153,7 @@ func (x *ListXToolsRequest) String() string {
 func (*ListXToolsRequest) ProtoMessage() {}
 
 func (x *ListXToolsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_xtools_proto_msgTypes[13]
+	mi := &file_turing_v1_xtools_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1287,7 +2166,7 @@ func (x *ListXToolsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListXToolsRequest.ProtoReflect.Descriptor instead.
 func (*ListXToolsRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{13}
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{23}
 }
 
 type ListXToolsResponse struct {
@@ -1299,7 +2178,7 @@ type ListXToolsResponse struct {
 
 func (x *ListXToolsResponse) Reset() {
 	*x = ListXToolsResponse{}
-	mi := &file_turing_v1_xtools_proto_msgTypes[14]
+	mi := &file_turing_v1_xtools_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1311,7 +2190,7 @@ func (x *ListXToolsResponse) String() string {
 func (*ListXToolsResponse) ProtoMessage() {}
 
 func (x *ListXToolsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_xtools_proto_msgTypes[14]
+	mi := &file_turing_v1_xtools_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1324,7 +2203,7 @@ func (x *ListXToolsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListXToolsResponse.ProtoReflect.Descriptor instead.
 func (*ListXToolsResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{14}
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListXToolsResponse) GetTools() []*XToolDescriptor {
@@ -1346,7 +2225,7 @@ type CallXToolRequest struct {
 
 func (x *CallXToolRequest) Reset() {
 	*x = CallXToolRequest{}
-	mi := &file_turing_v1_xtools_proto_msgTypes[15]
+	mi := &file_turing_v1_xtools_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1358,7 +2237,7 @@ func (x *CallXToolRequest) String() string {
 func (*CallXToolRequest) ProtoMessage() {}
 
 func (x *CallXToolRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_xtools_proto_msgTypes[15]
+	mi := &file_turing_v1_xtools_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1371,7 +2250,7 @@ func (x *CallXToolRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallXToolRequest.ProtoReflect.Descriptor instead.
 func (*CallXToolRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{15}
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *CallXToolRequest) GetRunId() string {
@@ -1411,7 +2290,7 @@ type CallXToolResponse struct {
 
 func (x *CallXToolResponse) Reset() {
 	*x = CallXToolResponse{}
-	mi := &file_turing_v1_xtools_proto_msgTypes[16]
+	mi := &file_turing_v1_xtools_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1423,7 +2302,7 @@ func (x *CallXToolResponse) String() string {
 func (*CallXToolResponse) ProtoMessage() {}
 
 func (x *CallXToolResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_xtools_proto_msgTypes[16]
+	mi := &file_turing_v1_xtools_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1436,7 +2315,7 @@ func (x *CallXToolResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallXToolResponse.ProtoReflect.Descriptor instead.
 func (*CallXToolResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{16}
+	return file_turing_v1_xtools_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *CallXToolResponse) GetResult() *structpb.Struct {
@@ -1455,7 +2334,8 @@ const file_turing_v1_xtools_proto_rawDesc = "" +
 	"\bseverity\x18\x01 \x01(\x0e2\x1c.turing.v1.XToolScanSeverityR\bseverity\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x12\n" +
 	"\x04line\x18\x03 \x01(\x05R\x04line\x12\x18\n" +
-	"\amessage\x18\x04 \x01(\tR\amessage\"\xa6\t\n" +
+	"\amessage\x18\x04 \x01(\tR\amessage\"\x96\n" +
+	"\n" +
 	"\rToolCandidate\x12!\n" +
 	"\fcandidate_id\x18\x01 \x01(\tR\vcandidateId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12!\n" +
@@ -1490,7 +2370,88 @@ const file_turing_v1_xtools_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x19 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x1a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xe1\x02\n" +
+	"updated_at\x18\x1a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12G\n" +
+	"\x11last_test_summary\x18\x1b \x01(\v2\x1b.turing.v1.XToolTestSummaryR\x0flastTestSummary\x12%\n" +
+	"\x0erevision_count\x18\x1c \x01(\x05R\rrevisionCount\"\x81\x03\n" +
+	"\x10XToolTestSummary\x12#\n" +
+	"\rsource_sha256\x18\x01 \x01(\tR\fsourceSha256\x12\x16\n" +
+	"\x06passed\x18\x02 \x01(\bR\x06passed\x12!\n" +
+	"\fpassed_count\x18\x03 \x01(\x05R\vpassedCount\x12!\n" +
+	"\ffailed_count\x18\x04 \x01(\x05R\vfailedCount\x12\x1b\n" +
+	"\texit_code\x18\x05 \x01(\x05R\bexitCode\x12\x1f\n" +
+	"\vduration_ms\x18\x06 \x01(\x03R\n" +
+	"durationMs\x12%\n" +
+	"\x0eoutput_preview\x18\a \x01(\tR\routputPreview\x12!\n" +
+	"\fsandbox_mode\x18\b \x01(\tR\vsandboxMode\x12)\n" +
+	"\x10network_isolated\x18\t \x01(\bR\x0fnetworkIsolated\x127\n" +
+	"\ttested_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\btestedAt\"\xaa\x01\n" +
+	"\rXToolTestCase\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1d\n" +
+	"\n" +
+	"input_json\x18\x02 \x01(\tR\tinputJson\x12,\n" +
+	"\x12expected_exit_code\x18\x03 \x01(\x05R\x10expectedExitCode\x128\n" +
+	"\x18expected_stdout_contains\x18\x04 \x01(\tR\x16expectedStdoutContains\"\xb9\x02\n" +
+	"\x13XToolTestCaseResult\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
+	"\x06passed\x18\x02 \x01(\bR\x06passed\x12\x18\n" +
+	"\aoutcome\x18\x03 \x01(\tR\aoutcome\x12\x1b\n" +
+	"\texit_code\x18\x04 \x01(\x05R\bexitCode\x12\x1f\n" +
+	"\vduration_ms\x18\x05 \x01(\x03R\n" +
+	"durationMs\x12%\n" +
+	"\x0estdout_preview\x18\x06 \x01(\tR\rstdoutPreview\x12%\n" +
+	"\x0estderr_preview\x18\a \x01(\tR\rstderrPreview\x12)\n" +
+	"\x10output_truncated\x18\b \x01(\bR\x0foutputTruncated\x12%\n" +
+	"\x0efailure_reason\x18\t \x01(\tR\rfailureReason\"\xdc\x01\n" +
+	"\x19TestXToolCandidateRequest\x12!\n" +
+	"\fcandidate_id\x18\x01 \x01(\tR\vcandidateId\x12#\n" +
+	"\rsource_sha256\x18\x02 \x01(\tR\fsourceSha256\x127\n" +
+	"\n" +
+	"test_cases\x18\x03 \x03(\v2\x18.turing.v1.XToolTestCaseR\ttestCases\x12>\n" +
+	"\x1ballow_unisolated_subprocess\x18\x04 \x01(\bR\x19allowUnisolatedSubprocess\"\xc5\x01\n" +
+	"\x1aTestXToolCandidateResponse\x126\n" +
+	"\tcandidate\x18\x01 \x01(\v2\x18.turing.v1.ToolCandidateR\tcandidate\x125\n" +
+	"\asummary\x18\x02 \x01(\v2\x1b.turing.v1.XToolTestSummaryR\asummary\x128\n" +
+	"\aresults\x18\x03 \x03(\v2\x1e.turing.v1.XToolTestCaseResultR\aresults\"\x86\x06\n" +
+	"\rXToolRevision\x12\x1f\n" +
+	"\vrevision_id\x18\x01 \x01(\tR\n" +
+	"revisionId\x12!\n" +
+	"\fcandidate_id\x18\x02 \x01(\tR\vcandidateId\x12'\n" +
+	"\x0frevision_number\x18\x03 \x01(\x05R\x0erevisionNumber\x12#\n" +
+	"\rsource_sha256\x18\x04 \x01(\tR\fsourceSha256\x12#\n" +
+	"\rmanifest_json\x18\x05 \x01(\tR\fmanifestJson\x12!\n" +
+	"\fdisplay_name\x18\x06 \x01(\tR\vdisplayName\x12 \n" +
+	"\vdescription\x18\a \x01(\tR\vdescription\x121\n" +
+	"\aruntime\x18\b \x01(\x0e2\x17.turing.v1.XToolRuntimeR\aruntime\x12*\n" +
+	"\x11input_schema_json\x18\t \x01(\tR\x0finputSchemaJson\x12\x1f\n" +
+	"\vsource_code\x18\n" +
+	" \x01(\tR\n" +
+	"sourceCode\x12!\n" +
+	"\fdeclared_env\x18\v \x03(\tR\vdeclaredEnv\x12\x1d\n" +
+	"\n" +
+	"timeout_ms\x18\f \x01(\x05R\ttimeoutMs\x12(\n" +
+	"\x10max_output_bytes\x18\r \x01(\x05R\x0emaxOutputBytes\x12@\n" +
+	"\rscan_findings\x18\x0e \x03(\v2\x1b.turing.v1.XToolScanFindingR\fscanFindings\x12\x16\n" +
+	"\x06action\x18\x0f \x01(\tR\x06action\x12\x1d\n" +
+	"\n" +
+	"actor_type\x18\x10 \x01(\tR\tactorType\x12\x19\n" +
+	"\bactor_id\x18\x11 \x01(\tR\aactorId\x12>\n" +
+	"\x1crolled_back_from_revision_id\x18\x12 \x01(\tR\x18rolledBackFromRevisionId\x129\n" +
+	"\n" +
+	"created_at\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"T\n" +
+	"\x19ListXToolRevisionsRequest\x12!\n" +
+	"\fcandidate_id\x18\x01 \x01(\tR\vcandidateId\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\x05R\x05limit\"o\n" +
+	"\x1aListXToolRevisionsResponse\x126\n" +
+	"\trevisions\x18\x01 \x03(\v2\x18.turing.v1.XToolRevisionR\trevisions\x12\x19\n" +
+	"\bhas_more\x18\x02 \x01(\bR\ahasMore\"\xb5\x01\n" +
+	"\x1dRollbackXToolCandidateRequest\x12!\n" +
+	"\fcandidate_id\x18\x01 \x01(\tR\vcandidateId\x12,\n" +
+	"\x12target_revision_id\x18\x02 \x01(\tR\x10targetRevisionId\x12C\n" +
+	"\x1eexpected_current_source_sha256\x18\x03 \x01(\tR\x1bexpectedCurrentSourceSha256\"\x9d\x01\n" +
+	"\x1eRollbackXToolCandidateResponse\x126\n" +
+	"\tcandidate\x18\x01 \x01(\v2\x18.turing.v1.ToolCandidateR\tcandidate\x12C\n" +
+	"\x10applied_revision\x18\x02 \x01(\v2\x18.turing.v1.XToolRevisionR\x0fappliedRevision\"\xe1\x02\n" +
 	"\x1aCreateToolCandidateRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12 \n" +
@@ -1515,14 +2476,16 @@ const file_turing_v1_xtools_proto_rawDesc = "" +
 	"\n" +
 	"timeout_ms\x18\b \x01(\x05R\ttimeoutMs\x12(\n" +
 	"\x10max_output_bytes\x18\t \x01(\x05R\x0emaxOutputBytes\"\x1b\n" +
-	"\x19ListToolCandidatesRequest\"\xcf\x01\n" +
+	"\x19ListToolCandidatesRequest\"\x9d\x02\n" +
 	"\x1aListToolCandidatesResponse\x128\n" +
 	"\n" +
 	"candidates\x18\x01 \x03(\v2\x18.turing.v1.ToolCandidateR\n" +
 	"candidates\x12'\n" +
 	"\x0fruntime_enabled\x18\x02 \x01(\bR\x0eruntimeEnabled\x12$\n" +
 	"\x0emax_timeout_ms\x18\x03 \x01(\x05R\fmaxTimeoutMs\x12(\n" +
-	"\x10max_output_bytes\x18\x04 \x01(\x05R\x0emaxOutputBytes\"<\n" +
+	"\x10max_output_bytes\x18\x04 \x01(\x05R\x0emaxOutputBytes\x12!\n" +
+	"\fsandbox_mode\x18\x05 \x01(\tR\vsandboxMode\x12)\n" +
+	"\x10network_isolated\x18\x06 \x01(\bR\x0fnetworkIsolated\"<\n" +
 	"\x17GetToolCandidateRequest\x12!\n" +
 	"\fcandidate_id\x18\x01 \x01(\tR\vcandidateId\"e\n" +
 	"\x1bApproveToolCandidateRequest\x12!\n" +
@@ -1573,7 +2536,7 @@ const file_turing_v1_xtools_proto_rawDesc = "" +
 	"\x1fXTOOL_SCAN_SEVERITY_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18XTOOL_SCAN_SEVERITY_INFO\x10\x01\x12\x1f\n" +
 	"\x1bXTOOL_SCAN_SEVERITY_WARNING\x10\x02\x12\x1c\n" +
-	"\x18XTOOL_SCAN_SEVERITY_HIGH\x10\x032\xfe\x06\n" +
+	"\x18XTOOL_SCAN_SEVERITY_HIGH\x10\x032\xb3\t\n" +
 	"\fXToolService\x12V\n" +
 	"\x13CreateToolCandidate\x12%.turing.v1.CreateToolCandidateRequest\x1a\x18.turing.v1.ToolCandidate\x12V\n" +
 	"\x13UpdateToolCandidate\x12%.turing.v1.UpdateToolCandidateRequest\x1a\x18.turing.v1.ToolCandidate\x12a\n" +
@@ -1582,7 +2545,10 @@ const file_turing_v1_xtools_proto_rawDesc = "" +
 	"\x14ApproveToolCandidate\x12&.turing.v1.ApproveToolCandidateRequest\x1a\x18.turing.v1.ToolCandidate\x12V\n" +
 	"\x13RejectToolCandidate\x12%.turing.v1.RejectToolCandidateRequest\x1a\x18.turing.v1.ToolCandidate\x12^\n" +
 	"\x17SetToolCandidateEnabled\x12).turing.v1.SetToolCandidateEnabledRequest\x1a\x18.turing.v1.ToolCandidate\x12d\n" +
-	"\x13DeleteToolCandidate\x12%.turing.v1.DeleteToolCandidateRequest\x1a&.turing.v1.DeleteToolCandidateResponse\x12I\n" +
+	"\x13DeleteToolCandidate\x12%.turing.v1.DeleteToolCandidateRequest\x1a&.turing.v1.DeleteToolCandidateResponse\x12a\n" +
+	"\x12TestXToolCandidate\x12$.turing.v1.TestXToolCandidateRequest\x1a%.turing.v1.TestXToolCandidateResponse\x12a\n" +
+	"\x12ListXToolRevisions\x12$.turing.v1.ListXToolRevisionsRequest\x1a%.turing.v1.ListXToolRevisionsResponse\x12m\n" +
+	"\x16RollbackXToolCandidate\x12(.turing.v1.RollbackXToolCandidateRequest\x1a).turing.v1.RollbackXToolCandidateResponse\x12I\n" +
 	"\n" +
 	"ListXTools\x12\x1c.turing.v1.ListXToolsRequest\x1a\x1d.turing.v1.ListXToolsResponse\x12F\n" +
 	"\tCallXTool\x12\x1b.turing.v1.CallXToolRequest\x1a\x1c.turing.v1.CallXToolResponseB>Z<github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1b\x06proto3"
@@ -1600,7 +2566,7 @@ func file_turing_v1_xtools_proto_rawDescGZIP() []byte {
 }
 
 var file_turing_v1_xtools_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_turing_v1_xtools_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_turing_v1_xtools_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_turing_v1_xtools_proto_goTypes = []any{
 	(XToolRuntime)(0),                      // 0: turing.v1.XToolRuntime
 	(XToolCandidateStatus)(0),              // 1: turing.v1.XToolCandidateStatus
@@ -1608,68 +2574,96 @@ var file_turing_v1_xtools_proto_goTypes = []any{
 	(XToolScanSeverity)(0),                 // 3: turing.v1.XToolScanSeverity
 	(*XToolScanFinding)(nil),               // 4: turing.v1.XToolScanFinding
 	(*ToolCandidate)(nil),                  // 5: turing.v1.ToolCandidate
-	(*CreateToolCandidateRequest)(nil),     // 6: turing.v1.CreateToolCandidateRequest
-	(*UpdateToolCandidateRequest)(nil),     // 7: turing.v1.UpdateToolCandidateRequest
-	(*ListToolCandidatesRequest)(nil),      // 8: turing.v1.ListToolCandidatesRequest
-	(*ListToolCandidatesResponse)(nil),     // 9: turing.v1.ListToolCandidatesResponse
-	(*GetToolCandidateRequest)(nil),        // 10: turing.v1.GetToolCandidateRequest
-	(*ApproveToolCandidateRequest)(nil),    // 11: turing.v1.ApproveToolCandidateRequest
-	(*RejectToolCandidateRequest)(nil),     // 12: turing.v1.RejectToolCandidateRequest
-	(*SetToolCandidateEnabledRequest)(nil), // 13: turing.v1.SetToolCandidateEnabledRequest
-	(*DeleteToolCandidateRequest)(nil),     // 14: turing.v1.DeleteToolCandidateRequest
-	(*DeleteToolCandidateResponse)(nil),    // 15: turing.v1.DeleteToolCandidateResponse
-	(*XToolDescriptor)(nil),                // 16: turing.v1.XToolDescriptor
-	(*ListXToolsRequest)(nil),              // 17: turing.v1.ListXToolsRequest
-	(*ListXToolsResponse)(nil),             // 18: turing.v1.ListXToolsResponse
-	(*CallXToolRequest)(nil),               // 19: turing.v1.CallXToolRequest
-	(*CallXToolResponse)(nil),              // 20: turing.v1.CallXToolResponse
-	(*timestamppb.Timestamp)(nil),          // 21: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),                // 22: google.protobuf.Struct
-	(ToolPolicy)(0),                        // 23: turing.v1.ToolPolicy
+	(*XToolTestSummary)(nil),               // 6: turing.v1.XToolTestSummary
+	(*XToolTestCase)(nil),                  // 7: turing.v1.XToolTestCase
+	(*XToolTestCaseResult)(nil),            // 8: turing.v1.XToolTestCaseResult
+	(*TestXToolCandidateRequest)(nil),      // 9: turing.v1.TestXToolCandidateRequest
+	(*TestXToolCandidateResponse)(nil),     // 10: turing.v1.TestXToolCandidateResponse
+	(*XToolRevision)(nil),                  // 11: turing.v1.XToolRevision
+	(*ListXToolRevisionsRequest)(nil),      // 12: turing.v1.ListXToolRevisionsRequest
+	(*ListXToolRevisionsResponse)(nil),     // 13: turing.v1.ListXToolRevisionsResponse
+	(*RollbackXToolCandidateRequest)(nil),  // 14: turing.v1.RollbackXToolCandidateRequest
+	(*RollbackXToolCandidateResponse)(nil), // 15: turing.v1.RollbackXToolCandidateResponse
+	(*CreateToolCandidateRequest)(nil),     // 16: turing.v1.CreateToolCandidateRequest
+	(*UpdateToolCandidateRequest)(nil),     // 17: turing.v1.UpdateToolCandidateRequest
+	(*ListToolCandidatesRequest)(nil),      // 18: turing.v1.ListToolCandidatesRequest
+	(*ListToolCandidatesResponse)(nil),     // 19: turing.v1.ListToolCandidatesResponse
+	(*GetToolCandidateRequest)(nil),        // 20: turing.v1.GetToolCandidateRequest
+	(*ApproveToolCandidateRequest)(nil),    // 21: turing.v1.ApproveToolCandidateRequest
+	(*RejectToolCandidateRequest)(nil),     // 22: turing.v1.RejectToolCandidateRequest
+	(*SetToolCandidateEnabledRequest)(nil), // 23: turing.v1.SetToolCandidateEnabledRequest
+	(*DeleteToolCandidateRequest)(nil),     // 24: turing.v1.DeleteToolCandidateRequest
+	(*DeleteToolCandidateResponse)(nil),    // 25: turing.v1.DeleteToolCandidateResponse
+	(*XToolDescriptor)(nil),                // 26: turing.v1.XToolDescriptor
+	(*ListXToolsRequest)(nil),              // 27: turing.v1.ListXToolsRequest
+	(*ListXToolsResponse)(nil),             // 28: turing.v1.ListXToolsResponse
+	(*CallXToolRequest)(nil),               // 29: turing.v1.CallXToolRequest
+	(*CallXToolResponse)(nil),              // 30: turing.v1.CallXToolResponse
+	(*timestamppb.Timestamp)(nil),          // 31: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),                // 32: google.protobuf.Struct
+	(ToolPolicy)(0),                        // 33: turing.v1.ToolPolicy
 }
 var file_turing_v1_xtools_proto_depIdxs = []int32{
 	3,  // 0: turing.v1.XToolScanFinding.severity:type_name -> turing.v1.XToolScanSeverity
 	0,  // 1: turing.v1.ToolCandidate.runtime:type_name -> turing.v1.XToolRuntime
 	4,  // 2: turing.v1.ToolCandidate.scan_findings:type_name -> turing.v1.XToolScanFinding
 	1,  // 3: turing.v1.ToolCandidate.status:type_name -> turing.v1.XToolCandidateStatus
-	21, // 4: turing.v1.ToolCandidate.approved_at:type_name -> google.protobuf.Timestamp
-	21, // 5: turing.v1.ToolCandidate.rejected_at:type_name -> google.protobuf.Timestamp
+	31, // 4: turing.v1.ToolCandidate.approved_at:type_name -> google.protobuf.Timestamp
+	31, // 5: turing.v1.ToolCandidate.rejected_at:type_name -> google.protobuf.Timestamp
 	2,  // 6: turing.v1.ToolCandidate.origin:type_name -> turing.v1.XToolCandidateOrigin
-	21, // 7: turing.v1.ToolCandidate.created_at:type_name -> google.protobuf.Timestamp
-	21, // 8: turing.v1.ToolCandidate.updated_at:type_name -> google.protobuf.Timestamp
-	0,  // 9: turing.v1.CreateToolCandidateRequest.runtime:type_name -> turing.v1.XToolRuntime
-	0,  // 10: turing.v1.UpdateToolCandidateRequest.runtime:type_name -> turing.v1.XToolRuntime
-	5,  // 11: turing.v1.ListToolCandidatesResponse.candidates:type_name -> turing.v1.ToolCandidate
-	22, // 12: turing.v1.XToolDescriptor.schema:type_name -> google.protobuf.Struct
-	23, // 13: turing.v1.XToolDescriptor.policy:type_name -> turing.v1.ToolPolicy
-	16, // 14: turing.v1.ListXToolsResponse.tools:type_name -> turing.v1.XToolDescriptor
-	22, // 15: turing.v1.CallXToolRequest.args:type_name -> google.protobuf.Struct
-	22, // 16: turing.v1.CallXToolResponse.result:type_name -> google.protobuf.Struct
-	6,  // 17: turing.v1.XToolService.CreateToolCandidate:input_type -> turing.v1.CreateToolCandidateRequest
-	7,  // 18: turing.v1.XToolService.UpdateToolCandidate:input_type -> turing.v1.UpdateToolCandidateRequest
-	8,  // 19: turing.v1.XToolService.ListToolCandidates:input_type -> turing.v1.ListToolCandidatesRequest
-	10, // 20: turing.v1.XToolService.GetToolCandidate:input_type -> turing.v1.GetToolCandidateRequest
-	11, // 21: turing.v1.XToolService.ApproveToolCandidate:input_type -> turing.v1.ApproveToolCandidateRequest
-	12, // 22: turing.v1.XToolService.RejectToolCandidate:input_type -> turing.v1.RejectToolCandidateRequest
-	13, // 23: turing.v1.XToolService.SetToolCandidateEnabled:input_type -> turing.v1.SetToolCandidateEnabledRequest
-	14, // 24: turing.v1.XToolService.DeleteToolCandidate:input_type -> turing.v1.DeleteToolCandidateRequest
-	17, // 25: turing.v1.XToolService.ListXTools:input_type -> turing.v1.ListXToolsRequest
-	19, // 26: turing.v1.XToolService.CallXTool:input_type -> turing.v1.CallXToolRequest
-	5,  // 27: turing.v1.XToolService.CreateToolCandidate:output_type -> turing.v1.ToolCandidate
-	5,  // 28: turing.v1.XToolService.UpdateToolCandidate:output_type -> turing.v1.ToolCandidate
-	9,  // 29: turing.v1.XToolService.ListToolCandidates:output_type -> turing.v1.ListToolCandidatesResponse
-	5,  // 30: turing.v1.XToolService.GetToolCandidate:output_type -> turing.v1.ToolCandidate
-	5,  // 31: turing.v1.XToolService.ApproveToolCandidate:output_type -> turing.v1.ToolCandidate
-	5,  // 32: turing.v1.XToolService.RejectToolCandidate:output_type -> turing.v1.ToolCandidate
-	5,  // 33: turing.v1.XToolService.SetToolCandidateEnabled:output_type -> turing.v1.ToolCandidate
-	15, // 34: turing.v1.XToolService.DeleteToolCandidate:output_type -> turing.v1.DeleteToolCandidateResponse
-	18, // 35: turing.v1.XToolService.ListXTools:output_type -> turing.v1.ListXToolsResponse
-	20, // 36: turing.v1.XToolService.CallXTool:output_type -> turing.v1.CallXToolResponse
-	27, // [27:37] is the sub-list for method output_type
-	17, // [17:27] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	31, // 7: turing.v1.ToolCandidate.created_at:type_name -> google.protobuf.Timestamp
+	31, // 8: turing.v1.ToolCandidate.updated_at:type_name -> google.protobuf.Timestamp
+	6,  // 9: turing.v1.ToolCandidate.last_test_summary:type_name -> turing.v1.XToolTestSummary
+	31, // 10: turing.v1.XToolTestSummary.tested_at:type_name -> google.protobuf.Timestamp
+	7,  // 11: turing.v1.TestXToolCandidateRequest.test_cases:type_name -> turing.v1.XToolTestCase
+	5,  // 12: turing.v1.TestXToolCandidateResponse.candidate:type_name -> turing.v1.ToolCandidate
+	6,  // 13: turing.v1.TestXToolCandidateResponse.summary:type_name -> turing.v1.XToolTestSummary
+	8,  // 14: turing.v1.TestXToolCandidateResponse.results:type_name -> turing.v1.XToolTestCaseResult
+	0,  // 15: turing.v1.XToolRevision.runtime:type_name -> turing.v1.XToolRuntime
+	4,  // 16: turing.v1.XToolRevision.scan_findings:type_name -> turing.v1.XToolScanFinding
+	31, // 17: turing.v1.XToolRevision.created_at:type_name -> google.protobuf.Timestamp
+	11, // 18: turing.v1.ListXToolRevisionsResponse.revisions:type_name -> turing.v1.XToolRevision
+	5,  // 19: turing.v1.RollbackXToolCandidateResponse.candidate:type_name -> turing.v1.ToolCandidate
+	11, // 20: turing.v1.RollbackXToolCandidateResponse.applied_revision:type_name -> turing.v1.XToolRevision
+	0,  // 21: turing.v1.CreateToolCandidateRequest.runtime:type_name -> turing.v1.XToolRuntime
+	0,  // 22: turing.v1.UpdateToolCandidateRequest.runtime:type_name -> turing.v1.XToolRuntime
+	5,  // 23: turing.v1.ListToolCandidatesResponse.candidates:type_name -> turing.v1.ToolCandidate
+	32, // 24: turing.v1.XToolDescriptor.schema:type_name -> google.protobuf.Struct
+	33, // 25: turing.v1.XToolDescriptor.policy:type_name -> turing.v1.ToolPolicy
+	26, // 26: turing.v1.ListXToolsResponse.tools:type_name -> turing.v1.XToolDescriptor
+	32, // 27: turing.v1.CallXToolRequest.args:type_name -> google.protobuf.Struct
+	32, // 28: turing.v1.CallXToolResponse.result:type_name -> google.protobuf.Struct
+	16, // 29: turing.v1.XToolService.CreateToolCandidate:input_type -> turing.v1.CreateToolCandidateRequest
+	17, // 30: turing.v1.XToolService.UpdateToolCandidate:input_type -> turing.v1.UpdateToolCandidateRequest
+	18, // 31: turing.v1.XToolService.ListToolCandidates:input_type -> turing.v1.ListToolCandidatesRequest
+	20, // 32: turing.v1.XToolService.GetToolCandidate:input_type -> turing.v1.GetToolCandidateRequest
+	21, // 33: turing.v1.XToolService.ApproveToolCandidate:input_type -> turing.v1.ApproveToolCandidateRequest
+	22, // 34: turing.v1.XToolService.RejectToolCandidate:input_type -> turing.v1.RejectToolCandidateRequest
+	23, // 35: turing.v1.XToolService.SetToolCandidateEnabled:input_type -> turing.v1.SetToolCandidateEnabledRequest
+	24, // 36: turing.v1.XToolService.DeleteToolCandidate:input_type -> turing.v1.DeleteToolCandidateRequest
+	9,  // 37: turing.v1.XToolService.TestXToolCandidate:input_type -> turing.v1.TestXToolCandidateRequest
+	12, // 38: turing.v1.XToolService.ListXToolRevisions:input_type -> turing.v1.ListXToolRevisionsRequest
+	14, // 39: turing.v1.XToolService.RollbackXToolCandidate:input_type -> turing.v1.RollbackXToolCandidateRequest
+	27, // 40: turing.v1.XToolService.ListXTools:input_type -> turing.v1.ListXToolsRequest
+	29, // 41: turing.v1.XToolService.CallXTool:input_type -> turing.v1.CallXToolRequest
+	5,  // 42: turing.v1.XToolService.CreateToolCandidate:output_type -> turing.v1.ToolCandidate
+	5,  // 43: turing.v1.XToolService.UpdateToolCandidate:output_type -> turing.v1.ToolCandidate
+	19, // 44: turing.v1.XToolService.ListToolCandidates:output_type -> turing.v1.ListToolCandidatesResponse
+	5,  // 45: turing.v1.XToolService.GetToolCandidate:output_type -> turing.v1.ToolCandidate
+	5,  // 46: turing.v1.XToolService.ApproveToolCandidate:output_type -> turing.v1.ToolCandidate
+	5,  // 47: turing.v1.XToolService.RejectToolCandidate:output_type -> turing.v1.ToolCandidate
+	5,  // 48: turing.v1.XToolService.SetToolCandidateEnabled:output_type -> turing.v1.ToolCandidate
+	25, // 49: turing.v1.XToolService.DeleteToolCandidate:output_type -> turing.v1.DeleteToolCandidateResponse
+	10, // 50: turing.v1.XToolService.TestXToolCandidate:output_type -> turing.v1.TestXToolCandidateResponse
+	13, // 51: turing.v1.XToolService.ListXToolRevisions:output_type -> turing.v1.ListXToolRevisionsResponse
+	15, // 52: turing.v1.XToolService.RollbackXToolCandidate:output_type -> turing.v1.RollbackXToolCandidateResponse
+	28, // 53: turing.v1.XToolService.ListXTools:output_type -> turing.v1.ListXToolsResponse
+	30, // 54: turing.v1.XToolService.CallXTool:output_type -> turing.v1.CallXToolResponse
+	42, // [42:55] is the sub-list for method output_type
+	29, // [29:42] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_xtools_proto_init() }
@@ -1684,7 +2678,7 @@ func file_turing_v1_xtools_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_turing_v1_xtools_proto_rawDesc), len(file_turing_v1_xtools_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   17,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

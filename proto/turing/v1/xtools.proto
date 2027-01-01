@@ -87,6 +87,117 @@ message ToolCandidate {
   string source_diff = 24;
   google.protobuf.Timestamp created_at = 25;
   google.protobuf.Timestamp updated_at = 26;
+  // Latest bounded sandbox test summary bound strictly to source_sha256.
+  // Cleared whenever the candidate is edited or rolled back.
+  XToolTestSummary last_test_summary = 27;
+  // Number of immutable approved/applied revisions stored for this candidate.
+  int32 revision_count = 28;
+}
+
+// Bounded summary of the latest sandbox test-fixture run against a specific
+// candidate source_sha256 (XTOOL-002).
+message XToolTestSummary {
+  string source_sha256 = 1;
+  bool passed = 2;
+  int32 passed_count = 3;
+  int32 failed_count = 4;
+  int32 exit_code = 5;
+  int64 duration_ms = 6;
+  // Redacted, bounded combined stdout/stderr preview.
+  string output_preview = 7;
+  // Active sandbox backend that executed the tests ("subprocess" or "container").
+  string sandbox_mode = 8;
+  bool network_isolated = 9;
+  google.protobuf.Timestamp tested_at = 10;
+}
+
+message XToolTestCase {
+  // Optional short label for this test case (defaults to "case-N").
+  string name = 1;
+  // JSON object string validated against the candidate's input_schema_json.
+  string input_json = 2;
+  // Expected exit code (0..255; defaults to 0).
+  int32 expected_exit_code = 3;
+  // Optional substring that must appear in stdout for this case to pass.
+  string expected_stdout_contains = 4;
+}
+
+message XToolTestCaseResult {
+  string name = 1;
+  bool passed = 2;
+  string outcome = 3;
+  int32 exit_code = 4;
+  int64 duration_ms = 5;
+  // Redacted, bounded stdout/stderr previews.
+  string stdout_preview = 6;
+  string stderr_preview = 7;
+  bool output_truncated = 8;
+  string failure_reason = 9;
+}
+
+message TestXToolCandidateRequest {
+  string candidate_id = 1;
+  // Required exact SHA-256 binding against the candidate's current source_sha256.
+  string source_sha256 = 2;
+  // Bounded fixture cases (up to 8). If empty, runs one default "{}" smoke case.
+  repeated XToolTestCase test_cases = 3;
+  // Required explicit acknowledgement when the orchestrator is running the
+  // non-isolated subprocess fallback (TURING_XTOOLS_SANDBOX_MODE=subprocess).
+  // Not required in container sandbox mode (--network=none).
+  bool allow_unisolated_subprocess = 4;
+}
+
+message TestXToolCandidateResponse {
+  ToolCandidate candidate = 1;
+  XToolTestSummary summary = 2;
+  repeated XToolTestCaseResult results = 3;
+}
+
+// One immutable approved or rolled-back revision of a custom tool candidate.
+message XToolRevision {
+  string revision_id = 1;
+  string candidate_id = 2;
+  int32 revision_number = 3;
+  string source_sha256 = 4;
+  string manifest_json = 5;
+  string display_name = 6;
+  string description = 7;
+  XToolRuntime runtime = 8;
+  string input_schema_json = 9;
+  string source_code = 10;
+  repeated string declared_env = 11;
+  int32 timeout_ms = 12;
+  int32 max_output_bytes = 13;
+  repeated XToolScanFinding scan_findings = 14;
+  // "approved" or "rolled_back".
+  string action = 15;
+  string actor_type = 16;
+  string actor_id = 17;
+  string rolled_back_from_revision_id = 18;
+  google.protobuf.Timestamp created_at = 19;
+}
+
+message ListXToolRevisionsRequest {
+  string candidate_id = 1;
+  // Maximum revisions returned (default 25, max 50; further bounded by gRPC size safety ceiling).
+  int32 limit = 2;
+}
+
+message ListXToolRevisionsResponse {
+  repeated XToolRevision revisions = 1;
+  bool has_more = 2;
+}
+
+message RollbackXToolCandidateRequest {
+  string candidate_id = 1;
+  string target_revision_id = 2;
+  // Required compare-and-set binding against the candidate's current source_sha256.
+  string expected_current_source_sha256 = 3;
+}
+
+message RollbackXToolCandidateResponse {
+  ToolCandidate candidate = 1;
+  XToolRevision applied_revision = 2;
 }
 
 message CreateToolCandidateRequest {
@@ -122,6 +233,10 @@ message ListToolCandidatesResponse {
   bool runtime_enabled = 2;
   int32 max_timeout_ms = 3;
   int32 max_output_bytes = 4;
+  // Active sandbox backend ("subprocess" or "container").
+  string sandbox_mode = 5;
+  // True only when the active backend enforces OS network isolation (--network=none).
+  bool network_isolated = 6;
 }
 
 message GetToolCandidateRequest {
@@ -192,6 +307,9 @@ service XToolService {
   rpc RejectToolCandidate(RejectToolCandidateRequest) returns (ToolCandidate);
   rpc SetToolCandidateEnabled(SetToolCandidateEnabledRequest) returns (ToolCandidate);
   rpc DeleteToolCandidate(DeleteToolCandidateRequest) returns (DeleteToolCandidateResponse);
+  rpc TestXToolCandidate(TestXToolCandidateRequest) returns (TestXToolCandidateResponse);
+  rpc ListXToolRevisions(ListXToolRevisionsRequest) returns (ListXToolRevisionsResponse);
+  rpc RollbackXToolCandidate(RollbackXToolCandidateRequest) returns (RollbackXToolCandidateResponse);
 
   rpc ListXTools(ListXToolsRequest) returns (ListXToolsResponse);
   rpc CallXTool(CallXToolRequest) returns (CallXToolResponse);

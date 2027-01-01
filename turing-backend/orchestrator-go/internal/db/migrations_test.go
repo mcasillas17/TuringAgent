@@ -250,6 +250,7 @@ func TestApplyMigrationsRecordsEmbeddedMigrationsInLexicalOrder(t *testing.T) {
 		"0060_provider_capabilities_summaries_and_reminders",
 		"0061_xtools",
 		"0062_skill_proposals",
+		"0064_xtool_sandbox_tests_and_revisions",
 		"0065_mcp_url_elicitation",
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -2196,5 +2197,63 @@ func TestMCPURLElicitationMigrationEnforcesModeCheckAndSealedURLPurge(t *testing
 	}
 	if remaining != 0 {
 		t.Fatalf("expected cascade delete of URL elicitation row, got %d remaining", remaining)
+	}
+}
+
+func TestXToolSandboxTestsAndRevisionsMigrationEnforcesImmutabilityCascadeAndBackfill(t *testing.T) {
+	ctx := context.Background()
+	database := databaseBeforeMigration(t, ctx, "0064_xtool_sandbox_tests_and_revisions.sql")
+	const hashA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+	// Seed an already-approved candidate before 0064 runs to verify backfill.
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO xtool_candidates (
+			id, name, display_name, description, runtime, input_schema_json,
+			source_code, source_sha256, status, enabled, approved_source_sha256,
+			approved_at, created_at, created_at_ns, updated_at
+		) VALUES (
+			'xt-pre', 'pre_tool', 'Pre Tool', 'desc', 'posix_sh', '{"type":"object"}',
+			'echo pre', ?, 'approved', 1, ?,
+			'2026-01-02T00:00:00.000000000Z', '2026-01-01T00:00:00.000000000Z', 100, '2026-01-02T00:00:00.000000000Z'
+		)`, hashA, hashA); err != nil {
+		t.Fatalf("seed pre-0064 approved candidate: %v", err)
+	}
+
+	if err := ApplyMigrations(ctx, database); err != nil {
+		t.Fatalf("ApplyMigrations to 0064: %v", err)
+	}
+
+	var revID, revHash, revAction string
+	var revNum int
+	if err := database.QueryRowContext(ctx, `
+		SELECT id, revision_number, source_sha256, action
+		FROM xtool_revisions WHERE candidate_id = 'xt-pre'
+	`).Scan(&revID, &revNum, &revHash, &revAction); err != nil {
+		t.Fatalf("read backfilled revision: %v", err)
+	}
+	if revNum != 1 || revHash != hashA || revAction != "approved" {
+		t.Fatalf("backfilled revision = (%s, %d, %s, %s), want (1, %s, approved)", revID, revNum, revHash, revAction, hashA)
+	}
+
+	// Revisions are immutable: UPDATE must fail.
+	if _, err := database.ExecContext(ctx, `UPDATE xtool_revisions SET source_code = 'tampered' WHERE id = ?`, revID); err == nil {
+		t.Fatal("expected BEFORE UPDATE trigger to reject xtool_revisions mutation")
+	}
+
+	// Invalid sandbox mode on last_test_sandbox_mode must fail CHECK constraint.
+	if _, err := database.ExecContext(ctx, `UPDATE xtool_candidates SET last_test_sandbox_mode = 'host_root' WHERE id = 'xt-pre'`); err == nil {
+		t.Fatal("expected CHECK constraint to reject invalid last_test_sandbox_mode")
+	}
+
+	// Deleting the owning candidate cascades cleanly to xtool_revisions.
+	if _, err := database.ExecContext(ctx, `DELETE FROM xtool_candidates WHERE id = 'xt-pre'`); err != nil {
+		t.Fatalf("delete candidate: %v", err)
+	}
+	var remaining int
+	if err := database.QueryRowContext(ctx, `SELECT COUNT(*) FROM xtool_revisions WHERE candidate_id = 'xt-pre'`).Scan(&remaining); err != nil {
+		t.Fatal(err)
+	}
+	if remaining != 0 {
+		t.Fatalf("xtool_revisions remaining after candidate delete = %d, want 0", remaining)
 	}
 }

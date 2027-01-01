@@ -461,6 +461,10 @@ String? localizedAuditActionLabel(AppLocalizations l10n, String action) {
       return l10n.auditActionXToolCandidateDisabled;
     case 'xtool.candidate.deleted':
       return l10n.auditActionXToolCandidateDeleted;
+    case 'xtool.candidate.tested':
+      return l10n.auditActionXToolCandidateTested;
+    case 'xtool.candidate.rolled_back':
+      return l10n.auditActionXToolCandidateRolledBack;
     case 'xtool.executed':
       return l10n.auditActionXToolExecuted;
     case 'skill.catalog.staged':
