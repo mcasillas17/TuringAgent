@@ -13,9 +13,12 @@ import (
 // worker serves and waits.
 func TestBothServicesResolveTheSameLocalModel(t *testing.T) {
 	for name, env := range map[string]map[string]string{
-		"nothing set": {},
-		"an old .env": {"OLLAMA_MODEL": "llama3.2", "OLLAMA_CONTEXT_WINDOW_TOKENS": "16384"},
-		"both names":  {"OLLAMA_MODEL": "llama3.2", "TURING_LOCAL_MODEL": "deepseek-chat", "TURING_LOCAL_CONTEXT_WINDOW_TOKENS": "65536"},
+		"nothing set":       {},
+		"an old .env":       {"OLLAMA_MODEL": "llama3.2", "OLLAMA_CONTEXT_WINDOW_TOKENS": "16384"},
+		"both names":        {"OLLAMA_MODEL": "llama3.2", "TURING_LOCAL_MODEL": "deepseek-chat", "TURING_LOCAL_CONTEXT_WINDOW_TOKENS": "65536"},
+		"ds4 defaults":      {"TURING_LOCAL_ENGINE": "ds4"},
+		"ds4 sidecar keys":  {"TURING_LOCAL_ENGINE": "ds4", "TURING_DS4_MODEL": "deepseek-v4-flash", "TURING_DS4_CONTEXT_WINDOW_TOKENS": "65536"},
+		"ollama extra keys": {"TURING_LOCAL_ENGINE": "ollama", "TURING_OLLAMA_MODEL": "qwen3:8b", "TURING_OLLAMA_CONTEXT_WINDOW_TOKENS": "16384"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			orchestratorEnv := map[string]string{

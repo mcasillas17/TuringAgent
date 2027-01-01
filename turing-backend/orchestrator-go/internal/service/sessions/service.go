@@ -76,6 +76,11 @@ type capabilitySource interface {
 	LiveToolNames() []string
 }
 
+type localEngineCapabilitySource interface {
+	LocalEngines() []*turingv1.LocalEngineDescriptor
+	DefaultLocalEngineID() string
+}
+
 type sessionDeletionCanceler interface {
 	CancelSessionRuns(context.Context, string, string)
 }
@@ -1104,11 +1109,110 @@ func (s *Server) GetConfig(context.Context, *turingv1.GetConfigRequest) (*turing
 			RequiresPerRunConsent: true,
 		},
 	}
+	localEngines, defaultLocalEngineID := s.localEngineSummary()
 	return &turingv1.GetConfigResponse{
-		Providers:        providers,
-		ApprovalsEnabled: s.cfg.ApprovalJWTSecret != "",
-		FilesMcpEnabled:  s.cfg.FilesMCPEnabled,
+		Providers:            providers,
+		ApprovalsEnabled:     s.cfg.ApprovalJWTSecret != "",
+		FilesMcpEnabled:      s.cfg.FilesMCPEnabled,
+		LocalEngines:         localEngines,
+		DefaultLocalEngineId: defaultLocalEngineID,
 	}, nil
+}
+
+func (s *Server) localEngineSummary() ([]*turingv1.LocalEngineDescriptor, string) {
+	if source, ok := s.capabilities.(localEngineCapabilitySource); ok && source != nil {
+		return source.LocalEngines(), source.DefaultLocalEngineID()
+	}
+	return []*turingv1.LocalEngineDescriptor{
+		{
+			EngineId:    backendegress.LocalEngineIDOllama,
+			Kind:        turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_OLLAMA,
+			DisplayName: "Ollama",
+			Available:   false,
+			IsDefault:   false,
+		},
+		{
+			EngineId:    backendegress.LocalEngineIDDS4,
+			Kind:        turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_DS4,
+			DisplayName: "DS4",
+			Available:   false,
+			IsDefault:   false,
+		},
+	}, ""
+}
+
+func (s *Server) sessionLocalEngineResponse(pinnedEngineID string) *turingv1.SessionLocalEngineResponse {
+	engines, defaultID := s.localEngineSummary()
+	effectiveID := pinnedEngineID
+	if effectiveID == "" {
+		effectiveID = defaultID
+	}
+	var matched *turingv1.LocalEngineDescriptor
+	if effectiveID != "" {
+		for _, eng := range engines {
+			if eng.GetEngineId() == effectiveID {
+				matched = eng
+				break
+			}
+		}
+	}
+	return &turingv1.SessionLocalEngineResponse{
+		LocalEngineId:          pinnedEngineID,
+		EffectiveLocalEngineId: effectiveID,
+		Engine:                 matched,
+	}
+}
+
+func mapSessionLocalEngineError(err error, fallback string) error {
+	switch {
+	case errors.Is(err, repository.ErrLocalEngineIDInvalid):
+		return status.Error(codes.InvalidArgument, err.Error())
+	case errors.Is(err, repository.ErrSessionNotFound):
+		return status.Error(codes.NotFound, "session not found")
+	case errors.Is(err, repository.ErrSessionDeleting):
+		return status.Error(codes.FailedPrecondition, "session deletion is in progress")
+	case errors.Is(err, repository.ErrDelegationSessionReadOnly):
+		return status.Error(codes.FailedPrecondition, repository.ErrDelegationSessionReadOnly.Error())
+	default:
+		return status.Error(codes.Internal, fallback)
+	}
+}
+
+func (s *Server) GetSessionLocalEngine(ctx context.Context, req *turingv1.GetSessionLocalEngineRequest) (*turingv1.SessionLocalEngineResponse, error) {
+	if req == nil || !validSessionID(req.GetSessionId()) {
+		return nil, status.Error(codes.InvalidArgument, "session_id is invalid")
+	}
+	engineID, err := s.repo.GetSessionLocalEngine(ctx, req.GetSessionId())
+	if err != nil {
+		return nil, mapSessionLocalEngineError(err, "get session local engine failed")
+	}
+	return s.sessionLocalEngineResponse(engineID), nil
+}
+
+func (s *Server) SetSessionLocalEngine(ctx context.Context, req *turingv1.SetSessionLocalEngineRequest) (*turingv1.SessionLocalEngineResponse, error) {
+	if req == nil || !validSessionID(req.GetSessionId()) {
+		return nil, status.Error(codes.InvalidArgument, "session_id is invalid")
+	}
+	engineID := req.GetLocalEngineId()
+	if engineID != "" {
+		if err := backendegress.ValidateLocalEngineID(engineID); err != nil {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
+	}
+	if err := s.repo.SetSessionLocalEngine(ctx, req.GetSessionId(), engineID); err != nil {
+		return nil, mapSessionLocalEngineError(err, "set session local engine failed")
+	}
+	return s.sessionLocalEngineResponse(engineID), nil
+}
+
+func (s *Server) ClearSessionLocalEngine(ctx context.Context, req *turingv1.ClearSessionLocalEngineRequest) (*turingv1.SessionLocalEngineResponse, error) {
+	if req == nil || !validSessionID(req.GetSessionId()) {
+		return nil, status.Error(codes.InvalidArgument, "session_id is invalid")
+	}
+	if err := s.repo.ClearSessionLocalEngine(ctx, req.GetSessionId()); err != nil {
+		return nil, mapSessionLocalEngineError(err, "clear session local engine failed")
+	}
+	return s.sessionLocalEngineResponse(""), nil
 }
 
 func (s *Server) ListAgents(context.Context, *turingv1.ListAgentsRequest) (*turingv1.ListAgentsResponse, error) {

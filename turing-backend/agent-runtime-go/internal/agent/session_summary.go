@@ -75,13 +75,23 @@ func isStrictlyLocalProvider(provider llm.Provider) bool {
 
 func (a *GeneralAssistant) resolveLocalSummaryProvider(job *turingv1.AgentJob) (llm.Provider, string) {
 	localProvider := a.providers[turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA]
+	model := ""
+	if job.GetModelProvider() == turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA && job.GetExternalAgent() == nil {
+		if engineID := strings.TrimSpace(job.GetLocalEngineId()); engineID != "" {
+			if p, ok := a.localProviders[engineID]; ok && isStrictlyLocalProvider(p) {
+				localProvider = p
+				if strings.TrimSpace(job.GetModel()) != "" {
+					model = strings.TrimSpace(job.GetModel())
+				}
+			}
+		}
+	}
 	if !isStrictlyLocalProvider(localProvider) {
 		return nil, ""
 	}
-	model := ""
-	if a.tools != nil && strings.TrimSpace(a.tools.LocalModel) != "" {
+	if model == "" && a.tools != nil && strings.TrimSpace(a.tools.LocalModel) != "" {
 		model = strings.TrimSpace(a.tools.LocalModel)
-	} else if job.GetModelProvider() == turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA && strings.TrimSpace(job.GetModel()) != "" {
+	} else if model == "" && job.GetModelProvider() == turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA && strings.TrimSpace(job.GetModel()) != "" {
 		model = strings.TrimSpace(job.GetModel())
 	}
 	if model == "" {

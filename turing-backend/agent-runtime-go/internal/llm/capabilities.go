@@ -79,7 +79,7 @@ func ConservativeCapabilities(engine string, contextWindowTokens, maxOutputToken
 	if maxOutputTokens <= 0 || maxOutputTokens >= contextWindowTokens {
 		maxOutputTokens = min(DefaultMaxOutputTokens, max(1, contextWindowTokens/4))
 	}
-	nativeUsage := engine == LocalEngineOllama || engine == LocalEngineOpenAI || engine == "openai_compatible"
+	nativeUsage := engine == LocalEngineOllama || engine == LocalEngineDS4 || engine == LocalEngineOpenAI || engine == "openai_compatible"
 	return ProviderCapabilities{
 		Version:             CapabilitySchemaVersion,
 		Source:              turingv1.CapabilitySource_CAPABILITY_SOURCE_FALLBACK,
@@ -124,7 +124,7 @@ func DiscoverLocalCapabilities(
 		if ok {
 			return discovered
 		}
-	case LocalEngineOpenAI:
+	case LocalEngineDS4, LocalEngineOpenAI:
 		discovered, ok := discoverLocalOpenAICapabilities(probeCtx, safeClient, baseURL, apiKey, model, fallback)
 		if ok {
 			return discovered

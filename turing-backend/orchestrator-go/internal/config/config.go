@@ -799,8 +799,10 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		}
 		return Config{}, fmt.Errorf("TURING_ATTENDED_RESERVE_SLOTS must be between 0 and %d (less than TURING_MAX_CONCURRENT_RUNS_GENERAL)", maxRuns-1)
 	}
-	// Each TURING_LOCAL_* key wins over the OLLAMA_* name it replaces; the old
-	// name is read only when the new one is empty.
+	// Each TURING_LOCAL_* key wins over the engine-specific and legacy OLLAMA_*
+	// names it replaces; a legacy OLLAMA_* name is read only when newer names
+	// are empty. Kept in lockstep with agent-runtime-go/internal/config
+	// (guarded by TestBothServicesResolveTheSameLocalModel).
 	var deprecated []string
 	localKey := func(newKey, oldKey string) string {
 		if env[newKey] == "" && env[oldKey] != "" {
@@ -809,8 +811,40 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		}
 		return newKey
 	}
-	localModel := stringValue(localKey("TURING_LOCAL_MODEL", "OLLAMA_MODEL"), "qwen2.5:7b")
-	windowKey := localKey("TURING_LOCAL_CONTEXT_WINDOW_TOKENS", "OLLAMA_CONTEXT_WINDOW_TOKENS")
+	localEngine := stringValue("TURING_LOCAL_ENGINE", "ollama")
+	if localEngine != "ollama" && localEngine != "ds4" && localEngine != "openai" {
+		return Config{}, fmt.Errorf("TURING_LOCAL_ENGINE must be \"ollama\", \"ds4\", or \"openai\"")
+	}
+	var localModel, windowKey string
+	switch localEngine {
+	case "ds4":
+		modelKey := "TURING_LOCAL_MODEL"
+		if env[modelKey] == "" && env["TURING_DS4_MODEL"] != "" {
+			modelKey = "TURING_DS4_MODEL"
+		}
+		localModel = stringValue(modelKey, "deepseek-chat")
+		windowKey = "TURING_LOCAL_CONTEXT_WINDOW_TOKENS"
+		if env[windowKey] == "" && env["TURING_DS4_CONTEXT_WINDOW_TOKENS"] != "" {
+			windowKey = "TURING_DS4_CONTEXT_WINDOW_TOKENS"
+		}
+	case "ollama":
+		modelKey := "TURING_LOCAL_MODEL"
+		if env[modelKey] == "" && env["TURING_OLLAMA_MODEL"] != "" {
+			modelKey = "TURING_OLLAMA_MODEL"
+		} else {
+			modelKey = localKey(modelKey, "OLLAMA_MODEL")
+		}
+		localModel = stringValue(modelKey, "qwen2.5:7b")
+		windowKey = "TURING_LOCAL_CONTEXT_WINDOW_TOKENS"
+		if env[windowKey] == "" && env["TURING_OLLAMA_CONTEXT_WINDOW_TOKENS"] != "" {
+			windowKey = "TURING_OLLAMA_CONTEXT_WINDOW_TOKENS"
+		} else {
+			windowKey = localKey(windowKey, "OLLAMA_CONTEXT_WINDOW_TOKENS")
+		}
+	default:
+		localModel = stringValue(localKey("TURING_LOCAL_MODEL", "OLLAMA_MODEL"), "qwen2.5:7b")
+		windowKey = localKey("TURING_LOCAL_CONTEXT_WINDOW_TOKENS", "OLLAMA_CONTEXT_WINDOW_TOKENS")
+	}
 	localContextWindowTokens, err := positiveIntValue(windowKey, 32768)
 	if err != nil {
 		return Config{}, err

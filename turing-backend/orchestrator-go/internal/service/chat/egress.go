@@ -152,6 +152,18 @@ func (s *Server) PrepareRemoteEgress(ctx context.Context, req *turingv1.PrepareR
 	if withdrawalState.Kind != "chat" {
 		return nil, mapSessionError(ctx, repository.ErrDelegationSessionReadOnly)
 	}
+	if input.ModelProvider == backendegress.LocalProvider && input.LocalEngineID == "" {
+		sessionEngine, engineErr := s.repo.GetSessionLocalEngine(ctx, input.SessionID)
+		if engineErr != nil {
+			return nil, mapSessionError(ctx, engineErr)
+		}
+		input.LocalEngineID = sessionEngine
+		if input.RequestedModel == "" && input.LocalEngineID != "" && s.runtime != nil {
+			if resolver, ok := s.runtime.(localEngineModelResolver); ok {
+				input.ExecutionModel = resolver.RoutableDefaultModelForEngine(input.ModelProvider, input.LocalEngineID, s.ollamaModel)
+			}
+		}
+	}
 	// The same team the send will be offered, so the set disclosed here is the
 	// set the send re-derives.
 	if input.TeamRoster, input.TeamContinuation, input.DeferredMCPAllowed, err = s.teamRosterFor(ctx, input); err != nil {
@@ -598,6 +610,10 @@ func (s *Server) prepareEgressInput(req *turingv1.PrepareRemoteEgressRequest) (r
 	if err != nil {
 		return repository.EnqueueUserMessageInput{}, err
 	}
+	localEngineID, err := requestLocalEngineID(req.GetLocalEngineId(), provider)
+	if err != nil {
+		return repository.EnqueueUserMessageInput{}, err
+	}
 	model := req.GetModel()
 	executionModel := model
 	if model == "" {
@@ -608,12 +624,17 @@ func (s *Server) prepareEgressInput(req *turingv1.PrepareRemoteEgressRequest) (r
 		model = configured
 		executionModel = configured
 		if s.runtime != nil {
-			executionModel = s.runtime.RoutableDefaultModel(provider, configured)
+			if resolver, ok := s.runtime.(localEngineModelResolver); ok && localEngineID != "" {
+				executionModel = resolver.RoutableDefaultModelForEngine(provider, localEngineID, configured)
+			} else {
+				executionModel = s.runtime.RoutableDefaultModel(provider, configured)
+			}
 		}
 	}
 	return repository.EnqueueUserMessageInput{
 		SessionID: req.GetSessionId(), Content: req.GetContent(), ContentType: "text",
-		AgentID: agentID, ModelProvider: provider, Model: model, ExecutionModel: executionModel,
+		AgentID: agentID, ModelProvider: provider, LocalEngineID: localEngineID, RequestedLocalEngineID: req.GetLocalEngineId(),
+		Model: model, ExecutionModel: executionModel,
 		RequestedModel: req.GetModel(),
 		IdempotencyKey: req.GetIdempotencyKey(), RequestedTools: requestedTools,
 		RequiredContextTokens:          int(req.GetRequiredContextTokens()),
@@ -700,8 +721,12 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 		eff := repository.EffectiveExternalAgentCapabilities(agent)
 		externalAgentCaps = eff.Clone()
 	}
+	routeLocalEngineID := ""
+	if !routed && resolved.Provider == backendegress.LocalProvider {
+		routeLocalEngineID = input.LocalEngineID
+	}
 	route := repository.RoutingRequirements{
-		AgentID: input.AgentID, ModelProvider: resolved.Provider, Model: resolved.Model,
+		AgentID: input.AgentID, ModelProvider: resolved.Provider, LocalEngineID: routeLocalEngineID, Model: resolved.Model,
 		RequestedTools:                 input.RequestedTools,
 		RequiredContextTokens:          input.RequiredContextTokens,
 		RequiredMaxOutputTokens:        input.RequiredMaxOutputTokens,
@@ -1037,6 +1062,7 @@ func egressRequestDigest(input repository.EnqueueUserMessageInput) (string, erro
 		ContentType                    string                    `json:"content_type"`
 		AgentID                        string                    `json:"agent_id"`
 		ModelProvider                  string                    `json:"model_provider"`
+		LocalEngineID                  string                    `json:"local_engine_id,omitempty"`
 		RequestedModel                 string                    `json:"requested_model"`
 		IdempotencyKey                 string                    `json:"idempotency_key"`
 		RequestedTools                 []string                  `json:"requested_tools"`
@@ -1050,7 +1076,7 @@ func egressRequestDigest(input repository.EnqueueUserMessageInput) (string, erro
 	}{
 		Version: 1, SessionID: input.SessionID, Content: input.Content,
 		ContentType: input.ContentType, AgentID: input.AgentID,
-		ModelProvider: input.ModelProvider, RequestedModel: input.RequestedModel,
+		ModelProvider: input.ModelProvider, LocalEngineID: input.LocalEngineID, RequestedModel: input.RequestedModel,
 		IdempotencyKey:                 input.IdempotencyKey,
 		RequestedTools:                 append([]string(nil), input.RequestedTools...),
 		RequiredContextTokens:          input.RequiredContextTokens,

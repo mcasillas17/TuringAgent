@@ -559,7 +559,7 @@ func TestRuntimeApprovalResumeProtoContractUsesApprovedAllocations(t *testing.T)
 		"pinned_persona": 21, "pinned_profile": 22, "memory_snapshot_fingerprint": 23,
 		"agent_profile": 24, "enforce_selected_tools": 25, "skip_automatic_recall": 26,
 		"memory_policy": 27, "allow_external_agent_recall": 28, "attachments": 29,
-		"frozen_capabilities": 30, "reasoning_effort": 31,
+		"frozen_capabilities": 30, "reasoning_effort": 31, "local_engine_id": 32,
 	})
 	assertProtoFieldMembers(t, runtime.Messages().ByName("RuntimeRunCompleted"), map[protoreflect.Name]protoreflect.FieldNumber{
 		"run_id": 1, "assistant_message_id": 2, "content": 3, "usage": 4, "token_usage": 5, "expected_state_version": 6, "provider_timing": 7,
@@ -1445,16 +1445,45 @@ func TestAttentionProtoContract(t *testing.T) {
 	assertProtoFieldMembers(t, file.Messages().ByName("DismissAttentionResponse"), map[protoreflect.Name]protoreflect.FieldNumber{})
 }
 
-// A worker names the engine serving each model, for display; routing never
-// reads it.
+// A worker names the engine serving each model, plus its canonical local engine
+// identity and kind for multi-local-engine routing.
 func TestModelCapabilityCarriesTheEngine(t *testing.T) {
 	capability := turingv1.File_turing_v1_common_proto.Messages().ByName("ModelCapability")
 	assertProtoField(t, capability, "engine", 4, protoreflect.StringKind, false, "")
 	assertProtoField(t, capability, "supports_vision", 5, protoreflect.BoolKind, false, "")
 	assertProtoField(t, capability, "capabilities", 6, protoreflect.MessageKind, false, "turing.v1.ProviderCapabilityRecord")
+	assertProtoField(t, capability, "engine_id", 7, protoreflect.StringKind, false, "")
+	assertProtoField(t, capability, "engine_kind", 8, protoreflect.EnumKind, false, "")
 	assertProtoFieldMembers(t, capability, map[protoreflect.Name]protoreflect.FieldNumber{
 		"provider": 1, "model": 2, "max_context_tokens": 3, "engine": 4, "supports_vision": 5, "capabilities": 6,
+		"engine_id": 7, "engine_kind": 8,
 	})
+
+	common := turingv1.File_turing_v1_common_proto
+	assertProtoEnumValues(t, common.Enums().ByName("LocalEngineKind"), map[protoreflect.Name]protoreflect.EnumNumber{
+		"LOCAL_ENGINE_KIND_UNSPECIFIED":       0,
+		"LOCAL_ENGINE_KIND_OLLAMA":            1,
+		"LOCAL_ENGINE_KIND_DS4":               2,
+		"LOCAL_ENGINE_KIND_OPENAI_COMPATIBLE": 3,
+	})
+	assertProtoFieldMembers(t, common.Messages().ByName("LocalEngineDescriptor"), map[protoreflect.Name]protoreflect.FieldNumber{
+		"engine_id": 1, "kind": 2, "display_name": 3, "model": 4, "available": 5,
+		"is_default": 6, "max_context_tokens": 7, "supports_vision": 8, "capabilities": 9,
+	})
+	sessions := turingv1.File_turing_v1_sessions_proto
+	assertProtoFieldMembers(t, sessions.Messages().ByName("GetConfigResponse"), map[protoreflect.Name]protoreflect.FieldNumber{
+		"providers": 1, "approvals_enabled": 2, "files_mcp_enabled": 3,
+		"local_engines": 4, "default_local_engine_id": 5,
+	})
+	assertProtoFieldMembers(t, sessions.Messages().ByName("SessionLocalEngineResponse"), map[protoreflect.Name]protoreflect.FieldNumber{
+		"local_engine_id": 1, "effective_local_engine_id": 2, "engine": 3,
+	})
+	chat := turingv1.File_turing_v1_chat_proto
+	assertProtoField(t, chat.Messages().ByName("SendMessageRequest"), "local_engine_id", 17, protoreflect.StringKind, false, "")
+	assertProtoField(t, chat.Messages().ByName("PrepareRemoteEgressRequest"), "local_engine_id", 16, protoreflect.StringKind, false, "")
+	runtime := turingv1.File_turing_v1_runtime_proto
+	assertProtoField(t, runtime.Messages().ByName("AgentJob"), "local_engine_id", 32, protoreflect.StringKind, false, "")
+	assertProtoField(t, runtime.Messages().ByName("WorkerCapabilities"), "default_local_engine_id", 12, protoreflect.StringKind, false, "")
 }
 
 func TestMCPRegistryProtoContract(t *testing.T) {

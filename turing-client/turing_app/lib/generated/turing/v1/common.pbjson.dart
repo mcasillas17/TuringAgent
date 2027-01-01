@@ -131,6 +131,7 @@ const RoutingRequirementKind$json = {
     {'1': 'ROUTING_REQUIREMENT_KIND_TOOL_CALLING', '2': 11},
     {'1': 'ROUTING_REQUIREMENT_KIND_REASONING', '2': 12},
     {'1': 'ROUTING_REQUIREMENT_KIND_MAX_OUTPUT', '2': 13},
+    {'1': 'ROUTING_REQUIREMENT_KIND_LOCAL_ENGINE', '2': 14},
   ],
 };
 
@@ -146,7 +147,25 @@ final $typed_data.Uint8List routingRequirementKindDescriptor = $convert.base64De
     'VUSU5HX1JFUVVJUkVNRU5UX0tJTkRfQVRUQUNITUVOVFMQCRIlCiFST1VUSU5HX1JFUVVJUkVN'
     'RU5UX0tJTkRfTU9EQUxJVFkQChIpCiVST1VUSU5HX1JFUVVJUkVNRU5UX0tJTkRfVE9PTF9DQU'
     'xMSU5HEAsSJgoiUk9VVElOR19SRVFVSVJFTUVOVF9LSU5EX1JFQVNPTklORxAMEicKI1JPVVRJ'
-    'TkdfUkVRVUlSRU1FTlRfS0lORF9NQVhfT1VUUFVUEA0=');
+    'TkdfUkVRVUlSRU1FTlRfS0lORF9NQVhfT1VUUFVUEA0SKQolUk9VVElOR19SRVFVSVJFTUVOVF'
+    '9LSU5EX0xPQ0FMX0VOR0lORRAO');
+
+@$core.Deprecated('Use localEngineKindDescriptor instead')
+const LocalEngineKind$json = {
+  '1': 'LocalEngineKind',
+  '2': [
+    {'1': 'LOCAL_ENGINE_KIND_UNSPECIFIED', '2': 0},
+    {'1': 'LOCAL_ENGINE_KIND_OLLAMA', '2': 1},
+    {'1': 'LOCAL_ENGINE_KIND_DS4', '2': 2},
+    {'1': 'LOCAL_ENGINE_KIND_OPENAI_COMPATIBLE', '2': 3},
+  ],
+};
+
+/// Descriptor for `LocalEngineKind`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List localEngineKindDescriptor = $convert.base64Decode(
+    'Cg9Mb2NhbEVuZ2luZUtpbmQSIQodTE9DQUxfRU5HSU5FX0tJTkRfVU5TUEVDSUZJRUQQABIcCh'
+    'hMT0NBTF9FTkdJTkVfS0lORF9PTExBTUEQARIZChVMT0NBTF9FTkdJTkVfS0lORF9EUzQQAhIn'
+    'CiNMT0NBTF9FTkdJTkVfS0lORF9PUEVOQUlfQ09NUEFUSUJMRRAD');
 
 @$core.Deprecated('Use modelModalityDescriptor instead')
 const ModelModality$json = {
@@ -821,6 +840,15 @@ const ModelCapability$json = {
       '6': '.turing.v1.ProviderCapabilityRecord',
       '10': 'capabilities'
     },
+    {'1': 'engine_id', '3': 7, '4': 1, '5': 9, '10': 'engineId'},
+    {
+      '1': 'engine_kind',
+      '3': 8,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.LocalEngineKind',
+      '10': 'engineKind'
+    },
   ],
 };
 
@@ -830,8 +858,55 @@ final $typed_data.Uint8List modelCapabilityDescriptor = $convert.base64Decode(
     '92aWRlclIIcHJvdmlkZXISFAoFbW9kZWwYAiABKAlSBW1vZGVsEiwKEm1heF9jb250ZXh0X3Rv'
     'a2VucxgDIAEoBVIQbWF4Q29udGV4dFRva2VucxIWCgZlbmdpbmUYBCABKAlSBmVuZ2luZRInCg'
     '9zdXBwb3J0c192aXNpb24YBSABKAhSDnN1cHBvcnRzVmlzaW9uEkcKDGNhcGFiaWxpdGllcxgG'
-    'IAEoCzIjLnR1cmluZy52MS5Qcm92aWRlckNhcGFiaWxpdHlSZWNvcmRSDGNhcGFiaWxpdGllcw'
-    '==');
+    'IAEoCzIjLnR1cmluZy52MS5Qcm92aWRlckNhcGFiaWxpdHlSZWNvcmRSDGNhcGFiaWxpdGllcx'
+    'IbCgllbmdpbmVfaWQYByABKAlSCGVuZ2luZUlkEjsKC2VuZ2luZV9raW5kGAggASgOMhoudHVy'
+    'aW5nLnYxLkxvY2FsRW5naW5lS2luZFIKZW5naW5lS2luZA==');
+
+@$core.Deprecated('Use localEngineDescriptorDescriptor instead')
+const LocalEngineDescriptor$json = {
+  '1': 'LocalEngineDescriptor',
+  '2': [
+    {'1': 'engine_id', '3': 1, '4': 1, '5': 9, '10': 'engineId'},
+    {
+      '1': 'kind',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.LocalEngineKind',
+      '10': 'kind'
+    },
+    {'1': 'display_name', '3': 3, '4': 1, '5': 9, '10': 'displayName'},
+    {'1': 'model', '3': 4, '4': 1, '5': 9, '10': 'model'},
+    {'1': 'available', '3': 5, '4': 1, '5': 8, '10': 'available'},
+    {'1': 'is_default', '3': 6, '4': 1, '5': 8, '10': 'isDefault'},
+    {
+      '1': 'max_context_tokens',
+      '3': 7,
+      '4': 1,
+      '5': 5,
+      '10': 'maxContextTokens'
+    },
+    {'1': 'supports_vision', '3': 8, '4': 1, '5': 8, '10': 'supportsVision'},
+    {
+      '1': 'capabilities',
+      '3': 9,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.ProviderCapabilityRecord',
+      '10': 'capabilities'
+    },
+  ],
+};
+
+/// Descriptor for `LocalEngineDescriptor`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List localEngineDescriptorDescriptor = $convert.base64Decode(
+    'ChVMb2NhbEVuZ2luZURlc2NyaXB0b3ISGwoJZW5naW5lX2lkGAEgASgJUghlbmdpbmVJZBIuCg'
+    'RraW5kGAIgASgOMhoudHVyaW5nLnYxLkxvY2FsRW5naW5lS2luZFIEa2luZBIhCgxkaXNwbGF5'
+    'X25hbWUYAyABKAlSC2Rpc3BsYXlOYW1lEhQKBW1vZGVsGAQgASgJUgVtb2RlbBIcCglhdmFpbG'
+    'FibGUYBSABKAhSCWF2YWlsYWJsZRIdCgppc19kZWZhdWx0GAYgASgIUglpc0RlZmF1bHQSLAoS'
+    'bWF4X2NvbnRleHRfdG9rZW5zGAcgASgFUhBtYXhDb250ZXh0VG9rZW5zEicKD3N1cHBvcnRzX3'
+    'Zpc2lvbhgIIAEoCFIOc3VwcG9ydHNWaXNpb24SRwoMY2FwYWJpbGl0aWVzGAkgASgLMiMudHVy'
+    'aW5nLnYxLlByb3ZpZGVyQ2FwYWJpbGl0eVJlY29yZFIMY2FwYWJpbGl0aWVz');
 
 @$core.Deprecated('Use providerConfigDescriptor instead')
 const ProviderConfig$json = {

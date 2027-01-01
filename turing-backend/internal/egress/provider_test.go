@@ -24,3 +24,27 @@ func TestValidateEngineLabel(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateLocalEngineID(t *testing.T) {
+	for _, valid := range []string{"ollama", "ds4", "openai", "local-vllm_1", "a", strings.Repeat("a", 64)} {
+		if err := ValidateLocalEngineID(valid); err != nil {
+			t.Fatalf("ValidateLocalEngineID(%q) = %v, want nil", valid, err)
+		}
+	}
+	for name, invalid := range map[string]string{
+		"empty":            "",
+		"uppercase":        "DS4",
+		"leading hyphen":   "-ds4",
+		"leading under":    "_ds4",
+		"space":            "ds 4",
+		"slash":            "ds4/v1",
+		"too long":         strings.Repeat("a", 65),
+		"control char":     "ds4\n",
+		"trailing spaces":  "ds4 ",
+		"non-ascii letter": "ds4é",
+	} {
+		if err := ValidateLocalEngineID(invalid); err == nil {
+			t.Fatalf("%s: ValidateLocalEngineID(%q) = nil, want error", name, invalid)
+		}
+	}
+}

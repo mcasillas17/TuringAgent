@@ -9,16 +9,18 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 )
 
-// The local route's engines, by the protocol the runtime speaks to them. Which
-// product serves the protocol (ds4, llama.cpp, LM Studio, …) is the operator's
-// business and shows only in the engine label.
+// The local route's engines, by the protocol or first-class server the runtime
+// speaks to them. Both ds4 and openai use the OpenAI-compatible wire transport
+// wrapped in LocalOpenAI so data never leaves this machine.
 const (
 	LocalEngineOllama = "ollama"
+	LocalEngineDS4    = "ds4"
 	LocalEngineOpenAI = "openai"
 )
 
 // LocalOptions configures the local route's engine. BaseURL must name this
-// machine; APIKey is for the OpenAI engine only; KeepAlive is Ollama's only.
+// machine; APIKey is for the OpenAI-compatible engines (ds4/openai) only;
+// KeepAlive is Ollama's only.
 type LocalOptions struct {
 	Engine              string
 	BaseURL             string
@@ -40,14 +42,14 @@ func NewLocal(opts LocalOptions) (Provider, error) {
 	switch opts.Engine {
 	case LocalEngineOllama:
 		if opts.APIKey != "" {
-			return nil, errors.New("an API key applies only to the OpenAI-compatible local engine")
+			return nil, errors.New("an API key applies only to an OpenAI-compatible local engine")
 		}
 		provider, err := NewOllamaWithLimits(endpoint.Canonical, opts.Client, opts.ContextWindowTokens, opts.MaxOutputTokens)
 		if err != nil {
 			return nil, err
 		}
 		return provider.WithKeepAlive(opts.KeepAlive), nil
-	case LocalEngineOpenAI:
+	case LocalEngineDS4, LocalEngineOpenAI:
 		inner, err := NewOpenAICompatibleWithLimits(endpoint.Canonical, opts.APIKey, opts.Client, opts.ContextWindowTokens, opts.MaxOutputTokens)
 		if err != nil {
 			return nil, err
@@ -55,7 +57,7 @@ func NewLocal(opts LocalOptions) (Provider, error) {
 		inner.plainMaxTokens = true
 		return &LocalOpenAI{inner: inner}, nil
 	}
-	return nil, fmt.Errorf("local engine %q is not %q or %q", opts.Engine, LocalEngineOllama, LocalEngineOpenAI)
+	return nil, fmt.Errorf("local engine %q is not %q, %q, or %q", opts.Engine, LocalEngineOllama, LocalEngineDS4, LocalEngineOpenAI)
 }
 
 // LocalOpenAI is an OpenAI-compatible server on this machine serving the local

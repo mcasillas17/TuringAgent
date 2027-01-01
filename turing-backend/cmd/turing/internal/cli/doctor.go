@@ -452,7 +452,7 @@ func (e Env) doctorCheckEngineAndModel(ctx context.Context, r *doctorReport, fil
 			}
 		} else {
 			if len(result.Models) > 0 && result.Models[0] != "" {
-				fixes = append(fixes, e.backendCmd(fmt.Sprintf("./turing engine use openai --url %s --model %s", result.URL, result.Models[0])))
+				fixes = append(fixes, e.backendCmd(fmt.Sprintf("./turing engine use %s --url %s --model %s", result.Engine, result.URL, result.Models[0])))
 			} else {
 				fixes = append(fixes, e.backendCmd("./turing engine detect"))
 			}
@@ -467,7 +467,7 @@ func (e Env) engineProblemFix(result engineResult) string {
 		// Linux engine bound to loopback only: do not suggest `ollama serve`,
 		// point directly to the bind fix described in Warnings.
 		return "follow the bridge-bind instruction under Warnings, then rerun " + e.backendCmd("./turing doctor")
-	case result.Engine != engineOllama && result.Engine != engineOpenAI:
+	case result.Engine != engineOllama && result.Engine != engineDS4 && result.Engine != engineOpenAI:
 		return e.backendCmd("./turing engine use ollama")
 	case strings.Contains(result.Problem, "inside the runtime's container") || strings.Contains(result.Problem, "the runtime refuses"):
 		// Extract the exact `./turing config set ...` suggestion when present.
@@ -479,9 +479,7 @@ func (e Env) engineProblemFix(result engineResult) string {
 			return e.backendCmd(strings.TrimSpace(cmd))
 		}
 		return e.backendCmd("./turing engine use ollama")
-	case result.Engine == engineOpenAI && result.URL == "":
-		return e.backendCmd("./turing engine detect")
-	case result.Engine == engineOpenAI:
+	case engineUsesOpenAIProtocol(result.Engine):
 		return e.backendCmd("./turing engine detect")
 	default:
 		return "ollama serve   # or open the Ollama app"

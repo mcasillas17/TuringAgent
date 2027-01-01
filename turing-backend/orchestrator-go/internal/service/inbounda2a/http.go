@@ -383,6 +383,7 @@ func (s *Server) handleMessageSend(w http.ResponseWriter, r *http.Request) {
 	executionModel := s.localModel
 	var validateRouting func(context.Context, repository.RoutingRequirements) error
 	var resolveCapabilities func(repository.RoutingRequirements) *repository.ProviderCapabilityRecord
+	var resolveLocalModel func(string, string) string
 	if s.dispatcher != nil {
 		if routedModel := strings.TrimSpace(s.dispatcher.RoutableDefaultModel(backendegress.LocalProvider, s.localModel)); routedModel != "" {
 			executionModel = routedModel
@@ -392,6 +393,13 @@ func (s *Server) handleMessageSend(w http.ResponseWriter, r *http.Request) {
 			ResolveRouteCapabilities(repository.RoutingRequirements) *repository.ProviderCapabilityRecord
 		}); ok {
 			resolveCapabilities = capResolver.ResolveRouteCapabilities
+		}
+		if engineModelResolver, ok := s.dispatcher.(interface {
+			RoutableDefaultModelForEngine(string, string, string) string
+		}); ok {
+			resolveLocalModel = func(engineID, configured string) string {
+				return engineModelResolver.RoutableDefaultModelForEngine(backendegress.LocalProvider, engineID, configured)
+			}
 		}
 	}
 
@@ -410,6 +418,7 @@ func (s *Server) handleMessageSend(w http.ResponseWriter, r *http.Request) {
 		Model:                s.localModel,
 		ExecutionModel:       executionModel,
 		ResolveCapabilities:  resolveCapabilities,
+		ResolveLocalModel:    resolveLocalModel,
 		IdempotencyKey:       idempotencyKey,
 		SelectedTools:        append([]string(nil), peer.AllowedTools...),
 		EnforceSelectedTools: true,

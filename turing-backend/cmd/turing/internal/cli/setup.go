@@ -135,8 +135,8 @@ func (e Env) parseSetupFlags(args []string) (setupFlags, int, bool) {
 
 	// No value is repeated: a secret typed in the wrong place would be printed.
 	switch {
-	case f.engine != "" && f.engine != engineOllama && f.engine != engineOpenAI:
-		return f, e.usageError("--engine takes ollama or openai; run ./turing help"), false
+	case f.engine != "" && f.engine != engineOllama && f.engine != engineDS4 && f.engine != engineOpenAI:
+		return f, e.usageError("--engine takes ollama, ds4, or openai; run ./turing help"), false
 	case f.engine == "" && (*engineURL != "" || f.model != "" || f.label != ""):
 		return f, e.usageError("--url, --model and --label go with --engine, which names the engine they are for; run ./turing help"), false
 	case f.engine == engineOpenAI && (*engineURL == "" || f.model == ""):
@@ -216,7 +216,7 @@ func (s *setupRun) save(ctx context.Context) int {
 		changes, removed := s.changesFor(current)
 		// Ollama takes no key, so dropping one is not news, and the command
 		// the notice names would be refused for it.
-		keyRemoved = removed && s.engineChoice.engine == engineOpenAI
+		keyRemoved = removed && engineUsesOpenAIProtocol(s.engineChoice.engine)
 		return changes, nil
 	}
 	// The notice is for a removal that was saved, not one a check refused.

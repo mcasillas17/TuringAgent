@@ -327,6 +327,7 @@ const (
 	RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_TOOL_CALLING              RoutingRequirementKind = 11
 	RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_REASONING                 RoutingRequirementKind = 12
 	RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_MAX_OUTPUT                RoutingRequirementKind = 13
+	RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_LOCAL_ENGINE              RoutingRequirementKind = 14
 )
 
 // Enum value maps for RoutingRequirementKind.
@@ -346,6 +347,7 @@ var (
 		11: "ROUTING_REQUIREMENT_KIND_TOOL_CALLING",
 		12: "ROUTING_REQUIREMENT_KIND_REASONING",
 		13: "ROUTING_REQUIREMENT_KIND_MAX_OUTPUT",
+		14: "ROUTING_REQUIREMENT_KIND_LOCAL_ENGINE",
 	}
 	RoutingRequirementKind_value = map[string]int32{
 		"ROUTING_REQUIREMENT_KIND_UNSPECIFIED":               0,
@@ -362,6 +364,7 @@ var (
 		"ROUTING_REQUIREMENT_KIND_TOOL_CALLING":              11,
 		"ROUTING_REQUIREMENT_KIND_REASONING":                 12,
 		"ROUTING_REQUIREMENT_KIND_MAX_OUTPUT":                13,
+		"ROUTING_REQUIREMENT_KIND_LOCAL_ENGINE":              14,
 	}
 )
 
@@ -390,6 +393,61 @@ func (x RoutingRequirementKind) Number() protoreflect.EnumNumber {
 // Deprecated: Use RoutingRequirementKind.Descriptor instead.
 func (RoutingRequirementKind) EnumDescriptor() ([]byte, []int) {
 	return file_turing_v1_common_proto_rawDescGZIP(), []int{5}
+}
+
+// Closed kind for a local inference engine on this machine. Every local engine
+// runs under MODEL_PROVIDER_OLLAMA for wire/storage compatibility and stays on
+// this machine with zero remote egress.
+type LocalEngineKind int32
+
+const (
+	LocalEngineKind_LOCAL_ENGINE_KIND_UNSPECIFIED       LocalEngineKind = 0
+	LocalEngineKind_LOCAL_ENGINE_KIND_OLLAMA            LocalEngineKind = 1
+	LocalEngineKind_LOCAL_ENGINE_KIND_DS4               LocalEngineKind = 2
+	LocalEngineKind_LOCAL_ENGINE_KIND_OPENAI_COMPATIBLE LocalEngineKind = 3
+)
+
+// Enum value maps for LocalEngineKind.
+var (
+	LocalEngineKind_name = map[int32]string{
+		0: "LOCAL_ENGINE_KIND_UNSPECIFIED",
+		1: "LOCAL_ENGINE_KIND_OLLAMA",
+		2: "LOCAL_ENGINE_KIND_DS4",
+		3: "LOCAL_ENGINE_KIND_OPENAI_COMPATIBLE",
+	}
+	LocalEngineKind_value = map[string]int32{
+		"LOCAL_ENGINE_KIND_UNSPECIFIED":       0,
+		"LOCAL_ENGINE_KIND_OLLAMA":            1,
+		"LOCAL_ENGINE_KIND_DS4":               2,
+		"LOCAL_ENGINE_KIND_OPENAI_COMPATIBLE": 3,
+	}
+)
+
+func (x LocalEngineKind) Enum() *LocalEngineKind {
+	p := new(LocalEngineKind)
+	*p = x
+	return p
+}
+
+func (x LocalEngineKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (LocalEngineKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_common_proto_enumTypes[6].Descriptor()
+}
+
+func (LocalEngineKind) Type() protoreflect.EnumType {
+	return &file_turing_v1_common_proto_enumTypes[6]
+}
+
+func (x LocalEngineKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use LocalEngineKind.Descriptor instead.
+func (LocalEngineKind) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{6}
 }
 
 // Input/output modalities a provider model can accept (PROV-002).
@@ -429,11 +487,11 @@ func (x ModelModality) String() string {
 }
 
 func (ModelModality) Descriptor() protoreflect.EnumDescriptor {
-	return file_turing_v1_common_proto_enumTypes[6].Descriptor()
+	return file_turing_v1_common_proto_enumTypes[7].Descriptor()
 }
 
 func (ModelModality) Type() protoreflect.EnumType {
-	return &file_turing_v1_common_proto_enumTypes[6]
+	return &file_turing_v1_common_proto_enumTypes[7]
 }
 
 func (x ModelModality) Number() protoreflect.EnumNumber {
@@ -442,7 +500,7 @@ func (x ModelModality) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ModelModality.Descriptor instead.
 func (ModelModality) EnumDescriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{6}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{7}
 }
 
 // Where a versioned provider capability record came from (PROV-002).
@@ -482,11 +540,11 @@ func (x CapabilitySource) String() string {
 }
 
 func (CapabilitySource) Descriptor() protoreflect.EnumDescriptor {
-	return file_turing_v1_common_proto_enumTypes[7].Descriptor()
+	return file_turing_v1_common_proto_enumTypes[8].Descriptor()
 }
 
 func (CapabilitySource) Type() protoreflect.EnumType {
-	return &file_turing_v1_common_proto_enumTypes[7]
+	return &file_turing_v1_common_proto_enumTypes[8]
 }
 
 func (x CapabilitySource) Number() protoreflect.EnumNumber {
@@ -495,7 +553,7 @@ func (x CapabilitySource) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CapabilitySource.Descriptor instead.
 func (CapabilitySource) EnumDescriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{7}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{8}
 }
 
 // Provider-neutral reasoning effort selector (PROV-002).
@@ -538,11 +596,11 @@ func (x ReasoningEffort) String() string {
 }
 
 func (ReasoningEffort) Descriptor() protoreflect.EnumDescriptor {
-	return file_turing_v1_common_proto_enumTypes[8].Descriptor()
+	return file_turing_v1_common_proto_enumTypes[9].Descriptor()
 }
 
 func (ReasoningEffort) Type() protoreflect.EnumType {
-	return &file_turing_v1_common_proto_enumTypes[8]
+	return &file_turing_v1_common_proto_enumTypes[9]
 }
 
 func (x ReasoningEffort) Number() protoreflect.EnumNumber {
@@ -551,7 +609,7 @@ func (x ReasoningEffort) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ReasoningEffort.Descriptor instead.
 func (ReasoningEffort) EnumDescriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{8}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{9}
 }
 
 type MessageRole int32
@@ -593,11 +651,11 @@ func (x MessageRole) String() string {
 }
 
 func (MessageRole) Descriptor() protoreflect.EnumDescriptor {
-	return file_turing_v1_common_proto_enumTypes[9].Descriptor()
+	return file_turing_v1_common_proto_enumTypes[10].Descriptor()
 }
 
 func (MessageRole) Type() protoreflect.EnumType {
-	return &file_turing_v1_common_proto_enumTypes[9]
+	return &file_turing_v1_common_proto_enumTypes[10]
 }
 
 func (x MessageRole) Number() protoreflect.EnumNumber {
@@ -606,7 +664,7 @@ func (x MessageRole) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use MessageRole.Descriptor instead.
 func (MessageRole) EnumDescriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{9}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{10}
 }
 
 type ToolPolicy int32
@@ -645,11 +703,11 @@ func (x ToolPolicy) String() string {
 }
 
 func (ToolPolicy) Descriptor() protoreflect.EnumDescriptor {
-	return file_turing_v1_common_proto_enumTypes[10].Descriptor()
+	return file_turing_v1_common_proto_enumTypes[11].Descriptor()
 }
 
 func (ToolPolicy) Type() protoreflect.EnumType {
-	return &file_turing_v1_common_proto_enumTypes[10]
+	return &file_turing_v1_common_proto_enumTypes[11]
 }
 
 func (x ToolPolicy) Number() protoreflect.EnumNumber {
@@ -658,7 +716,7 @@ func (x ToolPolicy) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ToolPolicy.Descriptor instead.
 func (ToolPolicy) EnumDescriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{10}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{11}
 }
 
 // Legacy run status. Superseded for durable public outcome snapshots by
@@ -710,11 +768,11 @@ func (x RunStatus) String() string {
 }
 
 func (RunStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_turing_v1_common_proto_enumTypes[11].Descriptor()
+	return file_turing_v1_common_proto_enumTypes[12].Descriptor()
 }
 
 func (RunStatus) Type() protoreflect.EnumType {
-	return &file_turing_v1_common_proto_enumTypes[11]
+	return &file_turing_v1_common_proto_enumTypes[12]
 }
 
 func (x RunStatus) Number() protoreflect.EnumNumber {
@@ -723,7 +781,7 @@ func (x RunStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use RunStatus.Descriptor instead.
 func (RunStatus) EnumDescriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{11}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{12}
 }
 
 // The authoritative public phase of a run. UNSPECIFIED means the field was
@@ -784,11 +842,11 @@ func (x RunLifecycle) String() string {
 }
 
 func (RunLifecycle) Descriptor() protoreflect.EnumDescriptor {
-	return file_turing_v1_common_proto_enumTypes[12].Descriptor()
+	return file_turing_v1_common_proto_enumTypes[13].Descriptor()
 }
 
 func (RunLifecycle) Type() protoreflect.EnumType {
-	return &file_turing_v1_common_proto_enumTypes[12]
+	return &file_turing_v1_common_proto_enumTypes[13]
 }
 
 func (x RunLifecycle) Number() protoreflect.EnumNumber {
@@ -797,7 +855,7 @@ func (x RunLifecycle) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use RunLifecycle.Descriptor instead.
 func (RunLifecycle) EnumDescriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{12}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{13}
 }
 
 // Why a run reached its terminal lifecycle, as a closed vocabulary a client can
@@ -883,11 +941,11 @@ func (x RunOutcomeReason) String() string {
 }
 
 func (RunOutcomeReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_turing_v1_common_proto_enumTypes[13].Descriptor()
+	return file_turing_v1_common_proto_enumTypes[14].Descriptor()
 }
 
 func (RunOutcomeReason) Type() protoreflect.EnumType {
-	return &file_turing_v1_common_proto_enumTypes[13]
+	return &file_turing_v1_common_proto_enumTypes[14]
 }
 
 func (x RunOutcomeReason) Number() protoreflect.EnumNumber {
@@ -896,7 +954,7 @@ func (x RunOutcomeReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use RunOutcomeReason.Descriptor instead.
 func (RunOutcomeReason) EnumDescriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{13}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{14}
 }
 
 // Why a queued run is still waiting, as a closed vocabulary a client can
@@ -963,11 +1021,11 @@ func (x QueueWaitReason) String() string {
 }
 
 func (QueueWaitReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_turing_v1_common_proto_enumTypes[14].Descriptor()
+	return file_turing_v1_common_proto_enumTypes[15].Descriptor()
 }
 
 func (QueueWaitReason) Type() protoreflect.EnumType {
-	return &file_turing_v1_common_proto_enumTypes[14]
+	return &file_turing_v1_common_proto_enumTypes[15]
 }
 
 func (x QueueWaitReason) Number() protoreflect.EnumNumber {
@@ -976,7 +1034,7 @@ func (x QueueWaitReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use QueueWaitReason.Descriptor instead.
 func (QueueWaitReason) EnumDescriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{14}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{15}
 }
 
 type TranscriptItemKind int32
@@ -1018,11 +1076,11 @@ func (x TranscriptItemKind) String() string {
 }
 
 func (TranscriptItemKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_turing_v1_common_proto_enumTypes[15].Descriptor()
+	return file_turing_v1_common_proto_enumTypes[16].Descriptor()
 }
 
 func (TranscriptItemKind) Type() protoreflect.EnumType {
-	return &file_turing_v1_common_proto_enumTypes[15]
+	return &file_turing_v1_common_proto_enumTypes[16]
 }
 
 func (x TranscriptItemKind) Number() protoreflect.EnumNumber {
@@ -1031,7 +1089,7 @@ func (x TranscriptItemKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TranscriptItemKind.Descriptor instead.
 func (TranscriptItemKind) EnumDescriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{15}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{16}
 }
 
 type TranscriptToolStatus int32
@@ -1073,11 +1131,11 @@ func (x TranscriptToolStatus) String() string {
 }
 
 func (TranscriptToolStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_turing_v1_common_proto_enumTypes[16].Descriptor()
+	return file_turing_v1_common_proto_enumTypes[17].Descriptor()
 }
 
 func (TranscriptToolStatus) Type() protoreflect.EnumType {
-	return &file_turing_v1_common_proto_enumTypes[16]
+	return &file_turing_v1_common_proto_enumTypes[17]
 }
 
 func (x TranscriptToolStatus) Number() protoreflect.EnumNumber {
@@ -1086,7 +1144,7 @@ func (x TranscriptToolStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TranscriptToolStatus.Descriptor instead.
 func (TranscriptToolStatus) EnumDescriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{16}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{17}
 }
 
 type TranscriptApprovalStatus int32
@@ -1131,11 +1189,11 @@ func (x TranscriptApprovalStatus) String() string {
 }
 
 func (TranscriptApprovalStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_turing_v1_common_proto_enumTypes[17].Descriptor()
+	return file_turing_v1_common_proto_enumTypes[18].Descriptor()
 }
 
 func (TranscriptApprovalStatus) Type() protoreflect.EnumType {
-	return &file_turing_v1_common_proto_enumTypes[17]
+	return &file_turing_v1_common_proto_enumTypes[18]
 }
 
 func (x TranscriptApprovalStatus) Number() protoreflect.EnumNumber {
@@ -1144,7 +1202,7 @@ func (x TranscriptApprovalStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TranscriptApprovalStatus.Descriptor instead.
 func (TranscriptApprovalStatus) EnumDescriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{17}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{18}
 }
 
 // Per-session or per-turn memory controls. Every field is optional: unset
@@ -1961,7 +2019,13 @@ type ModelCapability struct {
 	SupportsVision bool `protobuf:"varint,5,opt,name=supports_vision,json=supportsVision,proto3" json:"supports_vision,omitempty"`
 	// Versioned capability metadata (PROV-002): context/output limits,
 	// supported modalities, tool calling, native usage, and reasoning controls.
-	Capabilities  *ProviderCapabilityRecord `protobuf:"bytes,6,opt,name=capabilities,proto3" json:"capabilities,omitempty"`
+	Capabilities *ProviderCapabilityRecord `protobuf:"bytes,6,opt,name=capabilities,proto3" json:"capabilities,omitempty"`
+	// Canonical identifier for the local engine serving this model (for example
+	// "ollama", "ds4", or "openai"). Empty for remote providers or legacy
+	// workers.
+	EngineId string `protobuf:"bytes,7,opt,name=engine_id,json=engineId,proto3" json:"engine_id,omitempty"`
+	// Closed kind for the local engine serving this model.
+	EngineKind    LocalEngineKind `protobuf:"varint,8,opt,name=engine_kind,json=engineKind,proto3,enum=turing.v1.LocalEngineKind" json:"engine_kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2038,6 +2102,130 @@ func (x *ModelCapability) GetCapabilities() *ProviderCapabilityRecord {
 	return nil
 }
 
+func (x *ModelCapability) GetEngineId() string {
+	if x != nil {
+		return x.EngineId
+	}
+	return ""
+}
+
+func (x *ModelCapability) GetEngineKind() LocalEngineKind {
+	if x != nil {
+		return x.EngineKind
+	}
+	return LocalEngineKind_LOCAL_ENGINE_KIND_UNSPECIFIED
+}
+
+// One local inference engine advertised by the runtime on this machine (or a
+// first-class local engine stub when not yet configured/running).
+type LocalEngineDescriptor struct {
+	state            protoimpl.MessageState    `protogen:"open.v1"`
+	EngineId         string                    `protobuf:"bytes,1,opt,name=engine_id,json=engineId,proto3" json:"engine_id,omitempty"`
+	Kind             LocalEngineKind           `protobuf:"varint,2,opt,name=kind,proto3,enum=turing.v1.LocalEngineKind" json:"kind,omitempty"`
+	DisplayName      string                    `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	Model            string                    `protobuf:"bytes,4,opt,name=model,proto3" json:"model,omitempty"`
+	Available        bool                      `protobuf:"varint,5,opt,name=available,proto3" json:"available,omitempty"`
+	IsDefault        bool                      `protobuf:"varint,6,opt,name=is_default,json=isDefault,proto3" json:"is_default,omitempty"`
+	MaxContextTokens int32                     `protobuf:"varint,7,opt,name=max_context_tokens,json=maxContextTokens,proto3" json:"max_context_tokens,omitempty"`
+	SupportsVision   bool                      `protobuf:"varint,8,opt,name=supports_vision,json=supportsVision,proto3" json:"supports_vision,omitempty"`
+	Capabilities     *ProviderCapabilityRecord `protobuf:"bytes,9,opt,name=capabilities,proto3" json:"capabilities,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *LocalEngineDescriptor) Reset() {
+	*x = LocalEngineDescriptor{}
+	mi := &file_turing_v1_common_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LocalEngineDescriptor) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LocalEngineDescriptor) ProtoMessage() {}
+
+func (x *LocalEngineDescriptor) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_common_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LocalEngineDescriptor.ProtoReflect.Descriptor instead.
+func (*LocalEngineDescriptor) Descriptor() ([]byte, []int) {
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *LocalEngineDescriptor) GetEngineId() string {
+	if x != nil {
+		return x.EngineId
+	}
+	return ""
+}
+
+func (x *LocalEngineDescriptor) GetKind() LocalEngineKind {
+	if x != nil {
+		return x.Kind
+	}
+	return LocalEngineKind_LOCAL_ENGINE_KIND_UNSPECIFIED
+}
+
+func (x *LocalEngineDescriptor) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *LocalEngineDescriptor) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *LocalEngineDescriptor) GetAvailable() bool {
+	if x != nil {
+		return x.Available
+	}
+	return false
+}
+
+func (x *LocalEngineDescriptor) GetIsDefault() bool {
+	if x != nil {
+		return x.IsDefault
+	}
+	return false
+}
+
+func (x *LocalEngineDescriptor) GetMaxContextTokens() int32 {
+	if x != nil {
+		return x.MaxContextTokens
+	}
+	return 0
+}
+
+func (x *LocalEngineDescriptor) GetSupportsVision() bool {
+	if x != nil {
+		return x.SupportsVision
+	}
+	return false
+}
+
+func (x *LocalEngineDescriptor) GetCapabilities() *ProviderCapabilityRecord {
+	if x != nil {
+		return x.Capabilities
+	}
+	return nil
+}
+
 type ProviderConfig struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	Provider     ModelProvider          `protobuf:"varint,1,opt,name=provider,proto3,enum=turing.v1.ModelProvider" json:"provider,omitempty"`
@@ -2053,7 +2241,7 @@ type ProviderConfig struct {
 
 func (x *ProviderConfig) Reset() {
 	*x = ProviderConfig{}
-	mi := &file_turing_v1_common_proto_msgTypes[11]
+	mi := &file_turing_v1_common_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2065,7 +2253,7 @@ func (x *ProviderConfig) String() string {
 func (*ProviderConfig) ProtoMessage() {}
 
 func (x *ProviderConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_common_proto_msgTypes[11]
+	mi := &file_turing_v1_common_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2078,7 +2266,7 @@ func (x *ProviderConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderConfig.ProtoReflect.Descriptor instead.
 func (*ProviderConfig) Descriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{11}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ProviderConfig) GetProvider() ModelProvider {
@@ -2159,7 +2347,7 @@ type RemoteEgressDisclosure struct {
 
 func (x *RemoteEgressDisclosure) Reset() {
 	*x = RemoteEgressDisclosure{}
-	mi := &file_turing_v1_common_proto_msgTypes[12]
+	mi := &file_turing_v1_common_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2171,7 +2359,7 @@ func (x *RemoteEgressDisclosure) String() string {
 func (*RemoteEgressDisclosure) ProtoMessage() {}
 
 func (x *RemoteEgressDisclosure) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_common_proto_msgTypes[12]
+	mi := &file_turing_v1_common_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2184,7 +2372,7 @@ func (x *RemoteEgressDisclosure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoteEgressDisclosure.ProtoReflect.Descriptor instead.
 func (*RemoteEgressDisclosure) Descriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{12}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RemoteEgressDisclosure) GetChallenge() string {
@@ -2333,7 +2521,7 @@ type AttachmentEgressDisclosure struct {
 
 func (x *AttachmentEgressDisclosure) Reset() {
 	*x = AttachmentEgressDisclosure{}
-	mi := &file_turing_v1_common_proto_msgTypes[13]
+	mi := &file_turing_v1_common_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2345,7 +2533,7 @@ func (x *AttachmentEgressDisclosure) String() string {
 func (*AttachmentEgressDisclosure) ProtoMessage() {}
 
 func (x *AttachmentEgressDisclosure) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_common_proto_msgTypes[13]
+	mi := &file_turing_v1_common_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2358,7 +2546,7 @@ func (x *AttachmentEgressDisclosure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachmentEgressDisclosure.ProtoReflect.Descriptor instead.
 func (*AttachmentEgressDisclosure) Descriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{13}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *AttachmentEgressDisclosure) GetImageCount() int32 {
@@ -2414,7 +2602,7 @@ type AttachmentEgressItem struct {
 
 func (x *AttachmentEgressItem) Reset() {
 	*x = AttachmentEgressItem{}
-	mi := &file_turing_v1_common_proto_msgTypes[14]
+	mi := &file_turing_v1_common_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2426,7 +2614,7 @@ func (x *AttachmentEgressItem) String() string {
 func (*AttachmentEgressItem) ProtoMessage() {}
 
 func (x *AttachmentEgressItem) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_common_proto_msgTypes[14]
+	mi := &file_turing_v1_common_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2439,7 +2627,7 @@ func (x *AttachmentEgressItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachmentEgressItem.ProtoReflect.Descriptor instead.
 func (*AttachmentEgressItem) Descriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{14}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *AttachmentEgressItem) GetAttachmentId() string {
@@ -2516,7 +2704,7 @@ type WebEgressDestination struct {
 
 func (x *WebEgressDestination) Reset() {
 	*x = WebEgressDestination{}
-	mi := &file_turing_v1_common_proto_msgTypes[15]
+	mi := &file_turing_v1_common_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2528,7 +2716,7 @@ func (x *WebEgressDestination) String() string {
 func (*WebEgressDestination) ProtoMessage() {}
 
 func (x *WebEgressDestination) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_common_proto_msgTypes[15]
+	mi := &file_turing_v1_common_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2541,7 +2729,7 @@ func (x *WebEgressDestination) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WebEgressDestination.ProtoReflect.Descriptor instead.
 func (*WebEgressDestination) Descriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{15}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *WebEgressDestination) GetKind() string {
@@ -2607,7 +2795,7 @@ type MemoryEgressDisclosure struct {
 
 func (x *MemoryEgressDisclosure) Reset() {
 	*x = MemoryEgressDisclosure{}
-	mi := &file_turing_v1_common_proto_msgTypes[16]
+	mi := &file_turing_v1_common_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2619,7 +2807,7 @@ func (x *MemoryEgressDisclosure) String() string {
 func (*MemoryEgressDisclosure) ProtoMessage() {}
 
 func (x *MemoryEgressDisclosure) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_common_proto_msgTypes[16]
+	mi := &file_turing_v1_common_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2632,7 +2820,7 @@ func (x *MemoryEgressDisclosure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemoryEgressDisclosure.ProtoReflect.Descriptor instead.
 func (*MemoryEgressDisclosure) Descriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{16}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *MemoryEgressDisclosure) GetNoteId() string {
@@ -2690,7 +2878,7 @@ type SkillEgressDisclosure struct {
 
 func (x *SkillEgressDisclosure) Reset() {
 	*x = SkillEgressDisclosure{}
-	mi := &file_turing_v1_common_proto_msgTypes[17]
+	mi := &file_turing_v1_common_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2702,7 +2890,7 @@ func (x *SkillEgressDisclosure) String() string {
 func (*SkillEgressDisclosure) ProtoMessage() {}
 
 func (x *SkillEgressDisclosure) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_common_proto_msgTypes[17]
+	mi := &file_turing_v1_common_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2715,7 +2903,7 @@ func (x *SkillEgressDisclosure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SkillEgressDisclosure.ProtoReflect.Descriptor instead.
 func (*SkillEgressDisclosure) Descriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{17}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SkillEgressDisclosure) GetSkillId() string {
@@ -2750,7 +2938,7 @@ type RemoteMcpEgressDestination struct {
 
 func (x *RemoteMcpEgressDestination) Reset() {
 	*x = RemoteMcpEgressDestination{}
-	mi := &file_turing_v1_common_proto_msgTypes[18]
+	mi := &file_turing_v1_common_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2762,7 +2950,7 @@ func (x *RemoteMcpEgressDestination) String() string {
 func (*RemoteMcpEgressDestination) ProtoMessage() {}
 
 func (x *RemoteMcpEgressDestination) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_common_proto_msgTypes[18]
+	mi := &file_turing_v1_common_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2775,7 +2963,7 @@ func (x *RemoteMcpEgressDestination) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoteMcpEgressDestination.ProtoReflect.Descriptor instead.
 func (*RemoteMcpEgressDestination) Descriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{18}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *RemoteMcpEgressDestination) GetServerName() string {
@@ -2812,7 +3000,7 @@ type IntegrationEgressDestination struct {
 
 func (x *IntegrationEgressDestination) Reset() {
 	*x = IntegrationEgressDestination{}
-	mi := &file_turing_v1_common_proto_msgTypes[19]
+	mi := &file_turing_v1_common_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2824,7 +3012,7 @@ func (x *IntegrationEgressDestination) String() string {
 func (*IntegrationEgressDestination) ProtoMessage() {}
 
 func (x *IntegrationEgressDestination) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_common_proto_msgTypes[19]
+	mi := &file_turing_v1_common_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2837,7 +3025,7 @@ func (x *IntegrationEgressDestination) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IntegrationEgressDestination.ProtoReflect.Descriptor instead.
 func (*IntegrationEgressDestination) Descriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{19}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *IntegrationEgressDestination) GetEndpoint() string {
@@ -2889,7 +3077,7 @@ type WebhookEgressDestination struct {
 
 func (x *WebhookEgressDestination) Reset() {
 	*x = WebhookEgressDestination{}
-	mi := &file_turing_v1_common_proto_msgTypes[20]
+	mi := &file_turing_v1_common_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2901,7 +3089,7 @@ func (x *WebhookEgressDestination) String() string {
 func (*WebhookEgressDestination) ProtoMessage() {}
 
 func (x *WebhookEgressDestination) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_common_proto_msgTypes[20]
+	mi := &file_turing_v1_common_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2914,7 +3102,7 @@ func (x *WebhookEgressDestination) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WebhookEgressDestination.ProtoReflect.Descriptor instead.
 func (*WebhookEgressDestination) Descriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{20}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *WebhookEgressDestination) GetWebhookId() string {
@@ -2973,7 +3161,7 @@ type A2APeerEgressDestination struct {
 
 func (x *A2APeerEgressDestination) Reset() {
 	*x = A2APeerEgressDestination{}
-	mi := &file_turing_v1_common_proto_msgTypes[21]
+	mi := &file_turing_v1_common_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2985,7 +3173,7 @@ func (x *A2APeerEgressDestination) String() string {
 func (*A2APeerEgressDestination) ProtoMessage() {}
 
 func (x *A2APeerEgressDestination) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_common_proto_msgTypes[21]
+	mi := &file_turing_v1_common_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2998,7 +3186,7 @@ func (x *A2APeerEgressDestination) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use A2APeerEgressDestination.ProtoReflect.Descriptor instead.
 func (*A2APeerEgressDestination) Descriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{21}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *A2APeerEgressDestination) GetPeerId() string {
@@ -3054,7 +3242,7 @@ type RemoteEgressConsent struct {
 
 func (x *RemoteEgressConsent) Reset() {
 	*x = RemoteEgressConsent{}
-	mi := &file_turing_v1_common_proto_msgTypes[22]
+	mi := &file_turing_v1_common_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3066,7 +3254,7 @@ func (x *RemoteEgressConsent) String() string {
 func (*RemoteEgressConsent) ProtoMessage() {}
 
 func (x *RemoteEgressConsent) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_common_proto_msgTypes[22]
+	mi := &file_turing_v1_common_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3079,7 +3267,7 @@ func (x *RemoteEgressConsent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoteEgressConsent.ProtoReflect.Descriptor instead.
 func (*RemoteEgressConsent) Descriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{22}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *RemoteEgressConsent) GetChallenge() string {
@@ -3144,7 +3332,7 @@ type RunEgressDecision struct {
 
 func (x *RunEgressDecision) Reset() {
 	*x = RunEgressDecision{}
-	mi := &file_turing_v1_common_proto_msgTypes[23]
+	mi := &file_turing_v1_common_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3156,7 +3344,7 @@ func (x *RunEgressDecision) String() string {
 func (*RunEgressDecision) ProtoMessage() {}
 
 func (x *RunEgressDecision) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_common_proto_msgTypes[23]
+	mi := &file_turing_v1_common_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3169,7 +3357,7 @@ func (x *RunEgressDecision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunEgressDecision.ProtoReflect.Descriptor instead.
 func (*RunEgressDecision) Descriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{23}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *RunEgressDecision) GetDecisionId() string {
@@ -3365,7 +3553,7 @@ type AgentDescriptor struct {
 
 func (x *AgentDescriptor) Reset() {
 	*x = AgentDescriptor{}
-	mi := &file_turing_v1_common_proto_msgTypes[24]
+	mi := &file_turing_v1_common_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3377,7 +3565,7 @@ func (x *AgentDescriptor) String() string {
 func (*AgentDescriptor) ProtoMessage() {}
 
 func (x *AgentDescriptor) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_common_proto_msgTypes[24]
+	mi := &file_turing_v1_common_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3390,7 +3578,7 @@ func (x *AgentDescriptor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentDescriptor.ProtoReflect.Descriptor instead.
 func (*AgentDescriptor) Descriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{24}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *AgentDescriptor) GetId() AgentId {
@@ -3459,7 +3647,7 @@ type TranscriptItem struct {
 
 func (x *TranscriptItem) Reset() {
 	*x = TranscriptItem{}
-	mi := &file_turing_v1_common_proto_msgTypes[25]
+	mi := &file_turing_v1_common_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3471,7 +3659,7 @@ func (x *TranscriptItem) String() string {
 func (*TranscriptItem) ProtoMessage() {}
 
 func (x *TranscriptItem) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_common_proto_msgTypes[25]
+	mi := &file_turing_v1_common_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3484,7 +3672,7 @@ func (x *TranscriptItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TranscriptItem.ProtoReflect.Descriptor instead.
 func (*TranscriptItem) Descriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{25}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *TranscriptItem) GetKind() TranscriptItemKind {
@@ -3652,7 +3840,7 @@ type Message struct {
 
 func (x *Message) Reset() {
 	*x = Message{}
-	mi := &file_turing_v1_common_proto_msgTypes[26]
+	mi := &file_turing_v1_common_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3664,7 +3852,7 @@ func (x *Message) String() string {
 func (*Message) ProtoMessage() {}
 
 func (x *Message) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_common_proto_msgTypes[26]
+	mi := &file_turing_v1_common_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3677,7 +3865,7 @@ func (x *Message) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Message.ProtoReflect.Descriptor instead.
 func (*Message) Descriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{26}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *Message) GetMessageId() string {
@@ -3782,7 +3970,7 @@ type AttachmentSummary struct {
 
 func (x *AttachmentSummary) Reset() {
 	*x = AttachmentSummary{}
-	mi := &file_turing_v1_common_proto_msgTypes[27]
+	mi := &file_turing_v1_common_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3794,7 +3982,7 @@ func (x *AttachmentSummary) String() string {
 func (*AttachmentSummary) ProtoMessage() {}
 
 func (x *AttachmentSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_common_proto_msgTypes[27]
+	mi := &file_turing_v1_common_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3807,7 +3995,7 @@ func (x *AttachmentSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachmentSummary.ProtoReflect.Descriptor instead.
 func (*AttachmentSummary) Descriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{27}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *AttachmentSummary) GetAttachmentId() string {
@@ -3962,14 +4150,28 @@ const file_turing_v1_common_proto_rawDesc = "" +
 	"\x18RoutingUnavailableDetail\x125\n" +
 	"\x04kind\x18\x01 \x01(\x0e2!.turing.v1.RoutingRequirementKindR\x04kind\x12\x1c\n" +
 	"\trequested\x18\x02 \x01(\tR\trequested\x12\x1c\n" +
-	"\tavailable\x18\x03 \x03(\tR\tavailable\"\x95\x02\n" +
+	"\tavailable\x18\x03 \x03(\tR\tavailable\"\xef\x02\n" +
 	"\x0fModelCapability\x124\n" +
 	"\bprovider\x18\x01 \x01(\x0e2\x18.turing.v1.ModelProviderR\bprovider\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12,\n" +
 	"\x12max_context_tokens\x18\x03 \x01(\x05R\x10maxContextTokens\x12\x16\n" +
 	"\x06engine\x18\x04 \x01(\tR\x06engine\x12'\n" +
 	"\x0fsupports_vision\x18\x05 \x01(\bR\x0esupportsVision\x12G\n" +
-	"\fcapabilities\x18\x06 \x01(\v2#.turing.v1.ProviderCapabilityRecordR\fcapabilities\"\x9b\x02\n" +
+	"\fcapabilities\x18\x06 \x01(\v2#.turing.v1.ProviderCapabilityRecordR\fcapabilities\x12\x1b\n" +
+	"\tengine_id\x18\a \x01(\tR\bengineId\x12;\n" +
+	"\vengine_kind\x18\b \x01(\x0e2\x1a.turing.v1.LocalEngineKindR\n" +
+	"engineKind\"\xfa\x02\n" +
+	"\x15LocalEngineDescriptor\x12\x1b\n" +
+	"\tengine_id\x18\x01 \x01(\tR\bengineId\x12.\n" +
+	"\x04kind\x18\x02 \x01(\x0e2\x1a.turing.v1.LocalEngineKindR\x04kind\x12!\n" +
+	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\x12\x14\n" +
+	"\x05model\x18\x04 \x01(\tR\x05model\x12\x1c\n" +
+	"\tavailable\x18\x05 \x01(\bR\tavailable\x12\x1d\n" +
+	"\n" +
+	"is_default\x18\x06 \x01(\bR\tisDefault\x12,\n" +
+	"\x12max_context_tokens\x18\a \x01(\x05R\x10maxContextTokens\x12'\n" +
+	"\x0fsupports_vision\x18\b \x01(\bR\x0esupportsVision\x12G\n" +
+	"\fcapabilities\x18\t \x01(\v2#.turing.v1.ProviderCapabilityRecordR\fcapabilities\"\x9b\x02\n" +
 	"\x0eProviderConfig\x124\n" +
 	"\bprovider\x18\x01 \x01(\x0e2\x18.turing.v1.ModelProviderR\bprovider\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x12#\n" +
@@ -4194,7 +4396,7 @@ const file_turing_v1_common_proto_rawDesc = "" +
 	"\x1eMEMORY_SENSITIVITY_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dMEMORY_SENSITIVITY_LOCAL_ONLY\x10\x01\x12 \n" +
 	"\x1cMEMORY_SENSITIVITY_REMOTE_OK\x10\x02\x12&\n" +
-	"\"MEMORY_SENSITIVITY_AGENT_SHAREABLE\x10\x03*\xcb\x04\n" +
+	"\"MEMORY_SENSITIVITY_AGENT_SHAREABLE\x10\x03*\xf6\x04\n" +
 	"\x16RoutingRequirementKind\x12(\n" +
 	"$ROUTING_REQUIREMENT_KIND_UNSPECIFIED\x10\x00\x12%\n" +
 	"!ROUTING_REQUIREMENT_KIND_PROVIDER\x10\x01\x12\"\n" +
@@ -4210,7 +4412,13 @@ const file_turing_v1_common_proto_rawDesc = "" +
 	"\x12)\n" +
 	"%ROUTING_REQUIREMENT_KIND_TOOL_CALLING\x10\v\x12&\n" +
 	"\"ROUTING_REQUIREMENT_KIND_REASONING\x10\f\x12'\n" +
-	"#ROUTING_REQUIREMENT_KIND_MAX_OUTPUT\x10\r*}\n" +
+	"#ROUTING_REQUIREMENT_KIND_MAX_OUTPUT\x10\r\x12)\n" +
+	"%ROUTING_REQUIREMENT_KIND_LOCAL_ENGINE\x10\x0e*\x96\x01\n" +
+	"\x0fLocalEngineKind\x12!\n" +
+	"\x1dLOCAL_ENGINE_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18LOCAL_ENGINE_KIND_OLLAMA\x10\x01\x12\x19\n" +
+	"\x15LOCAL_ENGINE_KIND_DS4\x10\x02\x12'\n" +
+	"#LOCAL_ENGINE_KIND_OPENAI_COMPATIBLE\x10\x03*}\n" +
 	"\rModelModality\x12\x1e\n" +
 	"\x1aMODEL_MODALITY_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13MODEL_MODALITY_TEXT\x10\x01\x12\x19\n" +
@@ -4314,8 +4522,8 @@ func file_turing_v1_common_proto_rawDescGZIP() []byte {
 	return file_turing_v1_common_proto_rawDescData
 }
 
-var file_turing_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 18)
-var file_turing_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
+var file_turing_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 19)
+var file_turing_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_turing_v1_common_proto_goTypes = []any{
 	(AgentId)(0),                         // 0: turing.v1.AgentId
 	(ModelProvider)(0),                   // 1: turing.v1.ModelProvider
@@ -4323,105 +4531,110 @@ var file_turing_v1_common_proto_goTypes = []any{
 	(MemoryTier)(0),                      // 3: turing.v1.MemoryTier
 	(MemorySensitivity)(0),               // 4: turing.v1.MemorySensitivity
 	(RoutingRequirementKind)(0),          // 5: turing.v1.RoutingRequirementKind
-	(ModelModality)(0),                   // 6: turing.v1.ModelModality
-	(CapabilitySource)(0),                // 7: turing.v1.CapabilitySource
-	(ReasoningEffort)(0),                 // 8: turing.v1.ReasoningEffort
-	(MessageRole)(0),                     // 9: turing.v1.MessageRole
-	(ToolPolicy)(0),                      // 10: turing.v1.ToolPolicy
-	(RunStatus)(0),                       // 11: turing.v1.RunStatus
-	(RunLifecycle)(0),                    // 12: turing.v1.RunLifecycle
-	(RunOutcomeReason)(0),                // 13: turing.v1.RunOutcomeReason
-	(QueueWaitReason)(0),                 // 14: turing.v1.QueueWaitReason
-	(TranscriptItemKind)(0),              // 15: turing.v1.TranscriptItemKind
-	(TranscriptToolStatus)(0),            // 16: turing.v1.TranscriptToolStatus
-	(TranscriptApprovalStatus)(0),        // 17: turing.v1.TranscriptApprovalStatus
-	(*MemoryControl)(nil),                // 18: turing.v1.MemoryControl
-	(*ReasoningCapability)(nil),          // 19: turing.v1.ReasoningCapability
-	(*ProviderCapabilityRecord)(nil),     // 20: turing.v1.ProviderCapabilityRecord
-	(*SessionSummary)(nil),               // 21: turing.v1.SessionSummary
-	(*RunState)(nil),                     // 22: turing.v1.RunState
-	(*RequestMetadata)(nil),              // 23: turing.v1.RequestMetadata
-	(*PageRequest)(nil),                  // 24: turing.v1.PageRequest
-	(*PageResponse)(nil),                 // 25: turing.v1.PageResponse
-	(*ErrorDetail)(nil),                  // 26: turing.v1.ErrorDetail
-	(*RoutingUnavailableDetail)(nil),     // 27: turing.v1.RoutingUnavailableDetail
-	(*ModelCapability)(nil),              // 28: turing.v1.ModelCapability
-	(*ProviderConfig)(nil),               // 29: turing.v1.ProviderConfig
-	(*RemoteEgressDisclosure)(nil),       // 30: turing.v1.RemoteEgressDisclosure
-	(*AttachmentEgressDisclosure)(nil),   // 31: turing.v1.AttachmentEgressDisclosure
-	(*AttachmentEgressItem)(nil),         // 32: turing.v1.AttachmentEgressItem
-	(*WebEgressDestination)(nil),         // 33: turing.v1.WebEgressDestination
-	(*MemoryEgressDisclosure)(nil),       // 34: turing.v1.MemoryEgressDisclosure
-	(*SkillEgressDisclosure)(nil),        // 35: turing.v1.SkillEgressDisclosure
-	(*RemoteMcpEgressDestination)(nil),   // 36: turing.v1.RemoteMcpEgressDestination
-	(*IntegrationEgressDestination)(nil), // 37: turing.v1.IntegrationEgressDestination
-	(*WebhookEgressDestination)(nil),     // 38: turing.v1.WebhookEgressDestination
-	(*A2APeerEgressDestination)(nil),     // 39: turing.v1.A2aPeerEgressDestination
-	(*RemoteEgressConsent)(nil),          // 40: turing.v1.RemoteEgressConsent
-	(*RunEgressDecision)(nil),            // 41: turing.v1.RunEgressDecision
-	(*AgentDescriptor)(nil),              // 42: turing.v1.AgentDescriptor
-	(*TranscriptItem)(nil),               // 43: turing.v1.TranscriptItem
-	(*Message)(nil),                      // 44: turing.v1.Message
-	(*AttachmentSummary)(nil),            // 45: turing.v1.AttachmentSummary
-	(*timestamppb.Timestamp)(nil),        // 46: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),              // 47: google.protobuf.Struct
+	(LocalEngineKind)(0),                 // 6: turing.v1.LocalEngineKind
+	(ModelModality)(0),                   // 7: turing.v1.ModelModality
+	(CapabilitySource)(0),                // 8: turing.v1.CapabilitySource
+	(ReasoningEffort)(0),                 // 9: turing.v1.ReasoningEffort
+	(MessageRole)(0),                     // 10: turing.v1.MessageRole
+	(ToolPolicy)(0),                      // 11: turing.v1.ToolPolicy
+	(RunStatus)(0),                       // 12: turing.v1.RunStatus
+	(RunLifecycle)(0),                    // 13: turing.v1.RunLifecycle
+	(RunOutcomeReason)(0),                // 14: turing.v1.RunOutcomeReason
+	(QueueWaitReason)(0),                 // 15: turing.v1.QueueWaitReason
+	(TranscriptItemKind)(0),              // 16: turing.v1.TranscriptItemKind
+	(TranscriptToolStatus)(0),            // 17: turing.v1.TranscriptToolStatus
+	(TranscriptApprovalStatus)(0),        // 18: turing.v1.TranscriptApprovalStatus
+	(*MemoryControl)(nil),                // 19: turing.v1.MemoryControl
+	(*ReasoningCapability)(nil),          // 20: turing.v1.ReasoningCapability
+	(*ProviderCapabilityRecord)(nil),     // 21: turing.v1.ProviderCapabilityRecord
+	(*SessionSummary)(nil),               // 22: turing.v1.SessionSummary
+	(*RunState)(nil),                     // 23: turing.v1.RunState
+	(*RequestMetadata)(nil),              // 24: turing.v1.RequestMetadata
+	(*PageRequest)(nil),                  // 25: turing.v1.PageRequest
+	(*PageResponse)(nil),                 // 26: turing.v1.PageResponse
+	(*ErrorDetail)(nil),                  // 27: turing.v1.ErrorDetail
+	(*RoutingUnavailableDetail)(nil),     // 28: turing.v1.RoutingUnavailableDetail
+	(*ModelCapability)(nil),              // 29: turing.v1.ModelCapability
+	(*LocalEngineDescriptor)(nil),        // 30: turing.v1.LocalEngineDescriptor
+	(*ProviderConfig)(nil),               // 31: turing.v1.ProviderConfig
+	(*RemoteEgressDisclosure)(nil),       // 32: turing.v1.RemoteEgressDisclosure
+	(*AttachmentEgressDisclosure)(nil),   // 33: turing.v1.AttachmentEgressDisclosure
+	(*AttachmentEgressItem)(nil),         // 34: turing.v1.AttachmentEgressItem
+	(*WebEgressDestination)(nil),         // 35: turing.v1.WebEgressDestination
+	(*MemoryEgressDisclosure)(nil),       // 36: turing.v1.MemoryEgressDisclosure
+	(*SkillEgressDisclosure)(nil),        // 37: turing.v1.SkillEgressDisclosure
+	(*RemoteMcpEgressDestination)(nil),   // 38: turing.v1.RemoteMcpEgressDestination
+	(*IntegrationEgressDestination)(nil), // 39: turing.v1.IntegrationEgressDestination
+	(*WebhookEgressDestination)(nil),     // 40: turing.v1.WebhookEgressDestination
+	(*A2APeerEgressDestination)(nil),     // 41: turing.v1.A2aPeerEgressDestination
+	(*RemoteEgressConsent)(nil),          // 42: turing.v1.RemoteEgressConsent
+	(*RunEgressDecision)(nil),            // 43: turing.v1.RunEgressDecision
+	(*AgentDescriptor)(nil),              // 44: turing.v1.AgentDescriptor
+	(*TranscriptItem)(nil),               // 45: turing.v1.TranscriptItem
+	(*Message)(nil),                      // 46: turing.v1.Message
+	(*AttachmentSummary)(nil),            // 47: turing.v1.AttachmentSummary
+	(*timestamppb.Timestamp)(nil),        // 48: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),              // 49: google.protobuf.Struct
 }
 var file_turing_v1_common_proto_depIdxs = []int32{
-	8,  // 0: turing.v1.ReasoningCapability.supported_efforts:type_name -> turing.v1.ReasoningEffort
-	7,  // 1: turing.v1.ProviderCapabilityRecord.source:type_name -> turing.v1.CapabilitySource
-	6,  // 2: turing.v1.ProviderCapabilityRecord.supported_modalities:type_name -> turing.v1.ModelModality
-	19, // 3: turing.v1.ProviderCapabilityRecord.reasoning:type_name -> turing.v1.ReasoningCapability
-	46, // 4: turing.v1.ProviderCapabilityRecord.discovered_at:type_name -> google.protobuf.Timestamp
-	46, // 5: turing.v1.SessionSummary.created_at:type_name -> google.protobuf.Timestamp
-	12, // 6: turing.v1.RunState.lifecycle:type_name -> turing.v1.RunLifecycle
-	13, // 7: turing.v1.RunState.outcome_reason:type_name -> turing.v1.RunOutcomeReason
-	46, // 8: turing.v1.RunState.state_updated_at:type_name -> google.protobuf.Timestamp
-	46, // 9: turing.v1.RunState.finished_at:type_name -> google.protobuf.Timestamp
-	14, // 10: turing.v1.RunState.queue_wait_reason:type_name -> turing.v1.QueueWaitReason
-	47, // 11: turing.v1.ErrorDetail.details:type_name -> google.protobuf.Struct
+	9,  // 0: turing.v1.ReasoningCapability.supported_efforts:type_name -> turing.v1.ReasoningEffort
+	8,  // 1: turing.v1.ProviderCapabilityRecord.source:type_name -> turing.v1.CapabilitySource
+	7,  // 2: turing.v1.ProviderCapabilityRecord.supported_modalities:type_name -> turing.v1.ModelModality
+	20, // 3: turing.v1.ProviderCapabilityRecord.reasoning:type_name -> turing.v1.ReasoningCapability
+	48, // 4: turing.v1.ProviderCapabilityRecord.discovered_at:type_name -> google.protobuf.Timestamp
+	48, // 5: turing.v1.SessionSummary.created_at:type_name -> google.protobuf.Timestamp
+	13, // 6: turing.v1.RunState.lifecycle:type_name -> turing.v1.RunLifecycle
+	14, // 7: turing.v1.RunState.outcome_reason:type_name -> turing.v1.RunOutcomeReason
+	48, // 8: turing.v1.RunState.state_updated_at:type_name -> google.protobuf.Timestamp
+	48, // 9: turing.v1.RunState.finished_at:type_name -> google.protobuf.Timestamp
+	15, // 10: turing.v1.RunState.queue_wait_reason:type_name -> turing.v1.QueueWaitReason
+	49, // 11: turing.v1.ErrorDetail.details:type_name -> google.protobuf.Struct
 	5,  // 12: turing.v1.RoutingUnavailableDetail.kind:type_name -> turing.v1.RoutingRequirementKind
 	1,  // 13: turing.v1.ModelCapability.provider:type_name -> turing.v1.ModelProvider
-	20, // 14: turing.v1.ModelCapability.capabilities:type_name -> turing.v1.ProviderCapabilityRecord
-	1,  // 15: turing.v1.ProviderConfig.provider:type_name -> turing.v1.ModelProvider
-	28, // 16: turing.v1.ProviderConfig.models:type_name -> turing.v1.ModelCapability
-	1,  // 17: turing.v1.RemoteEgressDisclosure.provider:type_name -> turing.v1.ModelProvider
-	2,  // 18: turing.v1.RemoteEgressDisclosure.data_categories:type_name -> turing.v1.EgressDataCategory
-	46, // 19: turing.v1.RemoteEgressDisclosure.expires_at:type_name -> google.protobuf.Timestamp
-	36, // 20: turing.v1.RemoteEgressDisclosure.remote_mcp_servers:type_name -> turing.v1.RemoteMcpEgressDestination
-	37, // 21: turing.v1.RemoteEgressDisclosure.integration_endpoints:type_name -> turing.v1.IntegrationEgressDestination
-	35, // 22: turing.v1.RemoteEgressDisclosure.skills:type_name -> turing.v1.SkillEgressDisclosure
-	34, // 23: turing.v1.RemoteEgressDisclosure.memory_notes:type_name -> turing.v1.MemoryEgressDisclosure
-	33, // 24: turing.v1.RemoteEgressDisclosure.web_destinations:type_name -> turing.v1.WebEgressDestination
-	38, // 25: turing.v1.RemoteEgressDisclosure.webhook_endpoints:type_name -> turing.v1.WebhookEgressDestination
-	39, // 26: turing.v1.RemoteEgressDisclosure.a2a_peers:type_name -> turing.v1.A2aPeerEgressDestination
-	31, // 27: turing.v1.RemoteEgressDisclosure.attachments:type_name -> turing.v1.AttachmentEgressDisclosure
-	32, // 28: turing.v1.AttachmentEgressDisclosure.items:type_name -> turing.v1.AttachmentEgressItem
-	3,  // 29: turing.v1.MemoryEgressDisclosure.tier:type_name -> turing.v1.MemoryTier
-	4,  // 30: turing.v1.MemoryEgressDisclosure.sensitivity:type_name -> turing.v1.MemorySensitivity
-	2,  // 31: turing.v1.RemoteEgressConsent.acknowledged_data_categories:type_name -> turing.v1.EgressDataCategory
-	1,  // 32: turing.v1.RunEgressDecision.provider:type_name -> turing.v1.ModelProvider
-	2,  // 33: turing.v1.RunEgressDecision.data_categories:type_name -> turing.v1.EgressDataCategory
-	46, // 34: turing.v1.RunEgressDecision.consent_granted_at:type_name -> google.protobuf.Timestamp
-	36, // 35: turing.v1.RunEgressDecision.remote_mcp_servers:type_name -> turing.v1.RemoteMcpEgressDestination
-	37, // 36: turing.v1.RunEgressDecision.integration_endpoints:type_name -> turing.v1.IntegrationEgressDestination
-	33, // 37: turing.v1.RunEgressDecision.web_destinations:type_name -> turing.v1.WebEgressDestination
-	38, // 38: turing.v1.RunEgressDecision.webhook_endpoints:type_name -> turing.v1.WebhookEgressDestination
-	39, // 39: turing.v1.RunEgressDecision.a2a_peers:type_name -> turing.v1.A2aPeerEgressDestination
-	0,  // 40: turing.v1.AgentDescriptor.id:type_name -> turing.v1.AgentId
-	15, // 41: turing.v1.TranscriptItem.kind:type_name -> turing.v1.TranscriptItemKind
-	46, // 42: turing.v1.TranscriptItem.created_at:type_name -> google.protobuf.Timestamp
-	16, // 43: turing.v1.TranscriptItem.tool_status:type_name -> turing.v1.TranscriptToolStatus
-	17, // 44: turing.v1.TranscriptItem.approval_status:type_name -> turing.v1.TranscriptApprovalStatus
-	9,  // 45: turing.v1.Message.role:type_name -> turing.v1.MessageRole
-	46, // 46: turing.v1.Message.created_at:type_name -> google.protobuf.Timestamp
-	22, // 47: turing.v1.Message.run_state:type_name -> turing.v1.RunState
-	43, // 48: turing.v1.Message.transcript_items:type_name -> turing.v1.TranscriptItem
-	45, // 49: turing.v1.Message.attachments:type_name -> turing.v1.AttachmentSummary
-	50, // [50:50] is the sub-list for method output_type
-	50, // [50:50] is the sub-list for method input_type
-	50, // [50:50] is the sub-list for extension type_name
-	50, // [50:50] is the sub-list for extension extendee
-	0,  // [0:50] is the sub-list for field type_name
+	21, // 14: turing.v1.ModelCapability.capabilities:type_name -> turing.v1.ProviderCapabilityRecord
+	6,  // 15: turing.v1.ModelCapability.engine_kind:type_name -> turing.v1.LocalEngineKind
+	6,  // 16: turing.v1.LocalEngineDescriptor.kind:type_name -> turing.v1.LocalEngineKind
+	21, // 17: turing.v1.LocalEngineDescriptor.capabilities:type_name -> turing.v1.ProviderCapabilityRecord
+	1,  // 18: turing.v1.ProviderConfig.provider:type_name -> turing.v1.ModelProvider
+	29, // 19: turing.v1.ProviderConfig.models:type_name -> turing.v1.ModelCapability
+	1,  // 20: turing.v1.RemoteEgressDisclosure.provider:type_name -> turing.v1.ModelProvider
+	2,  // 21: turing.v1.RemoteEgressDisclosure.data_categories:type_name -> turing.v1.EgressDataCategory
+	48, // 22: turing.v1.RemoteEgressDisclosure.expires_at:type_name -> google.protobuf.Timestamp
+	38, // 23: turing.v1.RemoteEgressDisclosure.remote_mcp_servers:type_name -> turing.v1.RemoteMcpEgressDestination
+	39, // 24: turing.v1.RemoteEgressDisclosure.integration_endpoints:type_name -> turing.v1.IntegrationEgressDestination
+	37, // 25: turing.v1.RemoteEgressDisclosure.skills:type_name -> turing.v1.SkillEgressDisclosure
+	36, // 26: turing.v1.RemoteEgressDisclosure.memory_notes:type_name -> turing.v1.MemoryEgressDisclosure
+	35, // 27: turing.v1.RemoteEgressDisclosure.web_destinations:type_name -> turing.v1.WebEgressDestination
+	40, // 28: turing.v1.RemoteEgressDisclosure.webhook_endpoints:type_name -> turing.v1.WebhookEgressDestination
+	41, // 29: turing.v1.RemoteEgressDisclosure.a2a_peers:type_name -> turing.v1.A2aPeerEgressDestination
+	33, // 30: turing.v1.RemoteEgressDisclosure.attachments:type_name -> turing.v1.AttachmentEgressDisclosure
+	34, // 31: turing.v1.AttachmentEgressDisclosure.items:type_name -> turing.v1.AttachmentEgressItem
+	3,  // 32: turing.v1.MemoryEgressDisclosure.tier:type_name -> turing.v1.MemoryTier
+	4,  // 33: turing.v1.MemoryEgressDisclosure.sensitivity:type_name -> turing.v1.MemorySensitivity
+	2,  // 34: turing.v1.RemoteEgressConsent.acknowledged_data_categories:type_name -> turing.v1.EgressDataCategory
+	1,  // 35: turing.v1.RunEgressDecision.provider:type_name -> turing.v1.ModelProvider
+	2,  // 36: turing.v1.RunEgressDecision.data_categories:type_name -> turing.v1.EgressDataCategory
+	48, // 37: turing.v1.RunEgressDecision.consent_granted_at:type_name -> google.protobuf.Timestamp
+	38, // 38: turing.v1.RunEgressDecision.remote_mcp_servers:type_name -> turing.v1.RemoteMcpEgressDestination
+	39, // 39: turing.v1.RunEgressDecision.integration_endpoints:type_name -> turing.v1.IntegrationEgressDestination
+	35, // 40: turing.v1.RunEgressDecision.web_destinations:type_name -> turing.v1.WebEgressDestination
+	40, // 41: turing.v1.RunEgressDecision.webhook_endpoints:type_name -> turing.v1.WebhookEgressDestination
+	41, // 42: turing.v1.RunEgressDecision.a2a_peers:type_name -> turing.v1.A2aPeerEgressDestination
+	0,  // 43: turing.v1.AgentDescriptor.id:type_name -> turing.v1.AgentId
+	16, // 44: turing.v1.TranscriptItem.kind:type_name -> turing.v1.TranscriptItemKind
+	48, // 45: turing.v1.TranscriptItem.created_at:type_name -> google.protobuf.Timestamp
+	17, // 46: turing.v1.TranscriptItem.tool_status:type_name -> turing.v1.TranscriptToolStatus
+	18, // 47: turing.v1.TranscriptItem.approval_status:type_name -> turing.v1.TranscriptApprovalStatus
+	10, // 48: turing.v1.Message.role:type_name -> turing.v1.MessageRole
+	48, // 49: turing.v1.Message.created_at:type_name -> google.protobuf.Timestamp
+	23, // 50: turing.v1.Message.run_state:type_name -> turing.v1.RunState
+	45, // 51: turing.v1.Message.transcript_items:type_name -> turing.v1.TranscriptItem
+	47, // 52: turing.v1.Message.attachments:type_name -> turing.v1.AttachmentSummary
+	53, // [53:53] is the sub-list for method output_type
+	53, // [53:53] is the sub-list for method input_type
+	53, // [53:53] is the sub-list for extension type_name
+	53, // [53:53] is the sub-list for extension extendee
+	0,  // [0:53] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_common_proto_init() }
@@ -4435,8 +4648,8 @@ func file_turing_v1_common_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_turing_v1_common_proto_rawDesc), len(file_turing_v1_common_proto_rawDesc)),
-			NumEnums:      18,
-			NumMessages:   28,
+			NumEnums:      19,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

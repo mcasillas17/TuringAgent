@@ -292,6 +292,39 @@ message GetConfigResponse {
   repeated ProviderConfig providers = 1;
   bool approvals_enabled = 2;
   bool files_mcp_enabled = 3;
+  // Local inference engines available on this machine (including first-class
+  // Ollama and DS4 entries), ordered deterministically with the default engine
+  // marked is_default = true.
+  repeated LocalEngineDescriptor local_engines = 4;
+  // Canonical engine_id of the default local engine (empty when no local
+  // engine is currently available).
+  string default_local_engine_id = 5;
+}
+
+message GetSessionLocalEngineRequest {
+  string session_id = 1;
+}
+
+message SetSessionLocalEngineRequest {
+  string session_id = 1;
+  // Canonical local engine ID (for example "ollama", "ds4", or "openai").
+  // Empty clears the session override and returns it to the default local
+  // engine. Setting a local engine clears any external agent on this session.
+  string local_engine_id = 2;
+}
+
+message ClearSessionLocalEngineRequest {
+  string session_id = 1;
+}
+
+message SessionLocalEngineResponse {
+  // Explicit local engine ID pinned on this session, or empty when the session
+  // inherits the default local engine.
+  string local_engine_id = 1;
+  // Resolved local engine ID that serves local turns in this session.
+  string effective_local_engine_id = 2;
+  // Descriptor for effective_local_engine_id when known; absent otherwise.
+  LocalEngineDescriptor engine = 3;
 }
 
 message ListAgentsRequest {}
@@ -329,4 +362,7 @@ service SessionService {
   rpc RenameSession(RenameSessionRequest) returns (RenameSessionResponse);
   rpc ArchiveSession(ArchiveSessionRequest) returns (ArchiveSessionResponse);
   rpc RestoreSession(RestoreSessionRequest) returns (RestoreSessionResponse);
+  rpc GetSessionLocalEngine(GetSessionLocalEngineRequest) returns (SessionLocalEngineResponse);
+  rpc SetSessionLocalEngine(SetSessionLocalEngineRequest) returns (SessionLocalEngineResponse);
+  rpc ClearSessionLocalEngine(ClearSessionLocalEngineRequest) returns (SessionLocalEngineResponse);
 }

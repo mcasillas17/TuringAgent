@@ -233,6 +233,8 @@ func engineLabel(kind, port string, owners []string) string {
 	switch {
 	case kind == engineOllama:
 		return labelOllama
+	case kind == engineDS4:
+		return labelDS4
 	case slices.Contains(owners, ds4Owner):
 		return labelDS4
 	case len(owners) > 0:
@@ -337,7 +339,7 @@ func (e Env) printDiscovery(facts machine.Facts, recommendation machine.Recommen
 	if e.GOOS == "linux" {
 		printBridgeAdvice(say, route, engines)
 	}
-	if recommendation.Label == labelDS4 || slices.ContainsFunc(engines, func(f foundEngine) bool { return f.Engine == engineOpenAI }) {
+	if recommendation.Label == labelDS4 || slices.ContainsFunc(engines, func(f foundEngine) bool { return engineUsesOpenAIProtocol(f.Engine) }) {
 		say("Note: %s", ds4CacheNote)
 	}
 }

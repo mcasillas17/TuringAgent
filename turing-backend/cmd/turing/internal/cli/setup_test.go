@@ -1574,7 +1574,7 @@ func TestSetupRefusesFlagsItCannotUseBeforeRunningAnything(t *testing.T) {
 		code int
 		want string
 	}{
-		{[]string{"--yes", "--engine", "llama"}, 2, "--engine takes ollama or openai"},
+		{[]string{"--yes", "--engine", "llama"}, 2, "--engine takes ollama, ds4, or openai"},
 		{[]string{"--yes", "--engine", "openai", "--url", "http://localhost:8000/v1"}, 2, "openai needs --url and --model"},
 		{[]string{"--yes", "--engine", "openai", "--model", "m"}, 2, "openai needs --url and --model"},
 		{[]string{"--yes", "--model", "m"}, 2, "--url, --model and --label go with --engine"},
@@ -1614,7 +1614,7 @@ func TestSetupNeverTakesAKeyOrAnythingElseUnknownOnTheCommandLine(t *testing.T) 
 		{[]string{"--yes", "--key=sk-CANARY-ARGUMENT"}, "unknown option"},
 		{[]string{"--yes=sk-CANARY-ARGUMENT"}, "unknown option"},
 		{[]string{"--yes", "--team", "sk-CANARY-ARGUMENT"}, "--team takes on or off"},
-		{[]string{"--yes", "--engine", "sk-CANARY-ARGUMENT"}, "--engine takes ollama or openai"},
+		{[]string{"--yes", "--engine", "sk-CANARY-ARGUMENT"}, "--engine takes ollama, ds4, or openai"},
 	}
 	for _, tt := range tests {
 		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
@@ -1640,7 +1640,7 @@ func TestHelpListsSetupAndNoCommandIsStillComing(t *testing.T) {
 		t.Fatalf("exit = %d", code)
 	}
 	out := h.out.String()
-	for _, want := range []string{"setup [--yes]", "--engine ollama|openai", "--remote-url URL", "--remote-model M", "--remote-key-stdin", "--team on|off"} {
+	for _, want := range []string{"setup [--yes]", "--engine ollama|ds4|openai", "--remote-url URL", "--remote-model M", "--remote-key-stdin", "--team on|off"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("usage does not mention %q:\n%s", want, out)
 		}

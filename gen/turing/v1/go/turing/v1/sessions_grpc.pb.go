@@ -35,6 +35,9 @@ const (
 	SessionService_RenameSession_FullMethodName               = "/turing.v1.SessionService/RenameSession"
 	SessionService_ArchiveSession_FullMethodName              = "/turing.v1.SessionService/ArchiveSession"
 	SessionService_RestoreSession_FullMethodName              = "/turing.v1.SessionService/RestoreSession"
+	SessionService_GetSessionLocalEngine_FullMethodName       = "/turing.v1.SessionService/GetSessionLocalEngine"
+	SessionService_SetSessionLocalEngine_FullMethodName       = "/turing.v1.SessionService/SetSessionLocalEngine"
+	SessionService_ClearSessionLocalEngine_FullMethodName     = "/turing.v1.SessionService/ClearSessionLocalEngine"
 )
 
 // SessionServiceClient is the client API for SessionService service.
@@ -57,6 +60,9 @@ type SessionServiceClient interface {
 	RenameSession(ctx context.Context, in *RenameSessionRequest, opts ...grpc.CallOption) (*RenameSessionResponse, error)
 	ArchiveSession(ctx context.Context, in *ArchiveSessionRequest, opts ...grpc.CallOption) (*ArchiveSessionResponse, error)
 	RestoreSession(ctx context.Context, in *RestoreSessionRequest, opts ...grpc.CallOption) (*RestoreSessionResponse, error)
+	GetSessionLocalEngine(ctx context.Context, in *GetSessionLocalEngineRequest, opts ...grpc.CallOption) (*SessionLocalEngineResponse, error)
+	SetSessionLocalEngine(ctx context.Context, in *SetSessionLocalEngineRequest, opts ...grpc.CallOption) (*SessionLocalEngineResponse, error)
+	ClearSessionLocalEngine(ctx context.Context, in *ClearSessionLocalEngineRequest, opts ...grpc.CallOption) (*SessionLocalEngineResponse, error)
 }
 
 type sessionServiceClient struct {
@@ -227,6 +233,36 @@ func (c *sessionServiceClient) RestoreSession(ctx context.Context, in *RestoreSe
 	return out, nil
 }
 
+func (c *sessionServiceClient) GetSessionLocalEngine(ctx context.Context, in *GetSessionLocalEngineRequest, opts ...grpc.CallOption) (*SessionLocalEngineResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SessionLocalEngineResponse)
+	err := c.cc.Invoke(ctx, SessionService_GetSessionLocalEngine_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sessionServiceClient) SetSessionLocalEngine(ctx context.Context, in *SetSessionLocalEngineRequest, opts ...grpc.CallOption) (*SessionLocalEngineResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SessionLocalEngineResponse)
+	err := c.cc.Invoke(ctx, SessionService_SetSessionLocalEngine_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sessionServiceClient) ClearSessionLocalEngine(ctx context.Context, in *ClearSessionLocalEngineRequest, opts ...grpc.CallOption) (*SessionLocalEngineResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SessionLocalEngineResponse)
+	err := c.cc.Invoke(ctx, SessionService_ClearSessionLocalEngine_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SessionServiceServer is the server API for SessionService service.
 // All implementations must embed UnimplementedSessionServiceServer
 // for forward compatibility.
@@ -247,6 +283,9 @@ type SessionServiceServer interface {
 	RenameSession(context.Context, *RenameSessionRequest) (*RenameSessionResponse, error)
 	ArchiveSession(context.Context, *ArchiveSessionRequest) (*ArchiveSessionResponse, error)
 	RestoreSession(context.Context, *RestoreSessionRequest) (*RestoreSessionResponse, error)
+	GetSessionLocalEngine(context.Context, *GetSessionLocalEngineRequest) (*SessionLocalEngineResponse, error)
+	SetSessionLocalEngine(context.Context, *SetSessionLocalEngineRequest) (*SessionLocalEngineResponse, error)
+	ClearSessionLocalEngine(context.Context, *ClearSessionLocalEngineRequest) (*SessionLocalEngineResponse, error)
 	mustEmbedUnimplementedSessionServiceServer()
 }
 
@@ -304,6 +343,15 @@ func (UnimplementedSessionServiceServer) ArchiveSession(context.Context, *Archiv
 }
 func (UnimplementedSessionServiceServer) RestoreSession(context.Context, *RestoreSessionRequest) (*RestoreSessionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RestoreSession not implemented")
+}
+func (UnimplementedSessionServiceServer) GetSessionLocalEngine(context.Context, *GetSessionLocalEngineRequest) (*SessionLocalEngineResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSessionLocalEngine not implemented")
+}
+func (UnimplementedSessionServiceServer) SetSessionLocalEngine(context.Context, *SetSessionLocalEngineRequest) (*SessionLocalEngineResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetSessionLocalEngine not implemented")
+}
+func (UnimplementedSessionServiceServer) ClearSessionLocalEngine(context.Context, *ClearSessionLocalEngineRequest) (*SessionLocalEngineResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ClearSessionLocalEngine not implemented")
 }
 func (UnimplementedSessionServiceServer) mustEmbedUnimplementedSessionServiceServer() {}
 func (UnimplementedSessionServiceServer) testEmbeddedByValue()                        {}
@@ -614,6 +662,60 @@ func _SessionService_RestoreSession_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SessionService_GetSessionLocalEngine_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSessionLocalEngineRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SessionServiceServer).GetSessionLocalEngine(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SessionService_GetSessionLocalEngine_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SessionServiceServer).GetSessionLocalEngine(ctx, req.(*GetSessionLocalEngineRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SessionService_SetSessionLocalEngine_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetSessionLocalEngineRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SessionServiceServer).SetSessionLocalEngine(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SessionService_SetSessionLocalEngine_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SessionServiceServer).SetSessionLocalEngine(ctx, req.(*SetSessionLocalEngineRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SessionService_ClearSessionLocalEngine_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ClearSessionLocalEngineRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SessionServiceServer).ClearSessionLocalEngine(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SessionService_ClearSessionLocalEngine_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SessionServiceServer).ClearSessionLocalEngine(ctx, req.(*ClearSessionLocalEngineRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SessionService_ServiceDesc is the grpc.ServiceDesc for SessionService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -684,6 +786,18 @@ var SessionService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RestoreSession",
 			Handler:    _SessionService_RestoreSession_Handler,
+		},
+		{
+			MethodName: "GetSessionLocalEngine",
+			Handler:    _SessionService_GetSessionLocalEngine_Handler,
+		},
+		{
+			MethodName: "SetSessionLocalEngine",
+			Handler:    _SessionService_SetSessionLocalEngine_Handler,
+		},
+		{
+			MethodName: "ClearSessionLocalEngine",
+			Handler:    _SessionService_ClearSessionLocalEngine_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -2651,11 +2651,16 @@ class GetConfigResponse extends $pb.GeneratedMessage {
     $core.Iterable<$2.ProviderConfig>? providers,
     $core.bool? approvalsEnabled,
     $core.bool? filesMcpEnabled,
+    $core.Iterable<$2.LocalEngineDescriptor>? localEngines,
+    $core.String? defaultLocalEngineId,
   }) {
     final result = GetConfigResponse._();
     if (providers != null) result.providers.addAll(providers);
     if (approvalsEnabled != null) result.approvalsEnabled = approvalsEnabled;
     if (filesMcpEnabled != null) result.filesMcpEnabled = filesMcpEnabled;
+    if (localEngines != null) result.localEngines.addAll(localEngines);
+    if (defaultLocalEngineId != null)
+      result.defaultLocalEngineId = defaultLocalEngineId;
     return result;
   }
 
@@ -2676,6 +2681,9 @@ class GetConfigResponse extends $pb.GeneratedMessage {
         subBuilder: $2.ProviderConfig.$_createMessage)
     ..aOB(2, _omitFieldNames ? '' : 'approvalsEnabled')
     ..aOB(3, _omitFieldNames ? '' : 'filesMcpEnabled')
+    ..pPM<$2.LocalEngineDescriptor>(4, _omitFieldNames ? '' : 'localEngines',
+        subBuilder: $2.LocalEngineDescriptor.$_createMessage)
+    ..aOS(5, _omitFieldNames ? '' : 'defaultLocalEngineId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2720,6 +2728,321 @@ class GetConfigResponse extends $pb.GeneratedMessage {
   $core.bool hasFilesMcpEnabled() => $_has(2);
   @$pb.TagNumber(3)
   void clearFilesMcpEnabled() => $_clearField(3);
+
+  /// Local inference engines available on this machine (including first-class
+  /// Ollama and DS4 entries), ordered deterministically with the default engine
+  /// marked is_default = true.
+  @$pb.TagNumber(4)
+  $pb.PbList<$2.LocalEngineDescriptor> get localEngines => $_getList(3);
+
+  /// Canonical engine_id of the default local engine (empty when no local
+  /// engine is currently available).
+  @$pb.TagNumber(5)
+  $core.String get defaultLocalEngineId => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set defaultLocalEngineId($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasDefaultLocalEngineId() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearDefaultLocalEngineId() => $_clearField(5);
+}
+
+class GetSessionLocalEngineRequest extends $pb.GeneratedMessage {
+  factory GetSessionLocalEngineRequest({
+    $core.String? sessionId,
+  }) {
+    final result = GetSessionLocalEngineRequest._();
+    if (sessionId != null) result.sessionId = sessionId;
+    return result;
+  }
+
+  GetSessionLocalEngineRequest._();
+
+  factory GetSessionLocalEngineRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSessionLocalEngineRequest()..mergeFromBuffer(data, registry);
+  factory GetSessionLocalEngineRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSessionLocalEngineRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetSessionLocalEngineRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: GetSessionLocalEngineRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSessionLocalEngineRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSessionLocalEngineRequest copyWith(
+          void Function(GetSessionLocalEngineRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as GetSessionLocalEngineRequest))
+          as GetSessionLocalEngineRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetSessionLocalEngineRequest() / GetSessionLocalEngineRequest.new instead')
+  static GetSessionLocalEngineRequest create() =>
+      GetSessionLocalEngineRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      GetSessionLocalEngineRequest._();
+  @$core.override
+  GetSessionLocalEngineRequest createEmptyInstance() =>
+      GetSessionLocalEngineRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetSessionLocalEngineRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetSessionLocalEngineRequest>(
+          GetSessionLocalEngineRequest.$_createMessage);
+  static GetSessionLocalEngineRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionId() => $_clearField(1);
+}
+
+class SetSessionLocalEngineRequest extends $pb.GeneratedMessage {
+  factory SetSessionLocalEngineRequest({
+    $core.String? sessionId,
+    $core.String? localEngineId,
+  }) {
+    final result = SetSessionLocalEngineRequest._();
+    if (sessionId != null) result.sessionId = sessionId;
+    if (localEngineId != null) result.localEngineId = localEngineId;
+    return result;
+  }
+
+  SetSessionLocalEngineRequest._();
+
+  factory SetSessionLocalEngineRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetSessionLocalEngineRequest()..mergeFromBuffer(data, registry);
+  factory SetSessionLocalEngineRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetSessionLocalEngineRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetSessionLocalEngineRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: SetSessionLocalEngineRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionId')
+    ..aOS(2, _omitFieldNames ? '' : 'localEngineId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetSessionLocalEngineRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetSessionLocalEngineRequest copyWith(
+          void Function(SetSessionLocalEngineRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as SetSessionLocalEngineRequest))
+          as SetSessionLocalEngineRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetSessionLocalEngineRequest() / SetSessionLocalEngineRequest.new instead')
+  static SetSessionLocalEngineRequest create() =>
+      SetSessionLocalEngineRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SetSessionLocalEngineRequest._();
+  @$core.override
+  SetSessionLocalEngineRequest createEmptyInstance() =>
+      SetSessionLocalEngineRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetSessionLocalEngineRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetSessionLocalEngineRequest>(
+          SetSessionLocalEngineRequest.$_createMessage);
+  static SetSessionLocalEngineRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionId() => $_clearField(1);
+
+  /// Canonical local engine ID (for example "ollama", "ds4", or "openai").
+  /// Empty clears the session override and returns it to the default local
+  /// engine. Setting a local engine clears any external agent on this session.
+  @$pb.TagNumber(2)
+  $core.String get localEngineId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set localEngineId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLocalEngineId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLocalEngineId() => $_clearField(2);
+}
+
+class ClearSessionLocalEngineRequest extends $pb.GeneratedMessage {
+  factory ClearSessionLocalEngineRequest({
+    $core.String? sessionId,
+  }) {
+    final result = ClearSessionLocalEngineRequest._();
+    if (sessionId != null) result.sessionId = sessionId;
+    return result;
+  }
+
+  ClearSessionLocalEngineRequest._();
+
+  factory ClearSessionLocalEngineRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ClearSessionLocalEngineRequest()..mergeFromBuffer(data, registry);
+  factory ClearSessionLocalEngineRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ClearSessionLocalEngineRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ClearSessionLocalEngineRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: ClearSessionLocalEngineRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ClearSessionLocalEngineRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ClearSessionLocalEngineRequest copyWith(
+          void Function(ClearSessionLocalEngineRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as ClearSessionLocalEngineRequest))
+          as ClearSessionLocalEngineRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ClearSessionLocalEngineRequest() / ClearSessionLocalEngineRequest.new instead')
+  static ClearSessionLocalEngineRequest create() =>
+      ClearSessionLocalEngineRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ClearSessionLocalEngineRequest._();
+  @$core.override
+  ClearSessionLocalEngineRequest createEmptyInstance() =>
+      ClearSessionLocalEngineRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ClearSessionLocalEngineRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ClearSessionLocalEngineRequest>(
+          ClearSessionLocalEngineRequest.$_createMessage);
+  static ClearSessionLocalEngineRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionId() => $_clearField(1);
+}
+
+class SessionLocalEngineResponse extends $pb.GeneratedMessage {
+  factory SessionLocalEngineResponse({
+    $core.String? localEngineId,
+    $core.String? effectiveLocalEngineId,
+    $2.LocalEngineDescriptor? engine,
+  }) {
+    final result = SessionLocalEngineResponse._();
+    if (localEngineId != null) result.localEngineId = localEngineId;
+    if (effectiveLocalEngineId != null)
+      result.effectiveLocalEngineId = effectiveLocalEngineId;
+    if (engine != null) result.engine = engine;
+    return result;
+  }
+
+  SessionLocalEngineResponse._();
+
+  factory SessionLocalEngineResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SessionLocalEngineResponse()..mergeFromBuffer(data, registry);
+  factory SessionLocalEngineResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SessionLocalEngineResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SessionLocalEngineResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: SessionLocalEngineResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'localEngineId')
+    ..aOS(2, _omitFieldNames ? '' : 'effectiveLocalEngineId')
+    ..aOM<$2.LocalEngineDescriptor>(3, _omitFieldNames ? '' : 'engine',
+        subBuilder: $2.LocalEngineDescriptor.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SessionLocalEngineResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SessionLocalEngineResponse copyWith(
+          void Function(SessionLocalEngineResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as SessionLocalEngineResponse))
+          as SessionLocalEngineResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SessionLocalEngineResponse() / SessionLocalEngineResponse.new instead')
+  static SessionLocalEngineResponse create() => SessionLocalEngineResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SessionLocalEngineResponse._();
+  @$core.override
+  SessionLocalEngineResponse createEmptyInstance() =>
+      SessionLocalEngineResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SessionLocalEngineResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SessionLocalEngineResponse>(
+          SessionLocalEngineResponse.$_createMessage);
+  static SessionLocalEngineResponse? _defaultInstance;
+
+  /// Explicit local engine ID pinned on this session, or empty when the session
+  /// inherits the default local engine.
+  @$pb.TagNumber(1)
+  $core.String get localEngineId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set localEngineId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasLocalEngineId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearLocalEngineId() => $_clearField(1);
+
+  /// Resolved local engine ID that serves local turns in this session.
+  @$pb.TagNumber(2)
+  $core.String get effectiveLocalEngineId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set effectiveLocalEngineId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasEffectiveLocalEngineId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearEffectiveLocalEngineId() => $_clearField(2);
+
+  /// Descriptor for effective_local_engine_id when known; absent otherwise.
+  @$pb.TagNumber(3)
+  $2.LocalEngineDescriptor get engine => $_getN(2);
+  @$pb.TagNumber(3)
+  set engine($2.LocalEngineDescriptor value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasEngine() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearEngine() => $_clearField(3);
+  @$pb.TagNumber(3)
+  $2.LocalEngineDescriptor ensureEngine() => $_ensure(2);
 }
 
 class ListAgentsRequest extends $pb.GeneratedMessage {

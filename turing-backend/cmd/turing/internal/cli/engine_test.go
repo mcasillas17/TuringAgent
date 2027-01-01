@@ -700,8 +700,8 @@ func TestEngineUseNeverTakesAKeyOrAnythingElseUnknownOnTheCommandLine(t *testing
 		{[]string{"use", "openai", "--url", url, "--model", model, "--key=sk-CANARY-ARGUMENT"}, "unknown option"},
 		{[]string{"use", "openai", "sk-CANARY-ARGUMENT", "--url", url, "--model", model}, "takes one engine"},
 		{[]string{"use", "openai", "--url", url, "--model", model, "--", "sk-CANARY-ARGUMENT"}, "takes one engine"},
-		{[]string{"use", "sk-CANARY-ARGUMENT"}, "ollama or openai"},
-		{[]string{"use", "--yes"}, "ollama or openai"},
+		{[]string{"use", "sk-CANARY-ARGUMENT"}, "ollama, ds4, or openai"},
+		{[]string{"use", "--yes"}, "ollama, ds4, or openai"},
 		{[]string{"use", "openai", "--url", url, "--model", model, "--yes=sk-CANARY-ARGUMENT"}, "unknown option"},
 	}
 	for _, tt := range tests {
@@ -1108,7 +1108,7 @@ func TestHelpListsEveryEngineCommand(t *testing.T) {
 	out := h.out.String()
 	for _, want := range []string{
 		"engine detect [--url URL]",
-		"engine use <ollama|openai> [--url URL] [--model M] [--context N] [--label L]",
+		"engine use <ollama|ds4|openai> [--url URL] [--model M] [--context N] [--label L]",
 		"[--api-key-stdin] [--yes] [--no-apply]",
 		"engine check",
 	} {

@@ -146,6 +146,28 @@ class SessionServiceClient extends $grpc.Client {
     return $createUnaryCall(_$restoreSession, request, options: options);
   }
 
+  $grpc.ResponseFuture<$0.SessionLocalEngineResponse> getSessionLocalEngine(
+    $0.GetSessionLocalEngineRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getSessionLocalEngine, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.SessionLocalEngineResponse> setSessionLocalEngine(
+    $0.SetSessionLocalEngineRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$setSessionLocalEngine, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.SessionLocalEngineResponse> clearSessionLocalEngine(
+    $0.ClearSessionLocalEngineRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$clearSessionLocalEngine, request,
+        options: options);
+  }
+
   // method descriptors
 
   static final _$createSession =
@@ -229,6 +251,21 @@ class SessionServiceClient extends $grpc.Client {
           '/turing.v1.SessionService/RestoreSession',
           ($0.RestoreSessionRequest value) => value.writeToBuffer(),
           $0.RestoreSessionResponse.fromBuffer);
+  static final _$getSessionLocalEngine = $grpc.ClientMethod<
+          $0.GetSessionLocalEngineRequest, $0.SessionLocalEngineResponse>(
+      '/turing.v1.SessionService/GetSessionLocalEngine',
+      ($0.GetSessionLocalEngineRequest value) => value.writeToBuffer(),
+      $0.SessionLocalEngineResponse.fromBuffer);
+  static final _$setSessionLocalEngine = $grpc.ClientMethod<
+          $0.SetSessionLocalEngineRequest, $0.SessionLocalEngineResponse>(
+      '/turing.v1.SessionService/SetSessionLocalEngine',
+      ($0.SetSessionLocalEngineRequest value) => value.writeToBuffer(),
+      $0.SessionLocalEngineResponse.fromBuffer);
+  static final _$clearSessionLocalEngine = $grpc.ClientMethod<
+          $0.ClearSessionLocalEngineRequest, $0.SessionLocalEngineResponse>(
+      '/turing.v1.SessionService/ClearSessionLocalEngine',
+      ($0.ClearSessionLocalEngineRequest value) => value.writeToBuffer(),
+      $0.SessionLocalEngineResponse.fromBuffer);
 }
 
 @$pb.GrpcServiceName('turing.v1.SessionService')
@@ -373,6 +410,33 @@ abstract class SessionServiceBase extends $grpc.Service {
         ($core.List<$core.int> value) =>
             $0.RestoreSessionRequest.fromBuffer(value),
         ($0.RestoreSessionResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.GetSessionLocalEngineRequest,
+            $0.SessionLocalEngineResponse>(
+        'GetSessionLocalEngine',
+        getSessionLocalEngine_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.GetSessionLocalEngineRequest.fromBuffer(value),
+        ($0.SessionLocalEngineResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.SetSessionLocalEngineRequest,
+            $0.SessionLocalEngineResponse>(
+        'SetSessionLocalEngine',
+        setSessionLocalEngine_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.SetSessionLocalEngineRequest.fromBuffer(value),
+        ($0.SessionLocalEngineResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ClearSessionLocalEngineRequest,
+            $0.SessionLocalEngineResponse>(
+        'ClearSessionLocalEngine',
+        clearSessionLocalEngine_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ClearSessionLocalEngineRequest.fromBuffer(value),
+        ($0.SessionLocalEngineResponse value) => value.writeToBuffer()));
   }
 
   $async.Future<$0.CreateSessionResponse> createSession_Pre(
@@ -515,4 +579,31 @@ abstract class SessionServiceBase extends $grpc.Service {
 
   $async.Future<$0.RestoreSessionResponse> restoreSession(
       $grpc.ServiceCall call, $0.RestoreSessionRequest request);
+
+  $async.Future<$0.SessionLocalEngineResponse> getSessionLocalEngine_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.GetSessionLocalEngineRequest> $request) async {
+    return getSessionLocalEngine($call, await $request);
+  }
+
+  $async.Future<$0.SessionLocalEngineResponse> getSessionLocalEngine(
+      $grpc.ServiceCall call, $0.GetSessionLocalEngineRequest request);
+
+  $async.Future<$0.SessionLocalEngineResponse> setSessionLocalEngine_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.SetSessionLocalEngineRequest> $request) async {
+    return setSessionLocalEngine($call, await $request);
+  }
+
+  $async.Future<$0.SessionLocalEngineResponse> setSessionLocalEngine(
+      $grpc.ServiceCall call, $0.SetSessionLocalEngineRequest request);
+
+  $async.Future<$0.SessionLocalEngineResponse> clearSessionLocalEngine_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.ClearSessionLocalEngineRequest> $request) async {
+    return clearSessionLocalEngine($call, await $request);
+  }
+
+  $async.Future<$0.SessionLocalEngineResponse> clearSessionLocalEngine(
+      $grpc.ServiceCall call, $0.ClearSessionLocalEngineRequest request);
 }

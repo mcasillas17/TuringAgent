@@ -88,6 +88,17 @@ enum RoutingRequirementKind {
   ROUTING_REQUIREMENT_KIND_TOOL_CALLING = 11;
   ROUTING_REQUIREMENT_KIND_REASONING = 12;
   ROUTING_REQUIREMENT_KIND_MAX_OUTPUT = 13;
+  ROUTING_REQUIREMENT_KIND_LOCAL_ENGINE = 14;
+}
+
+// Closed kind for a local inference engine on this machine. Every local engine
+// runs under MODEL_PROVIDER_OLLAMA for wire/storage compatibility and stays on
+// this machine with zero remote egress.
+enum LocalEngineKind {
+  LOCAL_ENGINE_KIND_UNSPECIFIED = 0;
+  LOCAL_ENGINE_KIND_OLLAMA = 1;
+  LOCAL_ENGINE_KIND_DS4 = 2;
+  LOCAL_ENGINE_KIND_OPENAI_COMPATIBLE = 3;
 }
 
 // Input/output modalities a provider model can accept (PROV-002).
@@ -340,6 +351,26 @@ message ModelCapability {
   // Versioned capability metadata (PROV-002): context/output limits,
   // supported modalities, tool calling, native usage, and reasoning controls.
   ProviderCapabilityRecord capabilities = 6;
+  // Canonical identifier for the local engine serving this model (for example
+  // "ollama", "ds4", or "openai"). Empty for remote providers or legacy
+  // workers.
+  string engine_id = 7;
+  // Closed kind for the local engine serving this model.
+  LocalEngineKind engine_kind = 8;
+}
+
+// One local inference engine advertised by the runtime on this machine (or a
+// first-class local engine stub when not yet configured/running).
+message LocalEngineDescriptor {
+  string engine_id = 1;
+  LocalEngineKind kind = 2;
+  string display_name = 3;
+  string model = 4;
+  bool available = 5;
+  bool is_default = 6;
+  int32 max_context_tokens = 7;
+  bool supports_vision = 8;
+  ProviderCapabilityRecord capabilities = 9;
 }
 
 message ProviderConfig {

@@ -40,6 +40,8 @@ type WorkerConfig struct {
 	OllamaBaseURL               string
 	LocalOpenAIBaseURL          string
 	LocalEngineAPIKey           string
+	DS4BaseURL                  string
+	DS4Model                    string
 	LocalModel                  string
 	LocalEngineLabel            string
 	ContextWindowTokens         int
@@ -92,6 +94,8 @@ func RunWorker(ctx context.Context, cfg WorkerConfig) error {
 	providers := map[turingv1.ModelProvider]llm.Provider{
 		turingv1.ModelProvider_MODEL_PROVIDER_OPENAI_COMPATIBLE: openAIProvider,
 	}
+	localProviders := make(map[string]llm.Provider)
+	defaultLocalEngineID := ""
 	if engine, url := cfg.localEngine(); url != "" {
 		apiKey := ""
 		if engine == llm.LocalEngineOpenAI {
@@ -105,6 +109,22 @@ func RunWorker(ctx context.Context, cfg WorkerConfig) error {
 			return err
 		}
 		providers[turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA] = local
+		localProviders[engine] = local
+		defaultLocalEngineID = engine
+	}
+	if cfg.DS4BaseURL != "" {
+		ds4Provider, err := llm.NewLocal(llm.LocalOptions{
+			Engine: llm.LocalEngineDS4, BaseURL: cfg.DS4BaseURL, Client: http.DefaultClient,
+			ContextWindowTokens: cfg.contextWindowTokens(), MaxOutputTokens: cfg.maxOutputTokens(),
+		})
+		if err != nil {
+			return err
+		}
+		if _, hasPrimary := providers[turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA]; !hasPrimary {
+			providers[turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA] = ds4Provider
+			defaultLocalEngineID = llm.LocalEngineDS4
+		}
+		localProviders[llm.LocalEngineDS4] = ds4Provider
 	}
 
 	toolRunner := &tools.Runner{
@@ -173,6 +193,9 @@ func RunWorker(ctx context.Context, cfg WorkerConfig) error {
 		toolset.Recall = memory.NewRecaller(client)
 	}
 	executor := agent.NewGeneralAssistant(providers, client, toolset)
+	if len(localProviders) > 0 {
+		executor.SetLocalProviders(defaultLocalEngineID, localProviders)
+	}
 	if len(cfg.ExternalAgentAPIKeys) > 0 {
 		extClient := cfg.ExternalAgentHTTPClient
 		if extClient == nil {
@@ -218,6 +241,7 @@ func generalAssistantWorkerOptions(cfg WorkerConfig, discoverTools func(context.
 		ExternalAgentCredentialRefs: credRefs,
 		SupportsExternalAgents:      len(credRefs) > 0,
 		SupportsAttachments:         true,
+		DefaultLocalEngineID:        cfg.defaultLocalEngineID(),
 		RemoteEgressDecisionVersion: int32(backendegress.DecisionVersion),
 		TeamProtocolVersion:         agent.TeamProtocolVersion,
 		MaxToolCallsPerRun:          int32(maxToolCalls),
@@ -261,6 +285,7 @@ func executorWorkerOptions(cfg WorkerConfig, discoverTools func(context.Context)
 		MaxConcurrentRuns:           cfg.MaxConcurrentRuns,
 		DisconnectCleanupTimeout:    cfg.totalToolTimeout(),
 		Models:                      cfg.models(),
+		DefaultLocalEngineID:        cfg.defaultLocalEngineID(),
 		DiscoverTools:               discoverTools,
 		RemoteEgressDecisionVersion: cfg.RemoteEgressDecisionVersion,
 		TeamProtocolVersion:         cfg.TeamProtocolVersion,
@@ -308,21 +333,56 @@ func (cfg WorkerConfig) models() []*turingv1.ModelCapability {
 		MaxContextTokens: int32(cfg.contextWindowTokens()),
 		SupportsVision:   cfg.OpenAISupportsVision,
 	}}
-	if _, url := cfg.localEngine(); url != "" {
+	if engine, url := cfg.localEngine(); url != "" {
 		localModel := cfg.localModel()
 		label := cfg.LocalEngineLabel
 		if label == "" {
-			label = "Ollama"
+			if engine == llm.LocalEngineOpenAI {
+				label = "OpenAI-compatible"
+			} else {
+				label = "Ollama"
+			}
+		}
+		kind := turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_OLLAMA
+		if engine == llm.LocalEngineOpenAI {
+			kind = turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_OPENAI_COMPATIBLE
 		}
 		models = append(models, &turingv1.ModelCapability{
 			Provider:         turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA,
 			Model:            localModel,
 			MaxContextTokens: int32(cfg.contextWindowTokens()),
 			Engine:           label,
+			EngineId:         engine,
+			EngineKind:       kind,
+			SupportsVision:   cfg.LocalSupportsVision,
+		})
+	}
+	if cfg.DS4BaseURL != "" {
+		ds4Model := cfg.DS4Model
+		if ds4Model == "" {
+			ds4Model = "deepseek-chat"
+		}
+		models = append(models, &turingv1.ModelCapability{
+			Provider:         turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA,
+			Model:            ds4Model,
+			MaxContextTokens: int32(cfg.contextWindowTokens()),
+			Engine:           "ds4",
+			EngineId:         llm.LocalEngineDS4,
+			EngineKind:       turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_DS4,
 			SupportsVision:   cfg.LocalSupportsVision,
 		})
 	}
 	return models
+}
+
+func (cfg WorkerConfig) defaultLocalEngineID() string {
+	if engine, url := cfg.localEngine(); url != "" {
+		return engine
+	}
+	if cfg.DS4BaseURL != "" {
+		return llm.LocalEngineDS4
+	}
+	return ""
 }
 
 func (cfg WorkerConfig) localModel() string {

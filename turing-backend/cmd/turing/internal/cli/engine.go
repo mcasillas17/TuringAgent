@@ -222,22 +222,23 @@ func (e Env) engineUse(ctx context.Context, args []string) int {
 
 	switch {
 	case len(positional) == 0:
-		return e.usageError("turing engine use needs an engine, ollama or openai; run ./turing help")
+		return e.usageError("turing engine use needs an engine, ollama, ds4, or openai; run ./turing help")
 	case len(positional) > 1:
-		return e.usageError("turing engine use takes one engine, ollama or openai, and its options; run ./turing help")
+		return e.usageError("turing engine use takes one engine, ollama, ds4, or openai, and its options; run ./turing help")
 	}
 	engine := positional[0]
 	switch {
-	case engine != engineOllama && engine != engineOpenAI:
-		return e.usageError("turing engine use takes ollama or openai; run ./turing help")
+	case engine != engineOllama && engine != engineDS4 && engine != engineOpenAI:
+		return e.usageError("turing engine use takes ollama, ds4, or openai; run ./turing help")
 	case engine == engineOpenAI && (*engineURL == "" || *model == ""):
 		return e.usageError("openai needs --url and --model, because an OpenAI-compatible server has no usual address or model; run ./turing help")
 	case engine == engineOllama && *keyFromStdin:
-		return e.usageError("Ollama takes no API key, so --api-key-stdin is for openai only; run ./turing help")
+		return e.usageError("Ollama takes no API key, so --api-key-stdin is for ds4 or openai only; run ./turing help")
 	}
 
-	// No --url clears the setting, which leaves Ollama at its usual address;
-	// openai always has one.
+	// No --url clears the setting, which leaves Ollama or ds4 at its usual
+	// address; openai always has one. For ds4 without --model, write the
+	// default ds4 model explicitly so .env states the resolved model clearly.
 	containerURL := ""
 	if *engineURL != "" {
 		canonical, err := containerEngineURL(*engineURL)
@@ -245,6 +246,9 @@ func (e Env) engineUse(ctx context.Context, args []string) int {
 			return e.fail("--url: %v; nothing was saved", err)
 		}
 		containerURL = canonical
+	}
+	if engine == engineDS4 && *model == "" {
+		*model = defaultDS4Model
 	}
 	if *label == "" {
 		*label = usualLabel(engine, containerURL)
@@ -276,8 +280,8 @@ func (e Env) engineUse(ctx context.Context, args []string) int {
 		} else if value, removed := engineKeyChange(current, engine, containerURL); value != nil {
 			changes[engineAPIKeyKey] = value
 			// Ollama takes no key, so dropping one is not news, and
-			// --api-key-stdin, which the notice names, is for openai only.
-			keyRemoved = removed && engine == engineOpenAI
+			// --api-key-stdin, which the notice names, is for ds4/openai only.
+			keyRemoved = removed && engineUsesOpenAIProtocol(engine)
 		}
 		return changes, nil
 	}
@@ -293,12 +297,20 @@ func (e Env) engineUse(ctx context.Context, args []string) int {
 // engineKeyChange is what becomes of the engine's API key in .env when the
 // local engine becomes engine at containerURL. The key belongs to the server
 // .env names now and is never sent to another: Ollama takes none, so it is
-// always cleared, and an OpenAI-compatible engine keeps it only at the same
-// address, compared in canonical form. value is nil when the key is left as
-// it is; removed is true when a key that was set is cleared.
+// always cleared, and an OpenAI-compatible engine (ds4 or openai) keeps it
+// only at the same address, compared in canonical form. value is nil when the
+// key is left as it is; removed is true when a key that was set is cleared.
 func engineKeyChange(current *envfile.File, engine, containerURL string) (value *string, removed bool) {
 	held := envValue(current, engineAPIKeyKey)
-	if engine == engineOpenAI && (held == "" || keyBelongsTo(current, containerURL)) {
+	effectiveURL := containerURL
+	if engine == engineDS4 && effectiveURL == "" {
+		if ds4URL := envValue(current, "TURING_DS4_URL"); ds4URL != "" {
+			effectiveURL = ds4URL
+		} else {
+			effectiveURL = ds4EngineURL
+		}
+	}
+	if engineUsesOpenAIProtocol(engine) && (held == "" || keyBelongsTo(current, effectiveURL)) {
 		return nil, false
 	}
 	cleared := ""
@@ -306,13 +318,14 @@ func engineKeyChange(current *envfile.File, engine, containerURL string) (value 
 }
 
 // keyBelongsTo reports whether the engine key in .env was set for the server
-// at containerURL: .env names an openai engine at that same address, each in
-// canonical form.
+// at containerURL: .env resolves to an OpenAI-compatible engine (ds4 or
+// openai) at that same address, each in canonical form.
 func keyBelongsTo(current *envfile.File, containerURL string) bool {
-	if envValue(current, "TURING_LOCAL_ENGINE") != engineOpenAI {
+	settings, err := resolveEngine(current)
+	if err != nil || !engineUsesOpenAIProtocol(settings.engine) {
 		return false
 	}
-	configured, err := containerEngineURL(envValue(current, engineURLKey))
+	configured, err := containerEngineURL(settings.url)
 	wanted, wantedErr := containerEngineURL(containerURL)
 	return err == nil && wantedErr == nil && configured == wanted
 }

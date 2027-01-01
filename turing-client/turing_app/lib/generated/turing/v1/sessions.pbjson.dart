@@ -879,6 +879,21 @@ const GetConfigResponse$json = {
       '10': 'approvalsEnabled'
     },
     {'1': 'files_mcp_enabled', '3': 3, '4': 1, '5': 8, '10': 'filesMcpEnabled'},
+    {
+      '1': 'local_engines',
+      '3': 4,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.LocalEngineDescriptor',
+      '10': 'localEngines'
+    },
+    {
+      '1': 'default_local_engine_id',
+      '3': 5,
+      '4': 1,
+      '5': 9,
+      '10': 'defaultLocalEngineId'
+    },
   ],
 };
 
@@ -886,7 +901,83 @@ const GetConfigResponse$json = {
 final $typed_data.Uint8List getConfigResponseDescriptor = $convert.base64Decode(
     'ChFHZXRDb25maWdSZXNwb25zZRI3Cglwcm92aWRlcnMYASADKAsyGS50dXJpbmcudjEuUHJvdm'
     'lkZXJDb25maWdSCXByb3ZpZGVycxIrChFhcHByb3ZhbHNfZW5hYmxlZBgCIAEoCFIQYXBwcm92'
-    'YWxzRW5hYmxlZBIqChFmaWxlc19tY3BfZW5hYmxlZBgDIAEoCFIPZmlsZXNNY3BFbmFibGVk');
+    'YWxzRW5hYmxlZBIqChFmaWxlc19tY3BfZW5hYmxlZBgDIAEoCFIPZmlsZXNNY3BFbmFibGVkEk'
+    'UKDWxvY2FsX2VuZ2luZXMYBCADKAsyIC50dXJpbmcudjEuTG9jYWxFbmdpbmVEZXNjcmlwdG9y'
+    'Ugxsb2NhbEVuZ2luZXMSNQoXZGVmYXVsdF9sb2NhbF9lbmdpbmVfaWQYBSABKAlSFGRlZmF1bH'
+    'RMb2NhbEVuZ2luZUlk');
+
+@$core.Deprecated('Use getSessionLocalEngineRequestDescriptor instead')
+const GetSessionLocalEngineRequest$json = {
+  '1': 'GetSessionLocalEngineRequest',
+  '2': [
+    {'1': 'session_id', '3': 1, '4': 1, '5': 9, '10': 'sessionId'},
+  ],
+};
+
+/// Descriptor for `GetSessionLocalEngineRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getSessionLocalEngineRequestDescriptor =
+    $convert.base64Decode(
+        'ChxHZXRTZXNzaW9uTG9jYWxFbmdpbmVSZXF1ZXN0Eh0KCnNlc3Npb25faWQYASABKAlSCXNlc3'
+        'Npb25JZA==');
+
+@$core.Deprecated('Use setSessionLocalEngineRequestDescriptor instead')
+const SetSessionLocalEngineRequest$json = {
+  '1': 'SetSessionLocalEngineRequest',
+  '2': [
+    {'1': 'session_id', '3': 1, '4': 1, '5': 9, '10': 'sessionId'},
+    {'1': 'local_engine_id', '3': 2, '4': 1, '5': 9, '10': 'localEngineId'},
+  ],
+};
+
+/// Descriptor for `SetSessionLocalEngineRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setSessionLocalEngineRequestDescriptor =
+    $convert.base64Decode(
+        'ChxTZXRTZXNzaW9uTG9jYWxFbmdpbmVSZXF1ZXN0Eh0KCnNlc3Npb25faWQYASABKAlSCXNlc3'
+        'Npb25JZBImCg9sb2NhbF9lbmdpbmVfaWQYAiABKAlSDWxvY2FsRW5naW5lSWQ=');
+
+@$core.Deprecated('Use clearSessionLocalEngineRequestDescriptor instead')
+const ClearSessionLocalEngineRequest$json = {
+  '1': 'ClearSessionLocalEngineRequest',
+  '2': [
+    {'1': 'session_id', '3': 1, '4': 1, '5': 9, '10': 'sessionId'},
+  ],
+};
+
+/// Descriptor for `ClearSessionLocalEngineRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List clearSessionLocalEngineRequestDescriptor =
+    $convert.base64Decode(
+        'Ch5DbGVhclNlc3Npb25Mb2NhbEVuZ2luZVJlcXVlc3QSHQoKc2Vzc2lvbl9pZBgBIAEoCVIJc2'
+        'Vzc2lvbklk');
+
+@$core.Deprecated('Use sessionLocalEngineResponseDescriptor instead')
+const SessionLocalEngineResponse$json = {
+  '1': 'SessionLocalEngineResponse',
+  '2': [
+    {'1': 'local_engine_id', '3': 1, '4': 1, '5': 9, '10': 'localEngineId'},
+    {
+      '1': 'effective_local_engine_id',
+      '3': 2,
+      '4': 1,
+      '5': 9,
+      '10': 'effectiveLocalEngineId'
+    },
+    {
+      '1': 'engine',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.LocalEngineDescriptor',
+      '10': 'engine'
+    },
+  ],
+};
+
+/// Descriptor for `SessionLocalEngineResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List sessionLocalEngineResponseDescriptor = $convert.base64Decode(
+    'ChpTZXNzaW9uTG9jYWxFbmdpbmVSZXNwb25zZRImCg9sb2NhbF9lbmdpbmVfaWQYASABKAlSDW'
+    'xvY2FsRW5naW5lSWQSOQoZZWZmZWN0aXZlX2xvY2FsX2VuZ2luZV9pZBgCIAEoCVIWZWZmZWN0'
+    'aXZlTG9jYWxFbmdpbmVJZBI4CgZlbmdpbmUYAyABKAsyIC50dXJpbmcudjEuTG9jYWxFbmdpbm'
+    'VEZXNjcmlwdG9yUgZlbmdpbmU=');
 
 @$core.Deprecated('Use listAgentsRequestDescriptor instead')
 const ListAgentsRequest$json = {

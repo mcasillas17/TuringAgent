@@ -119,9 +119,13 @@ func (s *setupRun) chooseLocalEngine(ctx context.Context) error {
 
 func (s *setupRun) flagChoice(engines []foundEngine) localChoice {
 	choice := localChoice{engine: s.flags.engine, url: s.flags.url, model: s.flags.model, label: s.flags.label}
-	if choice.engine == engineOllama {
+	switch choice.engine {
+	case engineOllama:
 		choice.url = cmp.Or(choice.url, defaultEngineURL)
 		choice.model = cmp.Or(choice.model, defaultLocalModel)
+	case engineDS4:
+		choice.url = cmp.Or(choice.url, ds4EngineURL)
+		choice.model = cmp.Or(choice.model, defaultDS4Model)
 	}
 	if choice.label == "" {
 		choice.label = discoveredLabel(choice.engine, choice.url, engines)

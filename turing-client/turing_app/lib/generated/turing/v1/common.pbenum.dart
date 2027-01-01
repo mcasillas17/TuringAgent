@@ -231,6 +231,9 @@ class RoutingRequirementKind extends $pb.ProtobufEnum {
   static const RoutingRequirementKind ROUTING_REQUIREMENT_KIND_MAX_OUTPUT =
       RoutingRequirementKind._(
           13, _omitEnumNames ? '' : 'ROUTING_REQUIREMENT_KIND_MAX_OUTPUT');
+  static const RoutingRequirementKind ROUTING_REQUIREMENT_KIND_LOCAL_ENGINE =
+      RoutingRequirementKind._(
+          14, _omitEnumNames ? '' : 'ROUTING_REQUIREMENT_KIND_LOCAL_ENGINE');
 
   static const $core.List<RoutingRequirementKind> values =
       <RoutingRequirementKind>[
@@ -248,14 +251,45 @@ class RoutingRequirementKind extends $pb.ProtobufEnum {
     ROUTING_REQUIREMENT_KIND_TOOL_CALLING,
     ROUTING_REQUIREMENT_KIND_REASONING,
     ROUTING_REQUIREMENT_KIND_MAX_OUTPUT,
+    ROUTING_REQUIREMENT_KIND_LOCAL_ENGINE,
   ];
 
   static final $core.List<RoutingRequirementKind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 13);
+      $pb.ProtobufEnum.$_initByValueList(values, 14);
   static RoutingRequirementKind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const RoutingRequirementKind._(super.value, super.name);
+}
+
+/// Closed kind for a local inference engine on this machine. Every local engine
+/// runs under MODEL_PROVIDER_OLLAMA for wire/storage compatibility and stays on
+/// this machine with zero remote egress.
+class LocalEngineKind extends $pb.ProtobufEnum {
+  static const LocalEngineKind LOCAL_ENGINE_KIND_UNSPECIFIED =
+      LocalEngineKind._(
+          0, _omitEnumNames ? '' : 'LOCAL_ENGINE_KIND_UNSPECIFIED');
+  static const LocalEngineKind LOCAL_ENGINE_KIND_OLLAMA =
+      LocalEngineKind._(1, _omitEnumNames ? '' : 'LOCAL_ENGINE_KIND_OLLAMA');
+  static const LocalEngineKind LOCAL_ENGINE_KIND_DS4 =
+      LocalEngineKind._(2, _omitEnumNames ? '' : 'LOCAL_ENGINE_KIND_DS4');
+  static const LocalEngineKind LOCAL_ENGINE_KIND_OPENAI_COMPATIBLE =
+      LocalEngineKind._(
+          3, _omitEnumNames ? '' : 'LOCAL_ENGINE_KIND_OPENAI_COMPATIBLE');
+
+  static const $core.List<LocalEngineKind> values = <LocalEngineKind>[
+    LOCAL_ENGINE_KIND_UNSPECIFIED,
+    LOCAL_ENGINE_KIND_OLLAMA,
+    LOCAL_ENGINE_KIND_DS4,
+    LOCAL_ENGINE_KIND_OPENAI_COMPATIBLE,
+  ];
+
+  static final $core.List<LocalEngineKind?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static LocalEngineKind? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const LocalEngineKind._(super.value, super.name);
 }
 
 /// Input/output modalities a provider model can accept (PROV-002).
