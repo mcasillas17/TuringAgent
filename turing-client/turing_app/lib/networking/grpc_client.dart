@@ -704,12 +704,14 @@ class TuringGrpcApi
     required String content,
     String modelProvider = localModelProvider,
     String? idempotencyKey,
+    String? localEngineId,
   }) {
     return _sendMessage(
       sessionId: sessionId,
       content: content,
       modelProvider: modelProvider,
       idempotencyKey: idempotencyKey,
+      localEngineId: localEngineId,
     );
   }
 
@@ -719,12 +721,14 @@ class TuringGrpcApi
     required String content,
     String modelProvider = localModelProvider,
     required String idempotencyKey,
+    String? localEngineId,
   }) {
     return prepareRemoteEgressWithMemoryControl(
       sessionId: sessionId,
       content: content,
       modelProvider: modelProvider,
       idempotencyKey: idempotencyKey,
+      localEngineId: localEngineId,
     );
   }
 
@@ -735,6 +739,7 @@ class TuringGrpcApi
     String modelProvider = localModelProvider,
     required String idempotencyKey,
     MemoryControl? memoryControl,
+    String? localEngineId,
   }) {
     return prepareRemoteEgressWithAttachments(
       sessionId: sessionId,
@@ -742,6 +747,7 @@ class TuringGrpcApi
       modelProvider: modelProvider,
       idempotencyKey: idempotencyKey,
       memoryControl: memoryControl,
+      localEngineId: localEngineId,
     );
   }
 
@@ -753,7 +759,9 @@ class TuringGrpcApi
     required String idempotencyKey,
     MemoryControl? memoryControl,
     List<String> attachmentIds = const [],
+    String? localEngineId,
   }) async {
+    final trimmedLocalEngine = localEngineId?.trim() ?? '';
     final request = chatpb.PrepareRemoteEgressRequest(
       sessionId: sessionId,
       content: content,
@@ -762,6 +770,10 @@ class TuringGrpcApi
       modelProvider: GrpcMappers.modelProviderFromString(modelProvider),
       idempotencyKey: idempotencyKey,
       attachmentIds: attachmentIds,
+      localEngineId: modelProvider == localModelProvider &&
+              trimmedLocalEngine.isNotEmpty
+          ? trimmedLocalEngine
+          : '',
     );
     final protoControl = GrpcMappers.memoryControlToProto(memoryControl);
     if (protoControl != null) {
@@ -919,12 +931,14 @@ class TuringGrpcApi
     String modelProvider = localModelProvider,
     required String idempotencyKey,
     required RemoteEgressConsent consent,
+    String? localEngineId,
   }) {
     return _sendMessage(
       sessionId: sessionId,
       content: content,
       modelProvider: modelProvider,
       idempotencyKey: idempotencyKey,
+      localEngineId: localEngineId,
       remoteEgressConsent: commonpb.RemoteEgressConsent(
         challenge: consent.challenge,
         acknowledged: true,
@@ -943,6 +957,7 @@ class TuringGrpcApi
     required String idempotencyKey,
     RemoteEgressConsent? consent,
     MemoryControl? memoryControl,
+    String? localEngineId,
   }) {
     return sendMessageWithAttachments(
       sessionId: sessionId,
@@ -951,6 +966,7 @@ class TuringGrpcApi
       idempotencyKey: idempotencyKey,
       consent: consent,
       memoryControl: memoryControl,
+      localEngineId: localEngineId,
     );
   }
 
@@ -963,12 +979,14 @@ class TuringGrpcApi
     RemoteEgressConsent? consent,
     MemoryControl? memoryControl,
     List<String> attachmentIds = const [],
+    String? localEngineId,
   }) {
     return _sendMessage(
       sessionId: sessionId,
       content: content,
       modelProvider: modelProvider,
       idempotencyKey: idempotencyKey,
+      localEngineId: localEngineId,
       remoteEgressConsent: consent == null
           ? null
           : commonpb.RemoteEgressConsent(
@@ -987,6 +1005,7 @@ class TuringGrpcApi
     required String content,
     required String modelProvider,
     String? idempotencyKey,
+    String? localEngineId,
     commonpb.RemoteEgressConsent? remoteEgressConsent,
     commonpb.MemoryControl? memoryControl,
     List<String> attachmentIds = const [],
@@ -997,6 +1016,7 @@ class TuringGrpcApi
             : (_channel is BlindRelayGrpcChannel
                   ? BlindRelayTunnel.generateRequestId()
                   : '');
+    final trimmedLocalEngine = localEngineId?.trim() ?? '';
     final request = chatpb.SendMessageRequest(
       sessionId: sessionId,
       content: content,
@@ -1006,6 +1026,10 @@ class TuringGrpcApi
       idempotencyKey: effectiveIdemKey,
       remoteEgressConsent: remoteEgressConsent,
       attachmentIds: attachmentIds,
+      localEngineId: modelProvider == localModelProvider &&
+              trimmedLocalEngine.isNotEmpty
+          ? trimmedLocalEngine
+          : '',
     );
     if (memoryControl != null) {
       request.memoryControl = memoryControl;
@@ -3000,7 +3024,56 @@ class TuringGrpcApi
       );
       return LocalEngine(label: model.engine, model: model.model);
     }
+    final config = GrpcMappers.localEnginesConfigToModel(response);
+    final preferred = config.defaultEngine;
+    if (preferred != null && preferred.available) {
+      return LocalEngine(label: preferred.effectiveLabel, model: preferred.model);
+    }
     return null;
+  }
+
+  @override
+  Future<LocalEnginesConfig> getLocalEnginesConfig() async {
+    final response = await _sessions.getConfig(
+      sessionpb.GetConfigRequest(),
+      options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+    );
+    return GrpcMappers.localEnginesConfigToModel(response);
+  }
+
+  @override
+  Future<SessionLocalEngine> getSessionLocalEngine({
+    required String sessionId,
+  }) async {
+    final response = await _sessions.getSessionLocalEngine(
+      sessionpb.GetSessionLocalEngineRequest(sessionId: sessionId),
+      options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+    );
+    return GrpcMappers.sessionLocalEngineToModel(response);
+  }
+
+  @override
+  Future<SessionLocalEngine> setSessionLocalEngine({
+    required String sessionId,
+    required String localEngineId,
+  }) async {
+    final response = await _sessions.setSessionLocalEngine(
+      sessionpb.SetSessionLocalEngineRequest(
+        sessionId: sessionId,
+        localEngineId: localEngineId,
+      ),
+    );
+    return GrpcMappers.sessionLocalEngineToModel(response);
+  }
+
+  @override
+  Future<SessionLocalEngine> clearSessionLocalEngine({
+    required String sessionId,
+  }) async {
+    final response = await _sessions.clearSessionLocalEngine(
+      sessionpb.ClearSessionLocalEngineRequest(sessionId: sessionId),
+    );
+    return GrpcMappers.sessionLocalEngineToModel(response);
   }
 
   @override

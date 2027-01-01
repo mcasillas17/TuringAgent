@@ -70,6 +70,7 @@ class ChatScreen extends StatefulWidget {
     required this.eventSource,
     this.embedded = false,
     this.modelProvider = localModelProvider,
+    this.localEngineId,
     this.onSessionUpdated,
     this.onSessionDeleted,
     this.onBeforeReconnect,
@@ -93,6 +94,11 @@ class ChatScreen extends StatefulWidget {
 
   /// Chosen once in Settings rather than shown above every conversation.
   final String modelProvider;
+
+  /// Optional preferred local engine ID (`'ds4'`, `'ollama'`, `'openai'`)
+  /// forwarded on local-provider sends when this session does not already pin
+  /// its own local engine.
+  final String? localEngineId;
 
   /// Delivers durable session metadata changes to the shell that owns the
   /// conversation list. The event payload is authoritative, so the shell does
@@ -582,7 +588,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     if (oldWidget.apiClient != widget.apiClient) {
       unawaited(_loadVoiceCapabilities());
     }
-    if (oldWidget.modelProvider != widget.modelProvider) {
+    if (oldWidget.modelProvider != widget.modelProvider ||
+        oldWidget.localEngineId != widget.localEngineId) {
       final retry = _retryableSend;
       if (retry != null) {
         _retryableSend = _RetryableSend(
@@ -593,6 +600,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           null,
           retry.memoryControl,
           retry.attachmentIds,
+          retry.localEngineId,
         );
       }
     }
@@ -2696,16 +2704,30 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         .toList(growable: false);
     if (text.isEmpty && attachmentIds.isEmpty) return;
     final modelProvider = _modelProvider;
+    final rawLocalEngine = widget.localEngineId?.trim() ?? '';
+    final String? localEngineId =
+        modelProvider == localModelProvider && rawLocalEngine.isNotEmpty
+            ? rawLocalEngine
+            : null;
     final MemoryControl? turnMemoryControl = _turnMemoryDisabled
         ? const MemoryControl(enabled: false)
         : null;
     final retry = _retryableSend;
-    final isMatchingRetry =
+    final retryMatchesBase =
         retry != null &&
         retry.content == text &&
         retry.modelProvider == modelProvider &&
         retry.memoryControl == turnMemoryControl &&
         _stringListEquals(retry.attachmentIds, attachmentIds);
+    // If the original send started before routing finished loading
+    // (retry.localEngineId == null), keep its original engine ID and
+    // idempotency key so the backend deduplicates instead of creating a
+    // duplicate message.
+    final isMatchingRetry =
+        retryMatchesBase &&
+        (retry.localEngineId == localEngineId || retry.localEngineId == null);
+    final String? effectiveLocalEngineId =
+        isMatchingRetry ? retry.localEngineId : localEngineId;
     final idempotencyKey = isMatchingRetry
         ? retry.idempotencyKey
         : _newIdempotencyKey('send');
@@ -2716,7 +2738,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     if (remoteEgressConsent == null) {
       setState(() => _sending = true);
       try {
-        final disclosure = attachmentIds.isNotEmpty
+        final disclosure =
+            (attachmentIds.isNotEmpty || effectiveLocalEngineId != null)
             ? await remoteEgressApi.prepareRemoteEgressWithAttachments(
                 sessionId: widget.sessionId,
                 content: text,
@@ -2724,6 +2747,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                 idempotencyKey: idempotencyKey,
                 memoryControl: turnMemoryControl,
                 attachmentIds: attachmentIds,
+                localEngineId: effectiveLocalEngineId,
               )
             : turnMemoryControl == null
             ? await remoteEgressApi.prepareRemoteEgress(
@@ -2803,7 +2827,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     // in this method. Left unguarded, this `await` rejecting becomes an
     // unhandled Future rejection — the bubble above is added, then silence.
     try {
-      final queued = attachmentIds.isNotEmpty
+      final queued =
+          (attachmentIds.isNotEmpty || effectiveLocalEngineId != null)
           ? await widget.apiClient.sendMessageWithAttachments(
               sessionId: widget.sessionId,
               content: text,
@@ -2812,6 +2837,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
               consent: remoteEgressConsent,
               memoryControl: turnMemoryControl,
               attachmentIds: attachmentIds,
+              localEngineId: effectiveLocalEngineId,
             )
           : turnMemoryControl != null
           ? await widget.apiClient.sendMessageWithMemoryControl(
@@ -2901,6 +2927,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             remoteEgressConsent,
             turnMemoryControl,
             attachmentIds,
+            effectiveLocalEngineId,
           );
         }
         // Anchored immediately after `attempt`, never appended to the
@@ -5219,6 +5246,7 @@ class _RetryableSend {
     this.remoteEgressConsent,
     this.memoryControl, [
     this.attachmentIds = const [],
+    this.localEngineId,
   ]);
 
   final String content;
@@ -5228,6 +5256,7 @@ class _RetryableSend {
   final RemoteEgressConsent? remoteEgressConsent;
   final MemoryControl? memoryControl;
   final List<String> attachmentIds;
+  final String? localEngineId;
 }
 
 class _ChatMessageTile extends StatelessWidget {

@@ -1354,6 +1354,12 @@ class _FakeAuthStorage implements ClientAuthStorage {
   Future<void> saveModelProvider(String provider) async {}
 
   @override
+  Future<String?> readLocalEngineId() async => null;
+
+  @override
+  Future<void> saveLocalEngineId(String? engineId) async {}
+
+  @override
   Future<String?> readApiKey() async => 'tk_test';
 
   @override

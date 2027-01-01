@@ -651,6 +651,7 @@ class _VoiceFakeApi extends TuringApi
     RemoteEgressConsent? consent,
     MemoryControl? memoryControl,
     List<String> attachmentIds = const [],
+    String? localEngineId,
   }) async {
     sendCalls++;
     return {'runId': 'run_att_1'};

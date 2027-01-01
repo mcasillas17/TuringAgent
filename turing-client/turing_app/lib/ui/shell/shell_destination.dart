@@ -57,6 +57,12 @@ enum ShellDestination {
     selectedIcon: Icons.schedule,
     implemented: true,
   ),
+  providers(
+    label: 'Providers',
+    icon: Icons.memory_outlined,
+    selectedIcon: Icons.memory,
+    implemented: true,
+  ),
   agents(
     label: 'Agents',
     icon: Icons.groups_outlined,

@@ -15,6 +15,7 @@ import '../../features/settings/settings_screen.dart';
 import '../../features/workspace/agents_page.dart';
 import '../../features/workspace/audit_page.dart';
 import '../../features/workspace/automations_page.dart';
+import '../../features/workspace/providers_page.dart';
 import '../../features/workspace/session_agent_bar.dart';
 import '../../features/workspace/integrations_page.dart';
 import '../../features/workspace/skills_page.dart';
@@ -140,6 +141,8 @@ class _ResponsiveShellState extends State<ResponsiveShell>
   String? _activeSessionId;
   String? _auditInitialCorrelationId;
   String _modelProvider = localModelProvider;
+  String? _preferredLocalEngineId;
+  final Map<String, SessionRoutingInfo> _sessionRouting = {};
   bool _creating = false;
   final Set<String> _deleting = {};
   final Set<String> _lifecycleMutating = {};
@@ -191,6 +194,9 @@ class _ResponsiveShellState extends State<ResponsiveShell>
       oldWidget.blindRelayStatus?.removeListener(_onBlindRelayStatusChanged);
       widget.blindRelayStatus?.addListener(_onBlindRelayStatusChanged);
       _relayStatus = widget.blindRelayStatus?.value ?? const BlindRelayStatus();
+    }
+    if (oldWidget.authStorage != widget.authStorage) {
+      unawaited(_loadModelProvider());
     }
     if (oldWidget.apiClient != widget.apiClient) {
       _attention
@@ -382,8 +388,17 @@ class _ResponsiveShellState extends State<ResponsiveShell>
   /// Chosen once in Settings; re-read whenever settings change.
   Future<void> _loadModelProvider() async {
     final stored = await widget.authStorage?.readModelProvider();
-    if (!mounted || stored == null || stored.isEmpty) return;
-    setState(() => _modelProvider = stored);
+    final storedLocalEngine = await widget.authStorage?.readLocalEngineId();
+    if (!mounted) return;
+    setState(() {
+      if (stored != null && stored.isNotEmpty) {
+        _modelProvider = stored;
+      }
+      _preferredLocalEngineId =
+          storedLocalEngine != null && storedLocalEngine.isNotEmpty
+              ? storedLocalEngine
+              : null;
+    });
   }
 
   Future<void> _refreshSessions() async {
@@ -577,6 +592,7 @@ class _ResponsiveShellState extends State<ResponsiveShell>
       _recordDeletionTombstone(sessionId);
       _withdrawingSessionIds.remove(sessionId);
       _sessionSnapshots.remove(sessionId);
+      _sessionRouting.remove(sessionId);
       _sessions = _sessions
           .where((session) => session.sessionId != sessionId)
           .toList();
@@ -852,6 +868,11 @@ class _ResponsiveShellState extends State<ResponsiveShell>
         _insertSessionByRecency(sessions, session);
         _sessions = sessions;
         _recordSessionSnapshot(session, retainUntilObserved: true);
+        _sessionRouting[session.sessionId] = const SessionRoutingInfo(
+          isExternalAgent: false,
+          pinnedLocalEngineId: '',
+          effectiveLocalEngineId: '',
+        );
         _activeSessionId = session.sessionId;
         _destination = ShellDestination.chats;
         _creating = false;
@@ -1158,6 +1179,8 @@ class _ResponsiveShellState extends State<ResponsiveShell>
           initialApiKey: widget.initialApiKey,
           onSaved: widget.onSettingsChanged,
           loadLocalEngine: widget.apiClient.getLocalEngine,
+          loadLocalEnginesConfig: widget.apiClient.getLocalEnginesConfig,
+          onOpenProviders: () => _selectDestination(ShellDestination.providers),
           testConnection: widget.testConnection,
           testConnectionWithTls: widget.testConnectionWithTls,
           pairingApiFactory: widget.pairingApiFactory,
@@ -1633,8 +1656,14 @@ class _ResponsiveShellState extends State<ResponsiveShell>
         );
       case ShellDestination.mcps:
         return McpsPage(apiClient: widget.apiClient);
+      case ShellDestination.providers:
+        return ProvidersPage(apiClient: widget.apiClient);
       case ShellDestination.agents:
-        return AgentsPage(apiClient: widget.apiClient);
+        return AgentsPage(
+          apiClient: widget.apiClient,
+          onOpenProviders: () => _selectDestination(ShellDestination.providers),
+          onOpenMcps: () => _selectDestination(ShellDestination.mcps),
+        );
       case ShellDestination.skills:
         return SkillsPage(apiClient: widget.apiClient);
       case ShellDestination.memory:
@@ -1665,6 +1694,25 @@ class _ResponsiveShellState extends State<ResponsiveShell>
         onNewConversation: _newConversation,
       );
     }
+    final routing = _sessionRouting[sessionId];
+    final hasPinnedLocalEngine =
+        routing != null &&
+        !routing.isExternalAgent &&
+        routing.pinnedLocalEngineId.isNotEmpty;
+    // An explicit local engine pin on this session always keeps this
+    // conversation local, even when Settings uses the global cloud fallback.
+    final effectiveModelProvider =
+        hasPinnedLocalEngine ? localModelProvider : _modelProvider;
+    final String? forwardedLocalEngineId =
+        effectiveModelProvider == localModelProvider &&
+                _preferredLocalEngineId != null &&
+                _preferredLocalEngineId!.isNotEmpty &&
+                routing != null &&
+                !routing.isExternalAgent &&
+                routing.localEngineKnown &&
+                routing.pinnedLocalEngineId.isEmpty
+            ? _preferredLocalEngineId
+            : null;
     return Column(
       children: [
         // The one conversation property that decides whether anything typed
@@ -1675,6 +1723,27 @@ class _ResponsiveShellState extends State<ResponsiveShell>
           key: ValueKey('agent-$sessionId'),
           apiClient: widget.apiClient,
           sessionId: sessionId,
+          globalModelProvider: _modelProvider,
+          preferredLocalEngineId: _preferredLocalEngineId,
+          onRoutingChanged: (info) {
+            if (!mounted) return;
+            if (info == null) {
+              if (_sessionRouting.containsKey(sessionId)) {
+                setState(() => _sessionRouting.remove(sessionId));
+              }
+              return;
+            }
+            final previous = _sessionRouting[sessionId];
+            if (previous != null &&
+                previous.isExternalAgent == info.isExternalAgent &&
+                previous.pinnedLocalEngineId == info.pinnedLocalEngineId &&
+                previous.effectiveLocalEngineId ==
+                    info.effectiveLocalEngineId &&
+                previous.localEngineKnown == info.localEngineKnown) {
+              return;
+            }
+            setState(() => _sessionRouting[sessionId] = info);
+          },
         ),
         Expanded(
           child: ChatScreen(
@@ -1685,7 +1754,8 @@ class _ResponsiveShellState extends State<ResponsiveShell>
             apiClient: widget.apiClient,
             eventSource: _eventSourceForChat(sessionId),
             embedded: true,
-            modelProvider: _modelProvider,
+            modelProvider: effectiveModelProvider,
+            localEngineId: forwardedLocalEngineId,
             onSessionUpdated: (event) => _applySessionUpdated(event),
             onSessionDeleted: _applySessionDeleted,
             onInspectAudit: _openAuditForCorrelation,
@@ -1762,7 +1832,7 @@ class _Sidebar extends StatelessWidget {
   /// Raised with each destination added: every nav row is about 37 logical
   /// pixels of FIXED height, and the thing that overflows first when there is
   /// not enough room is the footer, where Settings lives.
-  static const double _pinnedNavMinHeight = 600;
+  static const double _pinnedNavMinHeight = 640;
 
   static const Set<ShellDestination> _workbenchDestinations = {
     ShellDestination.needsYou,

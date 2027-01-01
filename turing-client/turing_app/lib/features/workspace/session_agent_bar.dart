@@ -1,9 +1,40 @@
+import 'package:grpc/grpc.dart' show GrpcError, StatusCode;
 import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 import '../../models/external_agent.dart';
 import '../../models/memory.dart';
+import '../../models/model_provider.dart';
 import '../../networking/api_client.dart';
+
+/// Current conversation destination summary surfaced by [SessionAgentBar].
+class SessionRoutingInfo {
+  const SessionRoutingInfo({
+    required this.isExternalAgent,
+    required this.pinnedLocalEngineId,
+    required this.effectiveLocalEngineId,
+    this.localEngineKnown = true,
+  });
+
+  final bool isExternalAgent;
+  final String pinnedLocalEngineId;
+  final String effectiveLocalEngineId;
+
+  /// False when reading the session's local engine failed with a transient
+  /// error, meaning the shell must not forward a global preference that could
+  /// override an unread per-session pin.
+  final bool localEngineKnown;
+}
+
+bool _isLocalEngineUnsupported(Object error) {
+  if (error is GrpcError && error.code == StatusCode.unimplemented) return true;
+  if (error is TuringApiException &&
+      (error.code == 'unimplemented' ||
+          error.code == 'local_engine_unsupported')) {
+    return true;
+  }
+  return error is UnimplementedError || error is UnsupportedError;
+}
 
 /// A strip above the conversation naming where its messages go.
 ///
@@ -18,10 +49,26 @@ class SessionAgentBar extends StatefulWidget {
     super.key,
     required this.apiClient,
     required this.sessionId,
+    this.globalModelProvider = localModelProvider,
+    this.preferredLocalEngineId,
+    this.onRoutingChanged,
   });
 
   final TuringApi apiClient;
   final String sessionId;
+
+  /// The user's Settings provider choice (`localModelProvider` or
+  /// `cloudOpenAiCompatibleProvider`), so unpinned sessions accurately report
+  /// whether they stay local or use the global cloud fallback.
+  final String globalModelProvider;
+
+  /// The user's Settings preferred local engine ID (such as `'ds4'`), when
+  /// [globalModelProvider] is [localModelProvider].
+  final String? preferredLocalEngineId;
+
+  /// Called with the latest authoritative routing state, or `null` when a load
+  /// fails so callers drop stale cached state.
+  final ValueChanged<SessionRoutingInfo?>? onRoutingChanged;
 
   @override
   State<SessionAgentBar> createState() => _SessionAgentBarState();
@@ -29,6 +76,8 @@ class SessionAgentBar extends StatefulWidget {
 
 class _SessionAgentBarState extends State<SessionAgentBar> {
   ExternalAgent? _agent;
+  SessionLocalEngine _localEngine = const SessionLocalEngine();
+  bool _localEngineKnown = true;
   bool _loading = true;
   bool _failed = false;
 
@@ -38,17 +87,45 @@ class _SessionAgentBarState extends State<SessionAgentBar> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<(SessionLocalEngine, bool)> _loadLocalEngineSafely() async {
     try {
-      final agent = await widget.apiClient.getSessionAgent(
+      final result = await widget.apiClient.getSessionLocalEngine(
         sessionId: widget.sessionId,
       );
+      return (result, true);
+    } catch (error) {
+      if (_isLocalEngineUnsupported(error)) {
+        return (const SessionLocalEngine(), true);
+      }
+      return (const SessionLocalEngine(), false);
+    }
+  }
+
+  Future<void> _load() async {
+    try {
+      final agentFuture = widget.apiClient.getSessionAgent(
+        sessionId: widget.sessionId,
+      );
+      final localEngineFuture = _loadLocalEngineSafely();
+      final agent = await agentFuture;
+      final (localEngine, localEngineKnown) = await localEngineFuture;
       if (!mounted) return;
       setState(() {
         _agent = agent;
+        _localEngine = localEngine;
+        _localEngineKnown = localEngineKnown;
         _loading = false;
         _failed = false;
       });
+      widget.onRoutingChanged?.call(
+        SessionRoutingInfo(
+          isExternalAgent: agent != null,
+          pinnedLocalEngineId: agent == null ? localEngine.localEngineId : '',
+          effectiveLocalEngineId:
+              agent == null ? localEngine.effectiveLocalEngineId : '',
+          localEngineKnown: agent != null || localEngineKnown,
+        ),
+      );
     } on Exception {
       if (!mounted) return;
       // Never "stays on this machine" — that is the reassuring answer, and
@@ -58,6 +135,7 @@ class _SessionAgentBarState extends State<SessionAgentBar> {
         _loading = false;
         _failed = true;
       });
+      widget.onRoutingChanged?.call(null);
     }
   }
 
@@ -68,7 +146,11 @@ class _SessionAgentBarState extends State<SessionAgentBar> {
       builder: (_) => _DestinationPicker(
         apiClient: widget.apiClient,
         sessionId: widget.sessionId,
-        current: _agent,
+        currentExternalAgent: _agent,
+        currentLocalEngine: _localEngine,
+        currentLocalEngineKnown: _localEngineKnown,
+        globalModelProvider: widget.globalModelProvider,
+        preferredLocalEngineId: widget.preferredLocalEngineId,
       ),
     );
     // Any outcome except an explicit "nothing changed" reloads: dismissing the
@@ -120,13 +202,42 @@ class _SessionAgentBarState extends State<SessionAgentBar> {
     }
     final agent = _agent;
     if (agent == null) {
+      if (!_localEngine.isPinned &&
+          widget.globalModelProvider == cloudOpenAiCompatibleProvider) {
+        return _BarShell(
+          palette: palette,
+          onTap: _openPicker,
+          onMemoryTap: _openMemoryControls,
+          background: palette.warning.withValues(
+            alpha: palette.isDark ? 0.14 : 0.10,
+          ),
+          icon: Icons.cloud_upload_outlined,
+          iconColor: palette.warning,
+          label:
+              'Using OpenAI-compatible fallback — messages leave your machine',
+          labelColor: palette.text,
+          action: 'Change',
+        );
+      }
+      final preferred = widget.preferredLocalEngineId?.trim() ?? '';
+      final String engineLabel;
+      if (_localEngine.isPinned) {
+        engineLabel = _localEngine.effectiveDisplayLabel;
+      } else if (_localEngineKnown && preferred.isNotEmpty) {
+        engineLabel = localEngineDisplayLabel(preferred);
+      } else {
+        engineLabel = _localEngine.effectiveDisplayLabel;
+      }
+      final label = engineLabel.isEmpty
+          ? 'Turing — this conversation stays on your machine'
+          : 'Turing ($engineLabel) — this conversation stays on your machine';
       return _BarShell(
         palette: palette,
         onTap: _openPicker,
         onMemoryTap: _openMemoryControls,
         icon: Icons.computer_outlined,
         iconColor: palette.success,
-        label: 'Turing — this conversation stays on your machine',
+        label: label,
         labelColor: palette.textMuted,
         action: 'Change',
       );
@@ -243,12 +354,20 @@ class _DestinationPicker extends StatefulWidget {
   const _DestinationPicker({
     required this.apiClient,
     required this.sessionId,
-    required this.current,
+    required this.currentExternalAgent,
+    required this.currentLocalEngine,
+    required this.currentLocalEngineKnown,
+    this.globalModelProvider = localModelProvider,
+    this.preferredLocalEngineId,
   });
 
   final TuringApi apiClient;
   final String sessionId;
-  final ExternalAgent? current;
+  final ExternalAgent? currentExternalAgent;
+  final SessionLocalEngine currentLocalEngine;
+  final bool currentLocalEngineKnown;
+  final String globalModelProvider;
+  final String? preferredLocalEngineId;
 
   @override
   State<_DestinationPicker> createState() => _DestinationPickerState();
@@ -256,9 +375,12 @@ class _DestinationPicker extends StatefulWidget {
 
 class _DestinationPickerState extends State<_DestinationPicker> {
   List<ExternalAgent> _agents = const [];
-  String? _selectedId;
+  LocalEnginesConfig _localConfig = const LocalEnginesConfig();
+  String? _selectedExternalId;
+  String _selectedLocalEngineId = '';
+  bool _localEngineKnown = true;
   bool _loading = true;
-  bool _failed = false;
+  bool _externalFailed = false;
   bool _changed = false;
   bool _busy = false;
   String? _error;
@@ -266,47 +388,131 @@ class _DestinationPickerState extends State<_DestinationPicker> {
   @override
   void initState() {
     super.initState();
-    _selectedId = widget.current?.agentId;
+    _selectedExternalId = widget.currentExternalAgent?.agentId;
+    _selectedLocalEngineId = widget.currentExternalAgent == null
+        ? widget.currentLocalEngine.localEngineId
+        : '';
+    _localEngineKnown = widget.currentLocalEngineKnown;
     _load();
   }
 
   Future<void> _load() async {
+    LocalEnginesConfig localConfig = const LocalEnginesConfig();
+    List<ExternalAgent> agents = const [];
+    var externalFailed = false;
+
+    Future<void> loadExternal() async {
+      try {
+        agents = await widget.apiClient.listExternalAgents();
+      } catch (_) {
+        externalFailed = true;
+      }
+    }
+
+    Future<void> loadLocal() async {
+      try {
+        localConfig = await widget.apiClient.getLocalEnginesConfig();
+      } catch (_) {
+        localConfig = const LocalEnginesConfig();
+      }
+    }
+
+    await Future.wait([loadExternal(), loadLocal()]);
+    if (!mounted) return;
+    setState(() {
+      _agents = agents;
+      _localConfig = localConfig;
+      _externalFailed = externalFailed;
+      _loading = false;
+    });
+  }
+
+  Future<void> _selectDefaultLocal() async {
+    if (_busy) return;
+    if (_selectedExternalId == null &&
+        _selectedLocalEngineId.isEmpty &&
+        _localEngineKnown) {
+      return;
+    }
+    setState(() => _busy = true);
     try {
-      final agents = await widget.apiClient.listExternalAgents();
+      if (_selectedExternalId != null) {
+        final result = await widget.apiClient.clearSessionAgent(
+          sessionId: widget.sessionId,
+        );
+        if (!mounted) return;
+        setState(() {
+          _selectedExternalId = result?.agentId;
+          _selectedLocalEngineId = '';
+          _localEngineKnown = true;
+          _changed = true;
+          _error = null;
+        });
+      } else {
+        final result = await widget.apiClient.clearSessionLocalEngine(
+          sessionId: widget.sessionId,
+        );
+        if (!mounted) return;
+        setState(() {
+          _selectedExternalId = null;
+          _selectedLocalEngineId = result.localEngineId;
+          _localEngineKnown = true;
+          _changed = true;
+          _error = null;
+        });
+      }
+    } on Exception catch (error) {
       if (!mounted) return;
-      setState(() {
-        _agents = agents;
-        _loading = false;
-      });
-    } on Exception {
-      if (!mounted) return;
-      // Distinguished from an empty list: telling someone they have configured
-      // no agents when the read failed sends them to configure one they
-      // already have.
-      setState(() {
-        _loading = false;
-        _failed = true;
-      });
+      setState(() => _error = 'Could not change that: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _select(String? agentId) async {
-    if (_busy || agentId == _selectedId) return;
+  Future<void> _selectLocalEngine(String engineId) async {
+    if (_busy) return;
+    if (_selectedExternalId == null &&
+        _localEngineKnown &&
+        _selectedLocalEngineId == engineId) {
+      return;
+    }
     setState(() => _busy = true);
     try {
-      final result = agentId == null
-          ? await widget.apiClient.clearSessionAgent(
-              sessionId: widget.sessionId,
-            )
-          : await widget.apiClient.setSessionAgent(
-              sessionId: widget.sessionId,
-              agentId: agentId,
-            );
+      final result = await widget.apiClient.setSessionLocalEngine(
+        sessionId: widget.sessionId,
+        localEngineId: engineId,
+      );
       if (!mounted) return;
       setState(() {
-        // The server returns the destination it now believes in, so the
-        // selection follows that rather than what this sheet assumed.
-        _selectedId = result?.agentId;
+        _selectedExternalId = null;
+        _selectedLocalEngineId = result.localEngineId.isNotEmpty
+            ? result.localEngineId
+            : engineId;
+        _localEngineKnown = true;
+        _changed = true;
+        _error = null;
+      });
+    } on Exception catch (error) {
+      if (!mounted) return;
+      setState(() => _error = 'Could not change that: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _selectExternalAgent(String agentId) async {
+    if (_busy || agentId == _selectedExternalId) return;
+    setState(() => _busy = true);
+    try {
+      final result = await widget.apiClient.setSessionAgent(
+        sessionId: widget.sessionId,
+        agentId: agentId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _selectedExternalId = result?.agentId;
+        _selectedLocalEngineId = '';
+        _localEngineKnown = true;
         _changed = true;
         _error = null;
       });
@@ -321,13 +527,41 @@ class _DestinationPickerState extends State<_DestinationPicker> {
     }
   }
 
+  String _defaultLocalSubtitle() {
+    if (widget.globalModelProvider == cloudOpenAiCompatibleProvider) {
+      return 'Follows your Settings default (OpenAI-compatible cloud fallback). '
+          'Pin a specific local engine below to keep this chat on your machine.';
+    }
+    final preferredId = widget.preferredLocalEngineId?.trim() ?? '';
+    if (preferredId.isNotEmpty) {
+      final matched = _localConfig.engineById(preferredId);
+      final label = matched?.effectiveLabel ?? localEngineDisplayLabel(preferredId);
+      final model = matched != null && matched.model.isNotEmpty
+          ? ' · ${matched.model}'
+          : '';
+      return 'Settings default ($label$model). Nothing leaves your computer.';
+    }
+    final defaultEngine = _localConfig.defaultEngine;
+    if (defaultEngine != null && defaultEngine.available) {
+      return 'Host default (${defaultEngine.effectiveLabel}'
+          '${defaultEngine.model.isNotEmpty ? ' · ${defaultEngine.model}' : ''}'
+          '). Nothing leaves your computer.';
+    }
+    return 'The default. Nothing leaves your computer.';
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
+    final localEngines = LocalEnginesConfig.withFirstClassEngines(
+      _localConfig.engines,
+    );
+    final defaultSubtitle = _defaultLocalSubtitle();
+
     return SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.7,
+          maxHeight: MediaQuery.of(context).size.height * 0.75,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -368,7 +602,8 @@ class _DestinationPickerState extends State<_DestinationPicker> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
                       child: Text(
-                        'Choosing an agent below sends every message in this '
+                        'Local engines keep messages on this machine. Choosing '
+                        'a cloud model provider sends every message in this '
                         'conversation, and the results of any tool it runs, '
                         'to that company. Enabled skill metadata and any '
                         'skill text the agent loads are sent too. Material '
@@ -381,18 +616,60 @@ class _DestinationPickerState extends State<_DestinationPicker> {
                         ),
                       ),
                     ),
-                    _DestinationTile(
-                      selected: _selectedId == null,
-                      onTap: () => _select(null),
-                      title: 'Turing, on this machine',
-                      subtitle: 'The default. Nothing leaves your computer.',
+                    _PickerGroupHeader(
+                      icon: Icons.computer_outlined,
+                      color: palette.success,
+                      label: 'LOCAL · STAYS ON THIS MACHINE',
                     ),
-                    if (_failed)
+                    _DestinationTile(
+                      key: const Key('destination-local-default'),
+                      selected:
+                          _selectedExternalId == null &&
+                          _localEngineKnown &&
+                          _selectedLocalEngineId.isEmpty,
+                      onTap: _selectDefaultLocal,
+                      title: 'Turing, on this machine',
+                      subtitle: defaultSubtitle,
+                    ),
+                    for (final engine in localEngines)
+                      if (engine.available)
+                        _DestinationTile(
+                          key: Key('destination-local-${engine.engineId}'),
+                          selected:
+                              _selectedExternalId == null &&
+                              _localEngineKnown &&
+                              _selectedLocalEngineId == engine.engineId,
+                          onTap: () => _selectLocalEngine(engine.engineId),
+                          title: engine.effectiveLabel,
+                          subtitle: engine.model.isNotEmpty
+                              ? 'Stays on this machine · ${engine.model}'
+                                    '${_localConfig.isDefaultEngine(engine) ? ' · host default' : ''}'
+                              : 'Stays on this machine'
+                                    '${_localConfig.isDefaultEngine(engine) ? ' · host default' : ''}',
+                        )
+                      else
+                        _DestinationTile(
+                          key: Key('destination-local-${engine.engineId}'),
+                          selected: false,
+                          enabled: false,
+                          onTap: null,
+                          title: engine.effectiveLabel,
+                          subtitle:
+                              'Not available on host — see Providers for setup',
+                        ),
+                    const SizedBox(height: 6),
+                    _PickerGroupHeader(
+                      icon: Icons.cloud_outlined,
+                      color: palette.warning,
+                      label: 'CLOUD MODEL PROVIDERS · MESSAGES LEAVE YOUR MACHINE',
+                    ),
+                    if (_externalFailed)
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
                         child: Text(
-                          'Could not load your agents. The backend may not be '
-                          'running, so anything you added is not listed here.',
+                          'Could not load your cloud model providers. The '
+                          'backend may not be running, so anything you added '
+                          'is not listed here.',
                           style: TextStyle(
                             fontSize: 13.5,
                             height: 1.55,
@@ -402,10 +679,10 @@ class _DestinationPickerState extends State<_DestinationPicker> {
                       )
                     else if (_agents.isEmpty)
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
                         child: Text(
-                          'You have not added any other agents. The Agents '
-                          'section in the sidebar is where they live.',
+                          'You have not added any cloud model providers. The '
+                          'Providers section in the sidebar is where they live.',
                           style: TextStyle(
                             fontSize: 13.5,
                             height: 1.55,
@@ -416,8 +693,8 @@ class _DestinationPickerState extends State<_DestinationPicker> {
                     else
                       for (final agent in _agents)
                         _DestinationTile(
-                          selected: _selectedId == agent.agentId,
-                          onTap: () => _select(agent.agentId),
+                          selected: _selectedExternalId == agent.agentId,
+                          onTap: () => _selectExternalAgent(agent.agentId),
                           title: agent.displayName,
                           subtitle: agent.credentialAvailable
                               ? 'Leaves your machine · ${agent.model} · '
@@ -426,6 +703,9 @@ class _DestinationPickerState extends State<_DestinationPicker> {
                                     '"${agent.credentialRef}" — this will '
                                     'fail until one is configured',
                         ),
+                    // Wave 3A extension point: add a third labeled group here
+                    // for Cloud Agent Providers (Harnesses: Claude, Codex,
+                    // Copilot, Antigravity, ACP).
                   ],
                 ),
               ),
@@ -454,32 +734,78 @@ class _DestinationPickerState extends State<_DestinationPicker> {
   }
 }
 
+class _PickerGroupHeader extends StatelessWidget {
+  const _PickerGroupHeader({
+    required this.icon,
+    required this.color,
+    required this.label,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 2),
+      child: Row(
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+                color: color,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// One choice in the destination sheet.
 ///
-/// A [ListTile] rather than a radio: the two options differ in more than which
-/// one is ticked — one keeps the conversation here and the other does not — so
-/// each row carries a sentence, and the tick is only the reminder of which was
-/// chosen.
+/// A [ListTile] rather than a radio: the options differ in more than which one
+/// is ticked — local engines keep the conversation here and cloud providers do
+/// not — so each row carries a sentence, and the tick is only the reminder of
+/// which was chosen.
 class _DestinationTile extends StatelessWidget {
   const _DestinationTile({
+    super.key,
     required this.selected,
     required this.onTap,
     required this.title,
     required this.subtitle,
+    this.enabled = true,
   });
 
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final String title;
   final String subtitle;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      onTap: onTap,
+      enabled: enabled,
+      onTap: enabled ? onTap : null,
       selected: selected,
       leading: Icon(
-        selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+        !enabled
+            ? Icons.block_outlined
+            : (selected
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked),
         size: 20,
       ),
       title: Text(title),

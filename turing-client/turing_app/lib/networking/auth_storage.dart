@@ -19,6 +19,13 @@ abstract class ClientAuthStorage {
   Future<String?> readModelProvider();
 
   Future<void> saveModelProvider(String provider);
+
+  /// Optional preferred local engine ID (such as `'ds4'`, `'ollama'`, or
+  /// `'openai'`) when using the local provider, or `null` to inherit the
+  /// host's default local engine.
+  Future<String?> readLocalEngineId() async => null;
+
+  Future<void> saveLocalEngineId(String? engineId) async {}
 }
 
 /// Opt-in persistence for the owner's dark/light theme preference so existing
@@ -89,6 +96,7 @@ class AuthStorage
   static const _backendUrlKey = 'turing_backend_url';
   static const _apiKeyKey = 'turing_api_key';
   static const _modelProviderKey = 'turing_model_provider';
+  static const _localEngineIdKey = 'turing_local_engine_id';
   static const _themeModeKey = 'turing_theme_mode';
   static const _tlsCaPemKey = 'turing_tls_ca_pem';
   static const _tlsCertFingerprintKey = 'turing_tls_cert_fingerprint';
@@ -110,6 +118,23 @@ class AuthStorage
   @override
   Future<void> saveModelProvider(String provider) =>
       _storage.write(key: _modelProviderKey, value: provider.trim());
+
+  @override
+  Future<String?> readLocalEngineId() async {
+    final raw = await _storage.read(key: _localEngineIdKey);
+    if (raw == null || raw.trim().isEmpty) return null;
+    return raw.trim();
+  }
+
+  @override
+  Future<void> saveLocalEngineId(String? engineId) async {
+    final trimmed = engineId?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      await _storage.delete(key: _localEngineIdKey);
+      return;
+    }
+    await _storage.write(key: _localEngineIdKey, value: trimmed);
+  }
 
   @override
   Future<String?> readThemeMode() => _storage.read(key: _themeModeKey);
