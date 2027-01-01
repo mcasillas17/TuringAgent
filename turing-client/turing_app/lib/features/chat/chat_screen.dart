@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
@@ -28,6 +29,9 @@ import '../../networking/device_auth_controller.dart';
 import '../../networking/event_source.dart';
 import '../../utils/content_presence.dart';
 import '../approvals/approval_card.dart';
+import '../voice/audio_playback_controller.dart';
+import '../voice/voice_capture_controller.dart';
+import '../voice/voice_composer_controls.dart';
 import 'approval_outcome_row.dart';
 import 'attachment_widgets.dart';
 import 'delegation_card.dart';
@@ -73,6 +77,8 @@ class ChatScreen extends StatefulWidget {
     this.onPickAttachment,
     this.onCaptureAudio,
     this.onPlayAudio,
+    this.voiceCaptureController,
+    this.audioPlaybackController,
     this.onInspectAudit,
   });
 
@@ -113,6 +119,16 @@ class ChatScreen extends StatefulWidget {
   /// Optional override for playing synthesized local TTS audio bytes.
   final Future<void> Function(Uint8List audioBytes, String mimeType)?
   onPlayAudio;
+
+  /// Optional injectable controller for live push-to-talk / tap-to-record
+  /// microphone capture (MOD-003 / MOB-001). When omitted, [ChatScreen] owns
+  /// a default [VoiceCaptureController] backed by [PlatformMicrophoneRecorder].
+  final VoiceCaptureController? voiceCaptureController;
+
+  /// Optional injectable controller for local TTS audio synthesis and playback.
+  /// When omitted, [ChatScreen] owns an [AudioPlaybackController] backed by
+  /// [SystemAudioPlayer].
+  final AudioPlaybackController? audioPlaybackController;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -298,10 +314,13 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   bool _voiceBusy = false;
   String? _voiceBannerMessage;
   String? _transcribingAttachmentId;
-  String? _speakingMessageId;
   int _voiceGeneration = 0;
+  bool _voiceHoldActive = false;
   VoiceCancelToken? _activeVoiceCancelToken;
-  Process? _activeAudioProcess;
+  late final VoiceCaptureController _voiceCaptureController;
+  late final bool _ownsVoiceCaptureController;
+  late final AudioPlaybackController _audioPlaybackController;
+  late final bool _ownsAudioPlaybackController;
 
   /// True while startup is still IN PROGRESS — not yet ready, but also not
   /// yet known to have failed. The composer stays disabled, with a spinner
@@ -394,14 +413,40 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _ownsVoiceCaptureController = widget.voiceCaptureController == null;
+    _voiceCaptureController =
+        widget.voiceCaptureController ?? VoiceCaptureController();
+    _voiceCaptureController.addListener(_onVoiceControllerChanged);
+    _voiceCaptureController.onAutoCapReached ??= _handleAutoCappedClip;
+    _ownsAudioPlaybackController = widget.audioPlaybackController == null;
+    _audioPlaybackController =
+        widget.audioPlaybackController ??
+        AudioPlaybackController(
+          player: SystemAudioPlayer(onPlayOverride: widget.onPlayAudio),
+        );
+    _audioPlaybackController.addListener(_onVoiceControllerChanged);
     _controller.addListener(_discardRetryForEditedText);
     _scrollController.addListener(_updateLoadEarlierVisibility);
     unawaited(_start());
   }
 
+  void _onVoiceControllerChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) return;
+    if (state != AppLifecycleState.resumed) {
+      // Never leave the microphone open when the app is backgrounded or loses focus.
+      _voiceHoldActive = false;
+      if (_voiceCaptureController.isRecording ||
+          _voiceCaptureController.isRequestingPermission) {
+        unawaited(_voiceCaptureController.cancel());
+      }
+      return;
+    }
     if (!mounted || _initializing || _sessionDeleted) return;
     unawaited(_handleAppResumed());
   }
@@ -3052,9 +3097,21 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                         _voiceCapabilities.ttsAvailable
                                     ? () => _speakAssistantMessage(entry)
                                     : null,
-                                isSpeakingMessage:
+                                isSynthesizingMessage:
                                     entry is _MessageEntry &&
-                                    _speakingMessageId == entry.messageId,
+                                    _audioPlaybackController
+                                        .isSynthesizingMessage(entry.messageId),
+                                isPlayingMessage:
+                                    entry is _MessageEntry &&
+                                    _audioPlaybackController.isPlayingMessage(
+                                      entry.messageId,
+                                    ),
+                                playbackElapsed:
+                                    entry is _MessageEntry &&
+                                        _audioPlaybackController
+                                            .isPlayingMessage(entry.messageId)
+                                    ? _audioPlaybackController.elapsed
+                                    : Duration.zero,
                               ),
                             if (helpers.isNotEmpty)
                               ContinuationChip(
@@ -3180,12 +3237,27 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (_voiceBusy || _voiceBannerMessage != null)
+                    VoiceCaptureBar(
+                      controller: _voiceCaptureController,
+                      onCancel: () => unawaited(_cancelRecordingOnly()),
+                      onStopAndTranscribe: () =>
+                          unawaited(_stopRecordingAndTranscribe()),
+                      onImportAudioFile:
+                          _voiceCapabilities.sttAvailable &&
+                              _supportsAudioFileImport
+                          ? () => unawaited(_pickAndTranscribeAudioFile())
+                          : null,
+                      onDismissFeedback: () =>
+                          _voiceCaptureController.clearFeedback(),
+                    ),
+                    if (_shouldShowVoiceActivityBanner)
                       VoiceActivityBanner(
-                        label: _voiceBannerMessage ?? 'Local voice active...',
-                        busy: _voiceBusy,
-                        onCancel: _voiceBusy ? _cancelVoiceOperation : null,
-                        onDismiss: _voiceBusy
+                        label: _activeVoiceBannerLabel(context),
+                        busy: _anyVoiceOperationBusy,
+                        onCancel: _anyVoiceOperationBusy
+                            ? _cancelVoiceOperation
+                            : null,
+                        onDismiss: _anyVoiceOperationBusy
                             ? null
                             : () => setState(() => _voiceBannerMessage = null),
                       ),
@@ -3241,53 +3313,16 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        Semantics(
-                          button: true,
-                          label: _voiceBusy
-                              ? 'Stop local voice'
-                              : _voiceCapabilities.sttAvailable
-                              ? 'Local voice input'
-                              : 'Local voice not configured',
-                          child: Material(
-                            color: _voiceBusy
-                                ? palette.cyan.withValues(alpha: 0.16)
-                                : palette.surface,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              side: BorderSide(
-                                color: _voiceBusy
-                                    ? palette.cyan
-                                    : palette.border,
-                                width: 1.25,
-                              ),
-                            ),
-                            child: InkWell(
-                              key: const Key('chat-voice-button'),
-                              borderRadius: BorderRadius.circular(10),
-                              onTap: _composerDisabled
-                                  ? null
-                                  : _handleVoiceButton,
-                              child: SizedBox(
-                                width: 40,
-                                height: 44,
-                                child: Center(
-                                  child: Icon(
-                                    _voiceBusy
-                                        ? Icons.stop_circle_outlined
-                                        : _voiceCapabilities.sttAvailable
-                                        ? Icons.mic_none_outlined
-                                        : Icons.mic_off_outlined,
-                                    size: 18,
-                                    color: _voiceBusy
-                                        ? palette.cyan
-                                        : _voiceCapabilities.sttAvailable
-                                        ? palette.text
-                                        : palette.textMuted,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
+                        VoiceRecordButton(
+                          sttAvailable: _voiceCapabilities.sttAvailable,
+                          isRecording: _voiceCaptureController.isRecording,
+                          isBusy: _anyVoiceOperationBusy,
+                          disabled: _composerDisabled,
+                          onTap: () => unawaited(_handleVoiceButton()),
+                          onHoldStart: () => unawaited(_handleVoiceHoldStart()),
+                          onHoldEnd: () => unawaited(_handleVoiceHoldEnd()),
+                          onHoldCancel: () =>
+                              unawaited(_handleVoiceHoldCancel()),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -3886,90 +3921,108 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     }
   }
 
+  bool get _anyVoiceOperationBusy =>
+      _voiceBusy ||
+      _voiceCaptureController.isTranscribing ||
+      _audioPlaybackController.isBusy;
+
+  bool get _shouldShowVoiceActivityBanner {
+    final captureShowsOwnBar =
+        _voiceCaptureController.phase != VoiceCapturePhase.idle &&
+        _voiceCaptureController.phase != VoiceCapturePhase.transcribing;
+    if (captureShowsOwnBar) return false;
+    return _anyVoiceOperationBusy || _voiceBannerMessage != null;
+  }
+
+  String _activeVoiceBannerLabel(BuildContext context) {
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    if (_audioPlaybackController.isSynthesizing) {
+      return l10n?.voiceSynthesizingLabel ?? 'Synthesizing speech locally…';
+    }
+    if (_audioPlaybackController.isPlaying) {
+      final elapsed = formatVoiceDuration(_audioPlaybackController.elapsed);
+      return l10n?.voicePlayingElapsedLabel(elapsed) ??
+          'Playing local speech ($elapsed)';
+    }
+    if (_voiceCaptureController.isTranscribing) {
+      return l10n?.voiceTranscribingLabel ?? 'Transcribing audio locally…';
+    }
+    return _voiceBannerMessage ??
+        (l10n?.voiceTranscribingLabel ?? 'Local voice active…');
+  }
+
+  bool get _supportsAudioFileImport =>
+      widget.onCaptureAudio != null ||
+      (!kIsWeb && (Platform.isMacOS || Platform.isLinux));
+
   VoiceCancelToken _beginVoiceToken() {
-    _activeVoiceCancelToken?.cancel();
-    _stopDesktopAudioProcess();
+    _stopActiveVoiceBeforeStarting();
     final token = VoiceCancelToken();
     _activeVoiceCancelToken = token;
     return token;
   }
 
-  void _stopDesktopAudioProcess() {
-    final proc = _activeAudioProcess;
-    _activeAudioProcess = null;
-    if (proc != null) {
-      try {
-        proc.kill();
-      } on Object {
-        // Process may already have exited.
-      }
+  /// Stops any prior recording, transcription, or playback and resets shared
+  /// composer busy flags so one voice action can never strand another's
+  /// spinner or leave a microphone/RPC running orphaned.
+  void _stopActiveVoiceBeforeStarting({bool stopPlayback = true}) {
+    _activeVoiceCancelToken?.cancel();
+    _activeVoiceCancelToken = null;
+    if (_voiceCaptureController.isBusy) {
+      unawaited(_voiceCaptureController.cancel());
     }
+    if (stopPlayback && _audioPlaybackController.isBusy) {
+      unawaited(_audioPlaybackController.stop());
+    }
+    _voiceBusy = false;
+    _transcribingAttachmentId = null;
   }
 
-  Future<bool> _playDesktopAudio(
-    Uint8List bytes,
-    String mimeType,
-    VoiceCancelToken token,
-  ) async {
-    if (bytes.isEmpty || token.isCancelled) return false;
-    final List<String> player;
-    if (Platform.isMacOS) {
-      player = const ['afplay'];
-    } else if (Platform.isLinux) {
-      player = mimeType == 'audio/wav'
-          ? const ['aplay', '-q']
-          : const ['paplay'];
+  void _insertTranscriptForReview(
+    String transcript, {
+    required int durationMs,
+    VoiceCaptureCapReason? capReason,
+  }) {
+    final l10n = mounted
+        ? Localizations.of<AppLocalizations>(context, AppLocalizations)
+        : null;
+    final trimmed = transcript.trim();
+    if (trimmed.isNotEmpty) {
+      final existing = _controller.text.trim();
+      _controller.text = existing.isEmpty ? trimmed : '$existing $trimmed';
+      _controller.selection = TextSelection.collapsed(
+        offset: _controller.text.length,
+      );
+      _composerFocusNode.requestFocus();
+      if (capReason != null) {
+        final reasonText = switch (capReason) {
+          VoiceCaptureCapReason.maxDuration =>
+            l10n?.voiceCapReasonDuration ?? 'maximum duration',
+          VoiceCaptureCapReason.maxBytes =>
+            l10n?.voiceCapReasonSize ?? '2 MB audio size',
+        };
+        _voiceBannerMessage =
+            l10n?.voiceTranscribedCappedReviewBanner(reasonText, durationMs) ??
+            'Recording reached the $reasonText limit. Transcribed locally ($durationMs ms) — review before sending.';
+      } else {
+        _voiceBannerMessage =
+            l10n?.voiceTranscribedReviewBanner(durationMs) ??
+            'Transcribed locally ($durationMs ms) — review before sending.';
+      }
     } else {
-      return false;
-    }
-    final ext = switch (mimeType) {
-      'audio/mpeg' => 'mp3',
-      'audio/ogg' => 'ogg',
-      'audio/mp4' => 'm4a',
-      _ => 'wav',
-    };
-    Directory? tmpDir;
-    try {
-      tmpDir = await Directory.systemTemp.createTemp('turing_tts_');
-      final tmpFile = File('${tmpDir.path}${Platform.pathSeparator}speech.$ext');
-      await tmpFile.writeAsBytes(bytes, flush: true);
-      if (token.isCancelled) return false;
-      final process = await Process.start(player.first, [
-        ...player.skip(1),
-        tmpFile.path,
-      ]);
-      _activeAudioProcess = process;
-      token.onCancel(() {
-        try {
-          process.kill();
-        } on Object {
-          // Already exited.
-        }
-      });
-      final exitCode = await process.exitCode;
-      if (identical(_activeAudioProcess, process)) {
-        _activeAudioProcess = null;
-      }
-      return exitCode == 0 && !token.isCancelled;
-    } on Object {
-      return false;
-    } finally {
-      if (tmpDir != null) {
-        try {
-          await tmpDir.delete(recursive: true);
-        } on Object {
-          // Best-effort temp cleanup.
-        }
-      }
+      _voiceBannerMessage =
+          l10n?.voiceNoSpeechDetected ?? 'No speech detected in audio clip.';
     }
   }
 
   Future<void> _transcribeStagedAttachment(Attachment att) async {
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
     if (!_voiceCapabilities.sttAvailable) {
       setState(() {
         _voiceBannerMessage = _voiceCapabilities.statusDetail.isNotEmpty
             ? _voiceCapabilities.statusDetail
-            : 'Local voice is not configured.';
+            : (l10n?.voiceNotConfiguredDetail ??
+                  'Local voice is not configured.');
       });
       return;
     }
@@ -3978,7 +4031,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     setState(() {
       _voiceBusy = true;
       _transcribingAttachmentId = att.attachmentId;
-      _voiceBannerMessage = 'Transcribing ${att.displayName} locally...';
+      _voiceBannerMessage =
+          l10n?.voiceTranscribingAttachmentLabel(att.displayName) ??
+          'Transcribing ${att.displayName} locally…';
     });
     try {
       final result = await widget.apiClient.transcribeAudio(
@@ -3998,46 +4053,175 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             _stagedAttachments[idx] = result.attachment!;
           }
         }
-        if (result.transcript.trim().isNotEmpty) {
-          final existing = _controller.text.trim();
-          _controller.text = existing.isEmpty
-              ? result.transcript.trim()
-              : '$existing ${result.transcript.trim()}';
-          _voiceBannerMessage = 'Transcribed locally (${result.durationMs} ms)';
-        } else {
-          _voiceBannerMessage = 'No speech detected in audio clip.';
-        }
+        _insertTranscriptForReview(
+          result.transcript,
+          durationMs: result.durationMs,
+        );
       });
     } on Exception catch (error) {
       if (!mounted || generation != _voiceGeneration) return;
       setState(() {
         _voiceBusy = false;
         _transcribingAttachmentId = null;
-        _voiceBannerMessage = 'Local transcription failed: $error';
+        _voiceBannerMessage =
+            l10n?.voiceTranscriptionFailed('$error') ??
+            'Local transcription failed: $error';
       });
     }
   }
 
   Future<void> _handleVoiceButton() async {
-    if (_voiceBusy) {
+    if (_voiceCaptureController.isRecording) {
+      await _stopRecordingAndTranscribe();
+      return;
+    }
+    if (_anyVoiceOperationBusy) {
       _cancelVoiceOperation();
       return;
     }
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
     if (!_voiceCapabilities.sttAvailable) {
       setState(() {
         _voiceBannerMessage = _voiceCapabilities.statusDetail.isNotEmpty
             ? _voiceCapabilities.statusDetail
-            : 'Local voice is not configured.';
+            : (l10n?.voiceNotConfiguredDetail ??
+                  'Local voice is not configured.');
       });
       return;
     }
+    // Preserve direct audio-capture callback compatibility when callers inject
+    // `onCaptureAudio` without a live `VoiceCaptureController`.
+    if (widget.onCaptureAudio != null &&
+        widget.voiceCaptureController == null) {
+      await _pickAndTranscribeAudioFile();
+      return;
+    }
+    await _startLiveRecording();
+  }
+
+  Future<void> _handleVoiceHoldStart() async {
+    if (_anyVoiceOperationBusy || _voiceCaptureController.isRecording) return;
+    if (!_voiceCapabilities.sttAvailable) return;
+    if (widget.onCaptureAudio != null &&
+        widget.voiceCaptureController == null) {
+      return;
+    }
+    _voiceHoldActive = true;
+    final started = await _startLiveRecording();
+    // If the user released or cancelled the hold gesture while permission
+    // checks or recorder startup were still in flight, close the mic immediately
+    // so recording can never continue unattended.
+    if (!_voiceHoldActive || !mounted) {
+      if (started || _voiceCaptureController.isRecording) {
+        await _voiceCaptureController.cancel();
+      }
+    }
+  }
+
+  Future<void> _handleVoiceHoldEnd() async {
+    _voiceHoldActive = false;
+    if (_voiceCaptureController.isRequestingPermission) {
+      await _voiceCaptureController.cancel();
+      return;
+    }
+    if (_voiceCaptureController.isRecording) {
+      await _stopRecordingAndTranscribe();
+    }
+  }
+
+  Future<void> _handleVoiceHoldCancel() async {
+    _voiceHoldActive = false;
+    if (_voiceCaptureController.isRecording ||
+        _voiceCaptureController.isRequestingPermission) {
+      await _voiceCaptureController.cancel();
+    }
+  }
+
+  Future<bool> _startLiveRecording() async {
+    _stopActiveVoiceBeforeStarting();
+    if (!mounted) return false;
+    setState(() => _voiceBannerMessage = null);
+    return _voiceCaptureController.startRecording();
+  }
+
+  Future<void> _cancelRecordingOnly() async {
+    _voiceHoldActive = false;
+    await _voiceCaptureController.cancel();
+    if (!mounted) return;
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    setState(() {
+      _voiceBannerMessage =
+          l10n?.voiceOperationStopped ?? 'Voice operation stopped.';
+    });
+  }
+
+  Future<void> _stopRecordingAndTranscribe() async {
+    final clip = await _voiceCaptureController.stopRecording();
+    if (clip == null || !mounted) return;
+    await _transcribeCapturedClip(clip);
+  }
+
+  void _handleAutoCappedClip(RecordedAudioClip clip) {
+    if (!mounted) return;
+    unawaited(_transcribeCapturedClip(clip));
+  }
+
+  Future<void> _transcribeCapturedClip(RecordedAudioClip clip) async {
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    _stopActiveVoiceBeforeStarting();
+    final generation = ++_voiceGeneration;
+    setState(() {
+      _voiceBannerMessage =
+          l10n?.voiceTranscribingLabel ?? 'Transcribing audio locally…';
+    });
+    try {
+      final result = await _voiceCaptureController.transcribeClip(
+        clip: clip,
+        transcribe: (captured, token) {
+          _activeVoiceCancelToken = token;
+          return widget.apiClient.transcribeAudio(
+            sessionId: widget.sessionId,
+            displayName: captured.displayName,
+            declaredMimeType: captured.mimeType,
+            audioContent: captured.bytes,
+            stageAttachment: true,
+            retention: AttachmentRetention.ephemeral,
+            cancelToken: token,
+          );
+        },
+      );
+      if (!mounted || generation != _voiceGeneration || result == null) return;
+      setState(() {
+        if (result.attachment != null) {
+          _stagedAttachments.add(result.attachment!);
+        }
+        _insertTranscriptForReview(
+          result.transcript,
+          durationMs: result.durationMs,
+          capReason: clip.capReason,
+        );
+      });
+    } on Exception catch (error) {
+      if (!mounted || generation != _voiceGeneration) return;
+      setState(() {
+        _voiceBannerMessage =
+            l10n?.voiceTranscriptionFailed('$error') ??
+            'Local transcription failed: $error';
+      });
+    }
+  }
+
+  Future<void> _pickAndTranscribeAudioFile() async {
+    _voiceCaptureController.clearFeedback();
     final picked = await _pickDesktopAttachment(audioOnly: true);
     if (picked == null || !mounted) return;
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
     final generation = ++_voiceGeneration;
     final cancelToken = _beginVoiceToken();
     setState(() {
       _voiceBusy = true;
-      _voiceBannerMessage = 'Transcribing audio locally...';
+      _voiceBannerMessage =
+          l10n?.voiceTranscribingLabel ?? 'Transcribing audio locally…';
     });
     try {
       final result = await widget.apiClient.transcribeAudio(
@@ -4055,89 +4239,80 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         if (result.attachment != null) {
           _stagedAttachments.add(result.attachment!);
         }
-        if (result.transcript.trim().isNotEmpty) {
-          final existing = _controller.text.trim();
-          _controller.text = existing.isEmpty
-              ? result.transcript.trim()
-              : '$existing ${result.transcript.trim()}';
-          _voiceBannerMessage = 'Transcribed locally (${result.durationMs} ms)';
-        } else {
-          _voiceBannerMessage = 'No speech detected.';
-        }
+        _insertTranscriptForReview(
+          result.transcript,
+          durationMs: result.durationMs,
+        );
       });
     } on Exception catch (error) {
       if (!mounted || generation != _voiceGeneration) return;
       setState(() {
         _voiceBusy = false;
-        _voiceBannerMessage = 'Local transcription failed: $error';
+        _voiceBannerMessage =
+            l10n?.voiceTranscriptionFailed('$error') ??
+            'Local transcription failed: $error';
       });
     }
   }
 
   Future<void> _speakAssistantMessage(_MessageEntry entry) async {
-    if (_speakingMessageId == entry.messageId && _voiceBusy) {
-      _cancelVoiceOperation();
-      return;
-    }
     if (!_voiceCapabilities.ttsAvailable) return;
     final text = entry.content.value.trim();
     if (text.isEmpty) return;
-    final generation = ++_voiceGeneration;
-    final cancelToken = _beginVoiceToken();
-    setState(() {
-      _voiceBusy = true;
-      _speakingMessageId = entry.messageId;
-      _voiceBannerMessage = 'Synthesizing speech locally...';
-    });
-    try {
-      final result = await widget.apiClient.synthesizeSpeech(
-        sessionId: widget.sessionId,
-        text: text,
-        cancelToken: cancelToken,
-      );
-      if (!mounted || generation != _voiceGeneration) return;
-      var played = false;
-      if (widget.onPlayAudio != null) {
-        setState(() => _voiceBannerMessage = 'Playing local speech...');
-        await widget.onPlayAudio!(result.audioBytes, result.mimeType);
-        played = !cancelToken.isCancelled;
-      } else {
-        setState(() => _voiceBannerMessage = 'Playing local speech...');
-        played = await _playDesktopAudio(
-          result.audioBytes,
-          result.mimeType,
-          cancelToken,
-        );
-      }
-      if (!mounted || generation != _voiceGeneration) return;
-      setState(() {
-        _voiceBusy = false;
-        _speakingMessageId = null;
-        final sizeLabel = formatAttachmentBytes(result.audioBytes.length);
-        _voiceBannerMessage = played
-            ? 'Speech played locally ($sizeLabel)'
-            : 'Speech synthesized locally ($sizeLabel; local playback unavailable)';
-      });
-    } on Exception catch (error) {
-      if (!mounted || generation != _voiceGeneration) return;
-      setState(() {
-        _voiceBusy = false;
-        _speakingMessageId = null;
-        _voiceBannerMessage = 'Local speech failed: $error';
-      });
+    // Tapping the currently speaking message stops playback; otherwise cancel
+    // any in-flight recording or transcription cleanly before starting speech.
+    if (!_audioPlaybackController.isActiveForMessage(entry.messageId)) {
+      _voiceHoldActive = false;
+      _stopActiveVoiceBeforeStarting(stopPlayback: false);
     }
+    final generation = ++_voiceGeneration;
+    final outcome = await _audioPlaybackController.speakMessage(
+      messageId: entry.messageId,
+      synthesize: (token) {
+        _activeVoiceCancelToken = token;
+        return widget.apiClient.synthesizeSpeech(
+          sessionId: widget.sessionId,
+          text: text,
+          cancelToken: token,
+        );
+      },
+    );
+    if (!mounted || generation != _voiceGeneration) return;
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final sizeLabel = formatAttachmentBytes(
+      _audioPlaybackController.lastAudioBytes,
+    );
+    setState(() {
+      switch (outcome) {
+        case AudioPlaybackOutcome.played:
+          _voiceBannerMessage =
+              l10n?.voicePlayedLocallyLabel(sizeLabel) ??
+              'Speech played locally ($sizeLabel)';
+        case AudioPlaybackOutcome.playbackUnavailable:
+          _voiceBannerMessage =
+              l10n?.voicePlaybackUnavailableLabel(sizeLabel) ??
+              'Speech synthesized locally ($sizeLabel; local audio playback unavailable)';
+        case AudioPlaybackOutcome.stopped:
+          _voiceBannerMessage =
+              l10n?.voiceOperationStopped ?? 'Voice operation stopped.';
+        case AudioPlaybackOutcome.failed:
+          _voiceBannerMessage =
+              l10n?.voiceSpeechFailedLabel(
+                _audioPlaybackController.errorDetail,
+              ) ??
+              'Local speech failed: ${_audioPlaybackController.errorDetail}';
+      }
+    });
   }
 
   void _cancelVoiceOperation() {
+    _voiceHoldActive = false;
     _voiceGeneration++;
-    _activeVoiceCancelToken?.cancel();
-    _activeVoiceCancelToken = null;
-    _stopDesktopAudioProcess();
+    _stopActiveVoiceBeforeStarting();
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
     setState(() {
-      _voiceBusy = false;
-      _transcribingAttachmentId = null;
-      _speakingMessageId = null;
-      _voiceBannerMessage = 'Voice operation stopped.';
+      _voiceBannerMessage =
+          l10n?.voiceOperationStopped ?? 'Voice operation stopped.';
     });
   }
 
@@ -4996,7 +5171,20 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _activeVoiceCancelToken?.cancel();
     _activeVoiceCancelToken = null;
-    _stopDesktopAudioProcess();
+    _voiceCaptureController.removeListener(_onVoiceControllerChanged);
+    if (_voiceCaptureController.onAutoCapReached == _handleAutoCappedClip) {
+      _voiceCaptureController.onAutoCapReached = null;
+    }
+    if (_ownsVoiceCaptureController) {
+      _voiceCaptureController.dispose();
+    } else if (_voiceCaptureController.isRecording ||
+        _voiceCaptureController.isRequestingPermission) {
+      unawaited(_voiceCaptureController.cancel());
+    }
+    _audioPlaybackController.removeListener(_onVoiceControllerChanged);
+    if (_ownsAudioPlaybackController) {
+      _audioPlaybackController.dispose();
+    }
     _subscription?.cancel();
     // The instance captured at mount, not widget.eventSource: if the host
     // rebuilt with a different source, widget.eventSource is one this screen
@@ -5044,14 +5232,18 @@ class _ChatMessageTile extends StatelessWidget {
     this.onDeleteMessage,
     this.loadImageBytes,
     this.onSpeakMessage,
-    this.isSpeakingMessage = false,
+    this.isSynthesizingMessage = false,
+    this.isPlayingMessage = false,
+    this.playbackElapsed = Duration.zero,
   });
 
   final _ChatEntry entry;
   final VoidCallback? onDeleteMessage;
   final Future<Uint8List?> Function(String attachmentId)? loadImageBytes;
   final VoidCallback? onSpeakMessage;
-  final bool isSpeakingMessage;
+  final bool isSynthesizingMessage;
+  final bool isPlayingMessage;
+  final Duration playbackElapsed;
 
   @override
   Widget build(BuildContext context) {
@@ -5074,7 +5266,9 @@ class _ChatMessageTile extends StatelessWidget {
           onDelete: onDeleteMessage,
           loadImageBytes: loadImageBytes,
           onSpeak: onSpeakMessage,
-          isSpeaking: isSpeakingMessage,
+          isSynthesizing: isSynthesizingMessage,
+          isPlaying: isPlayingMessage,
+          playbackElapsed: playbackElapsed,
         );
       case _DelegationsEntry _:
       case _RemoteOperationsEntry _:
@@ -5496,14 +5690,18 @@ class _MessageBubble extends StatelessWidget {
     this.onDelete,
     this.loadImageBytes,
     this.onSpeak,
-    this.isSpeaking = false,
+    this.isSynthesizing = false,
+    this.isPlaying = false,
+    this.playbackElapsed = Duration.zero,
   });
 
   final _MessageEntry entry;
   final VoidCallback? onDelete;
   final Future<Uint8List?> Function(String attachmentId)? loadImageBytes;
   final VoidCallback? onSpeak;
-  final bool isSpeaking;
+  final bool isSynthesizing;
+  final bool isPlaying;
+  final Duration playbackElapsed;
 
   /// A conversation should read as a conversation, not a column of equal-weight
   /// boxes. So the two roles are rendered differently on purpose:
@@ -5635,7 +5833,9 @@ class _MessageBubble extends StatelessWidget {
           palette: palette,
           deleteButton: deleteButton,
           onSpeak: onSpeak,
-          isSpeaking: isSpeaking,
+          isSynthesizing: isSynthesizing,
+          isPlaying: isPlaying,
+          playbackElapsed: playbackElapsed,
         );
       },
     );
@@ -5649,7 +5849,9 @@ class _AssistantMessageView extends StatefulWidget {
     required this.palette,
     this.deleteButton,
     this.onSpeak,
-    this.isSpeaking = false,
+    this.isSynthesizing = false,
+    this.isPlaying = false,
+    this.playbackElapsed = Duration.zero,
   });
 
   final String messageId;
@@ -5657,7 +5859,9 @@ class _AssistantMessageView extends StatefulWidget {
   final AppPalette palette;
   final Widget? deleteButton;
   final VoidCallback? onSpeak;
-  final bool isSpeaking;
+  final bool isSynthesizing;
+  final bool isPlaying;
+  final Duration playbackElapsed;
 
   @override
   State<_AssistantMessageView> createState() => _AssistantMessageViewState();
@@ -5727,29 +5931,12 @@ class _AssistantMessageViewState extends State<_AssistantMessageView> {
               ),
               if (widget.onSpeak != null) ...[
                 const SizedBox(width: 2),
-                Semantics(
-                  button: true,
-                  label: widget.isSpeaking ? 'Stop reading' : 'Read aloud',
-                  child: InkWell(
-                    key: Key('chat-speak-message-${widget.messageId}'),
-                    onTap: widget.onSpeak,
-                    borderRadius: BorderRadius.circular(6),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 3,
-                      ),
-                      child: Icon(
-                        widget.isSpeaking
-                            ? Icons.stop_circle_outlined
-                            : Icons.volume_up_outlined,
-                        size: 14,
-                        color: widget.isSpeaking
-                            ? palette.cyan
-                            : palette.textMuted,
-                      ),
-                    ),
-                  ),
+                AssistantAudioPlaybackButton(
+                  messageId: widget.messageId,
+                  isSynthesizing: widget.isSynthesizing,
+                  isPlaying: widget.isPlaying,
+                  elapsed: widget.playbackElapsed,
+                  onPressed: widget.onSpeak!,
                 ),
               ],
               if (widget.deleteButton != null) ...[

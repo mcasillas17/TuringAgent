@@ -94,6 +94,18 @@ Commands:
                              rehearse migrations and database invariants on a restored backup copy
                              inside a network-less, isolated one-off orchestrator container
                              (--key-stdin streams a 64-hex database DEK over stdin for encrypted backups)
+  eval [--deterministic] [--live] [--concurrency-kv]
+       [--model M] [--vision-model M] [--engine ollama|openai] [--url URL]
+       [--levels 1,2,4] [--out PATH]
+                             run Turing's EVAL-001 / AGT-000 graduation suites via go test without
+                             opening the live database: --deterministic runs the CI scenario and
+                             model-surface suites (default when no suite flag is given), --live
+                             exercises tool calling, delegation fidelity, abstention, and optional
+                             vision modality against your local engine, and --concurrency-kv
+                             benchmarks parallel multi-slot KV-cache throughput & p50/p95 latency
+                             (concurrency 1 vs 2 vs 4). --out writes a new 0600 JSON (.json) or
+                             Markdown (.md) graduation report stating whether default-on delegation
+                             and concurrency > 1 gates passed
 `
 
 // serviceNames pairs each service's friendly name with its Compose name, in
@@ -252,6 +264,8 @@ func Main(args []string, env Env) int {
 		return env.restoreCommand(ctx, rest)
 	case "rehearse":
 		return env.rehearseCommand(ctx, rest, announcedOrphans)
+	case "eval":
+		return env.evalCommand(ctx, rest)
 	default:
 		// Not repeated, in case it is a secret typed in the wrong place.
 		return env.usageError("unknown command; run ./turing help")

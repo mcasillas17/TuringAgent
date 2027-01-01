@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../../models/attachment.dart';
 
 /// Strip of staged attachments shown above the composer before sending.
@@ -313,6 +314,7 @@ class VoiceActivityBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
     return Container(
       key: const Key('chat-voice-banner'),
       margin: const EdgeInsets.only(bottom: 6),
@@ -350,7 +352,7 @@ class VoiceActivityBanner extends StatelessWidget {
             TextButton(
               key: const Key('chat-voice-cancel'),
               onPressed: onCancel,
-              child: const Text('Stop voice'),
+              child: Text(l10n?.voiceStopAction ?? 'Stop voice'),
             )
           else if (!busy && onDismiss != null)
             InkWell(

@@ -26,6 +26,8 @@
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Turing uses the microphone only when you press to talk, sending audio to your configured local transcription engine for review before you send a message.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

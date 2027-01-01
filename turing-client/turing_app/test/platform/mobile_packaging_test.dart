@@ -22,6 +22,15 @@ void main() {
         );
         expect(
           manifest,
+          matches(
+            RegExp(
+              r'<uses-permission\s+android:name="android\.permission\.RECORD_AUDIO"\s*/?>',
+            ),
+          ),
+          reason: 'live push-to-talk capture requires android.permission.RECORD_AUDIO',
+        );
+        expect(
+          manifest,
           contains('android:networkSecurityConfig="@xml/network_security_config"'),
           reason: 'Android must enforce TLS-by-default network security config',
         );
@@ -131,6 +140,13 @@ void main() {
           ).allMatches(plist),
           hasLength(2),
           reason: 'only localhost and 127.0.0.1 may allow cleartext HTTP',
+        );
+        expect(
+          plist,
+          matches(
+            RegExp(r'<key>NSMicrophoneUsageDescription</key>\s*<string>[^<]+</string>'),
+          ),
+          reason: 'iOS live voice capture requires NSMicrophoneUsageDescription',
         );
       },
     );

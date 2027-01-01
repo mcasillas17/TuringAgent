@@ -439,6 +439,7 @@ your `PATH` to run it from anywhere. `./turing help` prints the full usage.
 | `./turing backup [create\|list\|verify [BACKUP]]` | Creates a WAL-aware verified backup under `data/backups/`, lists managed backups offline, or verifies a backup directory read-only. |
 | `./turing restore <BACKUP> [--yes]` | Verifies a managed backup and atomically restores `data/turing.db` while Turing is stopped, saving any existing database aside first. |
 | `./turing rehearse [--backup PATH] [--image IMAGE]` | Rehearses migrations and database invariants on a restored backup copy inside an isolated, network-less one-off orchestrator container (`check-database`) with no access to live data or skills. |
+| `./turing eval [--deterministic] [--live] [--concurrency-kv] [--model M] [--vision-model M] [--engine ollama\|openai] [--url URL] [--levels 1,2,4] [--out PATH]` | Runs Turing's `EVAL-001` / `AGT-000` deterministic, live-model, vision-modality, and parallel multi-slot KV-cache graduation suites via `go test` without opening the live database, writing an optional mode `0600` JSON or Markdown graduation report. |
 
 `turing config` is how settings are changed without editing `.env`:
 

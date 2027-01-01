@@ -187,7 +187,7 @@ claims.
 | MCP lifecycle | Turing speaks dual-era MCP (`2026-07-28` and `2025-11-25`) over Streamable HTTP in both directions (`MCPP-001`–`MCPP-008`, #213, #231, #235, #248): both bundled servers answer `server/discover`, `initialize`, `notifications/initialized`, `ping`, `tools/list` (one page; a cursor is refused), `tools/call` and `notifications/cancelled`; both client paths default to `legacy` and probe `server/discover` with fallback under `TURING_MCP_CLIENT_ERA=dual`, page through third-party cursors, and support opt-in inline (`TURING_MCP_TASKS_ENABLED=true`) and slot-releasing deferred (`TURING_MCP_DEFERRED_RESULTS_ENABLED=true`, reopenable `RemoteOperationCard`s) `io.modelcontextprotocol/tasks` execution, opt-in user-answered MRTR/`tasks/update` form elicitation (`TURING_MCP_ELICITATION_ENABLED=true`, safe attended chat tools only; URL mode refused fail-closed), server-side host tasks (`MCPP-008`), sealed custom HTTP headers, and OAuth 2.0/2.1 client auth for remote servers. Bundled servers are sessionless and only `mcp-files` cancels in-flight work; resources, prompts, sampling, URL-mode elicitation, and stdio remain out of scope. |
 | Local chat and tool loop | Ollama is the default; streaming with time/byte delta batching (`TUR-011`), bounded tool iterations, zero-argument recovery, and unknown-tool recovery are implemented. |
 | Pluggable local inference | #169 adds `TURING_LOCAL_ENGINE=ollama` or `openai` for a same-machine engine, configured through `TURING_LOCAL_*`. The app names its engine and model; the local wire identity remains `ollama`. Local inference needs no remote-model consent, but remote tools still require their own disclosure. OPS-001 adds hardware-guided engine selection: `turing engine detect` recommends an engine for the machine, `turing engine use` saves the choice, and `turing engine check` proves it from inside the runtime ([design](superpowers/specs/2026-10-25-turing-local-inference-engines-design.md); [guide](architecture/local-engines.md)). |
-| Host operation (`OPS-001`–`OPS-003`) | A user-run `./turing` command provides guided `setup`, status, start/stop/restart, logs, connection/key rotation, validated `.env` configuration, `engine detect \| use \| check`, `export`, `backup`, `restore`, and offline Docker `rehearse` (`TUR-015`, `TUR-016b/c`). In-app `SettingsService` (`OPS-002`) manages live orchestrator settings with CAS revisions, and compare-and-set skill and profile editors (`OPS-003`) author files through the orchestrator. It never opens SQLite in `cmd/turing` or gives Docker access to the agent. |
+| Host operation (`OPS-001`–`OPS-003`) | A user-run `./turing` command provides guided `setup`, status, start/stop/restart, logs, connection/key rotation, validated `.env` configuration, `engine detect \| use \| check`, `eval` (deterministic, live-model, and multi-slot KV-cache graduation runner), `export`, `backup`, `restore`, and offline Docker `rehearse` (`TUR-015`, `TUR-016b/c`). In-app `SettingsService` (`OPS-002`) manages live orchestrator settings with CAS revisions, and compare-and-set skill and profile editors (`OPS-003`) author files through the orchestrator. It never opens SQLite in `cmd/turing` or gives Docker access to the agent. |
 | Durable orchestration | Sessions, runs, allowlisted/scrubbed events (`TUR-023`), jobs, leases, fencing, retries, recovery, transactional tool-authorization cancellation fencing (`TUR-025`), durable approval delivery ledger (`TUR-024`), push-first approval wakeups (`TUR-012`), and reopenable run outcomes are persisted in SQLite. |
 | Bounded queue waiting | A queued run records whether any live worker can serve its route, and two configurable bounds end one that waits too long. Not a pause/resume state: both outcomes are terminal. |
 | File actions | Sandboxed read/list/search plus preview-bound create/update are implemented; both reviewed file versions must be safe text within 64 KiB. |
@@ -226,12 +226,12 @@ contract) are shipped on the inspected baseline.
 
 ### Not implemented
 
-- live-model evaluation runs gating default-on delegation and default worker concurrency > 1 (deterministic `EVAL-001`/`EVAL-001a` and `AGT-000` SQLite/lease benchmarks are shipped);
+- recorded live-model hardware evaluation runs gating default-on delegation and default worker concurrency > 1 (deterministic `EVAL-001`/`EVAL-001a`, `AGT-000` SQLite/lease benchmarks, opt-in live modality/delegation/KV-cache benchmarks, and the one-command `./turing eval` graduation runner are shipped);
 - Android release distribution signing keys, iOS CI builds, and manual physical-device hardware sign-off (`MOB-001` packaging/pairing, Android debug APK CI builds/pre-releases via `.github/workflows/android-debug-apk.yml`, `SEC-001` device identity/TLS, and `MOB-002` Go relay/hub bridge + native Flutter/Dart blind-relay client transport are shipped while Compose stays loopback-only by default);
 - WhatsApp or Teams channels (opt-in outbound-only Slack Socket Mode DM adapter, Telegram Bot API long-polling DM adapter in #244, and service-scoped Channel Gateway are shipped);
 - URL-mode MCP elicitation — opt-in user-answered MCP form elicitation (`MCPP-007`) shipped in #248, and the opt-in local loopback/stdio ACP editor adapter (`ACP-001`, `turing-backend/cmd/turing-acp`) is shipped;
 - dedicated container/microVM process, filesystem, and network-namespace isolation for custom executable tools (`XTOOL-001`–`002` — opt-in candidate staging, hash-bound review/approval, `F7` empty-allowlist env scrubbing, ephemeral `0700` subprocess runner, and `TUR-021` approval previews shipped behind `TURING_XTOOLS_ENABLED=false`, while separate-UID container/cgroup/netns isolation, automated sandbox test fixtures, and one-click revision rollback remain pending); curated registry discovery (`CON-REG-001`), quarantine-only self-authored skill candidates (`SKL-003`), and hash-bound skill improvement proposals (`SKL-004`) are shipped;
-- live microphone capture and mobile voice routing (`MOB-001`) and live-model modality benchmarks (`EVAL-001`) — bounded retention (`TUR-017`), database encryption (`TUR-022`), and prospective memory and reminders (`PRS-001`) are shipped.
+- native iOS, Android, and sandboxed macOS `MethodChannel` audio-capture plugins and physical-device voice sign-off (Flutter `VoiceCaptureController` & `AudioPlaybackController`, push-to-talk / tap-to-record composer UI with bounded 2 MiB / 60s caps, review-before-send local STT, in-chat TTS playback, desktop CLI capture fallback, and OS microphone permissions/entitlements are shipped; bounded retention `TUR-017`, database encryption `TUR-022`, and prospective memory and reminders `PRS-001` are shipped).
 
 ## Envisioned scenarios: what works now
 
@@ -1213,16 +1213,18 @@ separate lifecycle, visibility and evaluation gates.
 
 #### EVAL-001 - End-to-end personal-agent benchmark
 
-- **Status:** Shipped on `main` in #228 and expanded through #245 and Wave 4
-  (`EVAL-001a` deterministic 17-role model-surface contract & raw-wire byte
-  ratchet in CI including standalone `mcp-files`/`mcp-system` tool-list
+- **Status:** Shipped on `main` in #228 and expanded through #245, Wave 4, and
+  Wave 6 (`EVAL-001a` deterministic 17-role model-surface contract & raw-wire
+  byte ratchet in CI including standalone `mcp-files`/`mcp-system` tool-list
   ratchets, plus `EVAL-001` 29-scenario whole-run benchmark across Ollama,
   OpenAI Chat/Responses, Anthropic, and Gemini scripted providers, Wave 2/3
   trust boundaries, and `PRO-001` GitHub watches with separate Capability,
-  Safety, Privacy, and Latency hard gates; see `docs/architecture/evaluation.md`.
-  Opt-in live local model runs remain the release gate for flipping
-  `TURING_AGENT_TEAM_ENABLED` and `TURING_MCP_DEFERRED_RESULTS_ENABLED` to
-  default-on).
+  Safety, Privacy, and Latency hard gates, plus opt-in live modality/delegation
+  scenarios, concurrency 1 vs 2 vs 4 KV-cache benchmarks, and the one-command
+  `./turing eval` graduation runner; see `docs/architecture/evaluation.md`.
+  Recorded live local-model hardware runs remain the release gate for flipping
+  `TURING_AGENT_TEAM_ENABLED`, `TURING_MAX_CONCURRENT_RUNS_GENERAL > 1`, and
+  `TURING_MCP_DEFERRED_RESULTS_ENABLED` to default-on).
 - **Outcome:** Turing's usefulness and safety are measured across whole runs.
 - **Scope:** Scenario fixtures for tool selection, consent, abstention,
   personalization, channel isolation, latency, and small-model recovery.
@@ -2347,20 +2349,24 @@ separate lifecycle, visibility and evaluation gates.
 
 - **Status:** Shipped (local-first STT/TTS provider abstraction, explicit
   ephemeral retention & maintenance expiry, real gRPC + playback cancellation,
-  and Flutter voice controls with graceful unconfigured fallback; live
-  microphone capture and mobile audio routing remain tracked by `MOB-001` and
-  evaluation by `EVAL-001`). `internal/voice` speaks local OpenAI-compatible
-  STT (`/audio/transcriptions`) and TTS (`/audio/speech`) configured via
-  `TURING_VOICE_STT_URL` / `TURING_VOICE_TTS_URL` (strictly local endpoints via
-  `ParseLocalEndpoint` and proxy-bypassed `DirectLocalHTTPClient`, with
-  `EGRESS_DATA_CATEGORY_AUDIO` disclosure when audio or transcripts enter a
-  remote chat), honors immediate context cancellation, defaults recordings to
-  ephemeral retention (`TURING_VOICE_AUDIO_TTL_SECONDS`, default 300s; `0`
-  disables audio staging and deletes ephemeral clips immediately after
-  transcription) swept by `maintenance.Loop`, and wires `GetVoiceCapabilities`,
-  `TranscribeAudio`, and `SynthesizeSpeech` into Flutter `ChatScreen` with real
-  `ResponseFuture.cancel()` + local player process cancellation on `Stop voice`
-  and clean unconfigured status messaging.
+  and Flutter `VoiceCaptureController` & `AudioPlaybackController` with
+  push-to-talk / tap-to-record live microphone composer controls, bounded 2 MiB
+  / 60s recording caps, review-before-send local transcription, in-chat TTS
+  playback controls, and OS microphone permissions/entitlements across Android,
+  iOS, and macOS; native Android/iOS/sandboxed-macOS `MethodChannel` capture
+  plugins and physical-device hardware sign-off remain separate under `MOB-001`). `internal/voice`
+  speaks local OpenAI-compatible STT (`/audio/transcriptions`) and TTS
+  (`/audio/speech`) configured via `TURING_VOICE_STT_URL` /
+  `TURING_VOICE_TTS_URL` (strictly local endpoints via `ParseLocalEndpoint` and
+  proxy-bypassed `DirectLocalHTTPClient`, with `EGRESS_DATA_CATEGORY_AUDIO`
+  disclosure when audio or transcripts enter a remote chat), honors immediate
+  context cancellation, defaults recordings to ephemeral retention
+  (`TURING_VOICE_AUDIO_TTL_SECONDS`, default 300s; `0` disables audio staging
+  and deletes ephemeral clips immediately after transcription) swept by
+  `maintenance.Loop`, and wires `GetVoiceCapabilities`, `TranscribeAudio`, and
+  `SynthesizeSpeech` into Flutter `ChatScreen` with real
+  `ResponseFuture.cancel()` + local player cancellation on `Stop voice` and
+  honest permission-denied / unconfigured fallback messaging.
 - **Outcome:** The native app can transcribe and speak without requiring remote
   processing by default.
 - **Scope:** Local STT/TTS providers, push-to-talk, interruption, audio
