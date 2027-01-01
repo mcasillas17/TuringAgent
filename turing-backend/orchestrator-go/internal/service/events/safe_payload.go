@@ -127,9 +127,9 @@ var (
 	mcpOperationBoolKeys     = []string{"resultIsError", "joined"}
 	mcpElicitationStringKeys = []string{
 		"elicitationId", "runId", "operationId", "serverId", "serverName",
-		"toolName", "endpointHost", "mode", "status", "resolutionAction",
-		"resolutionNote", "disclosureSummary", "createdAt", "updatedAt",
-		"expiresAt", "resolvedAt",
+		"toolName", "endpointHost", "mode", "elicitationMode", "targetHost",
+		"status", "resolutionAction", "resolutionNote", "disclosureSummary",
+		"createdAt", "updatedAt", "expiresAt", "resolvedAt",
 	}
 	mcpElicitationIntKeys     = []string{"roundNumber", "maxRounds"}
 	governedRunStepStringKeys = []string{

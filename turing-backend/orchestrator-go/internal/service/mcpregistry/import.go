@@ -294,7 +294,9 @@ type Server struct {
 	deferredResultsEnabled bool
 	deferredTimeout        time.Duration
 	elicitationEnabled     bool
+	urlElicitationEnabled  bool
 	elicitationWaitTTL     time.Duration
+	elicitationURLLookupIP backendegress.LookupIP
 	elicitationWaitersMu   sync.Mutex
 	elicitationWaiters     map[string]chan elicitationDecision
 	events                 EventPublisher

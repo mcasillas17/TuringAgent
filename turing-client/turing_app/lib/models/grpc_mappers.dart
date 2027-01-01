@@ -3849,6 +3849,12 @@ class GrpcMappers {
       updatedAt: req.updatedAt,
       expiresAt: req.expiresAt,
       resolvedAt: req.resolvedAt,
+      elicitationMode: req.elicitationMode.isEmpty
+          ? 'form'
+          : req.elicitationMode,
+      targetUrl: req.targetUrl,
+      targetHost: req.targetHost,
+      externalElicitationId: req.externalElicitationId,
     );
   }
 

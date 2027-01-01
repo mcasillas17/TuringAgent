@@ -4713,9 +4713,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
   Widget _remoteOperationCard(RemoteOperation operation) {
     Widget? embeddedForm;
+    var waitingForUrl = false;
     if (operation.isWaitingInput) {
       final pending = _elicitations[operation.pendingElicitationId];
       if (pending != null && pending.isPending) {
+        waitingForUrl = pending.isUrlMode;
         embeddedForm = _elicitationCard(pending, embedded: true);
       }
     }
@@ -4724,6 +4726,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       operation: operation,
       cancelling: _cancellingRemoteOperations.contains(operation.operationId),
       elicitation: embeddedForm,
+      waitingForUrl: waitingForUrl,
       onCancel: !operation.canCancel || _sessionDeleted
           ? null
           : () => _cancelRemoteOperation(operation),
@@ -4831,8 +4834,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     try {
       await widget.apiClient.submitElicitationResponse(
         elicitationId: request.elicitationId,
-        answers: answers,
+        answers: request.isUrlMode ? const {} : answers,
         egressAcknowledged: egressAcknowledged,
+        urlCompleted: request.isUrlMode,
       );
       if (!mounted) return;
       _resolvedElicitationIds.add(request.elicitationId);

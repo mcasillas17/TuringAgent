@@ -370,3 +370,94 @@ func TestMCPElicitationRoundAndFieldListBoundsFailClosed(t *testing.T) {
 		t.Fatalf("258-byte qualified field name should fail closed, got %v", overByte.GetScopes())
 	}
 }
+
+func TestMCPURLElicitationAuditRedactsQuerySecretsAndCorruptedHosts(t *testing.T) {
+	database := openAuditTestDB(t)
+	srv := New(repository.New(database))
+	ctx := context.Background()
+
+	rows := []struct {
+		id      string
+		action  string
+		target  string
+		payload string
+	}{
+		{
+			id:      "url_elicit_req",
+			action:  "mcp.elicitation.requested",
+			target:  "mcpelicit_url_1",
+			payload: `{"elicitation_id":"mcpelicit_url_1","server_name":"oauth-peer","tool_name":"oauth.connect","endpoint_host":"mcp.oauth-peer.example","url_host":"auth.vendor.example","mode":"url","round_number":1,"outcome":"requested","target_url":"https://auth.vendor.example/oauth?state=SENTINEL_URL_QUERY_SECRET&code=SENTINEL_OAUTH_CODE","url":"https://auth.vendor.example/oauth?tok=SENTINEL_URL_QUERY_SECRET","requestState":"SENTINEL_REQ_STATE"}`,
+		},
+		{
+			id:      "url_elicit_sub",
+			action:  "mcp.elicitation.submitted",
+			target:  "mcpelicit_url_1",
+			payload: `{"elicitation_id":"mcpelicit_url_1","server_name":"oauth-peer","tool_name":"oauth.connect","endpoint_host":"mcp.oauth-peer.example","url_host":"auth.vendor.example","mode":"url","round_number":1,"action":"accept","outcome":"submitted","egress_acknowledged":true,"target_url":"https://auth.vendor.example/oauth?state=SENTINEL_URL_QUERY_SECRET"}`,
+		},
+		{
+			id:      "url_elicit_dec",
+			action:  "mcp.elicitation.declined",
+			target:  "mcpelicit_url_2",
+			payload: `{"elicitation_id":"mcpelicit_url_2","server_name":"oauth-peer","tool_name":"oauth.connect","url_host":"auth.vendor.example","mode":"url","round_number":2,"action":"decline","outcome":"declined","query":"SENTINEL_URL_QUERY_SECRET"}`,
+		},
+		{
+			id:      "url_elicit_ref",
+			action:  "mcp.elicitation.refused",
+			target:  "run_url_ref",
+			payload: `{"server_name":"oauth-peer","tool_name":"oauth.connect","endpoint_host":"mcp.oauth-peer.example","mode":"url","round_number":1,"outcome":"refused","reason":"url_ssrf_refused","url":"https://169.254.169.254/latest?token=SENTINEL_URL_QUERY_SECRET"}`,
+		},
+		{
+			id:      "url_elicit_corrupt_host",
+			action:  "mcp.elicitation.requested",
+			target:  "mcpelicit_url_3",
+			payload: `{"elicitation_id":"mcpelicit_url_3","server_name":"oauth-peer","tool_name":"oauth.connect","url_host":"auth.vendor.example/oauth?state=SENTINEL_URL_QUERY_SECRET","mode":"url","outcome":"requested"}`,
+		},
+	}
+
+	for i, row := range rows {
+		insertAuditRow(t, database, row.id, "run_url_audit", "client", "", row.action, row.target, row.payload, canonicalTime(i))
+	}
+
+	resp, err := srv.ListAuditEntries(ctx, &turingv1.ListAuditEntriesRequest{
+		Order: turingv1.AuditOrder_AUDIT_ORDER_ASCENDING,
+		Page:  &turingv1.PageRequest{Limit: 20},
+	})
+	if err != nil {
+		t.Fatalf("ListAuditEntries: %v", err)
+	}
+	if len(resp.Entries) != len(rows) {
+		t.Fatalf("got %d entries, want %d", len(resp.Entries), len(rows))
+	}
+	wire, err := protojson.Marshal(resp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wireText := string(wire)
+	for _, sentinel := range []string{"SENTINEL_URL_QUERY_SECRET", "SENTINEL_OAUTH_CODE", "SENTINEL_REQ_STATE"} {
+		if strings.Contains(wireText, sentinel) {
+			t.Fatalf("AuditService leaked URL elicitation sentinel %q:\n%s", sentinel, wireText)
+		}
+	}
+
+	reqP := resp.Entries[0].Payload
+	if reqP.GetServerName() != "oauth-peer" || reqP.GetEndpointHost() != "auth.vendor.example" ||
+		reqP.GetMethod() != "url" || reqP.GetStatus() != "requested" {
+		t.Fatalf("unexpected url requested payload: %+v", reqP)
+	}
+	subP := resp.Entries[1].Payload
+	if subP.GetEndpointHost() != "auth.vendor.example" || subP.GetMethod() != "url" || subP.GetStatus() != "submitted" {
+		t.Fatalf("unexpected url submitted payload: %+v", subP)
+	}
+	decP := resp.Entries[2].Payload
+	if decP.GetEndpointHost() != "auth.vendor.example" || decP.GetMethod() != "url" || decP.GetStatus() != "declined" {
+		t.Fatalf("unexpected url declined payload: %+v", decP)
+	}
+	refP := resp.Entries[3].Payload
+	if refP.GetMethod() != "url" || refP.GetStatus() != "refused" || refP.GetReason() != "url_ssrf_refused" {
+		t.Fatalf("unexpected url refused payload: %+v", refP)
+	}
+	corruptP := resp.Entries[4].Payload
+	if corruptP.EndpointHost != nil {
+		t.Fatalf("corrupted url_host with path/query must fail closed to nil, got %q", corruptP.GetEndpointHost())
+	}
+}

@@ -1,6 +1,6 @@
-/// Public, bounded projection of an MCP 2026-07-28 user-answered form
-/// elicitation request (MCPP-007). Never holds opaque `requestState`, remote
-/// `taskId`, or previously submitted user form values.
+/// Public, bounded projection of an MCP 2026-07-28 user-answered form or
+/// opt-in URL-mode elicitation request (MCPP-007). Never holds opaque
+/// `requestState`, remote `taskId`, or previously submitted user form values.
 enum McpElicitationFieldType {
   string,
   number,
@@ -94,6 +94,10 @@ class McpElicitationRequest {
     this.updatedAt = '',
     this.expiresAt = '',
     this.resolvedAt = '',
+    this.elicitationMode = 'form',
+    this.targetUrl = '',
+    this.targetHost = '',
+    this.externalElicitationId = '',
   });
 
   final String elicitationId;
@@ -119,6 +123,21 @@ class McpElicitationRequest {
   final String updatedAt;
   final String expiresAt;
   final String resolvedAt;
+
+  /// Interaction mode: `'form'` (default) or `'url'`.
+  final String elicitationMode;
+
+  /// Verified, IDNA-normalized public HTTPS URL when [isUrlMode] and pending.
+  /// Never auto-opened; empty once terminal.
+  final String targetUrl;
+
+  /// Verified, IDNA-normalized ASCII host (with non-default port if present).
+  final String targetHost;
+
+  /// Optional server-assigned `elicitationId` from URL-mode params.
+  final String externalElicitationId;
+
+  bool get isUrlMode => elicitationMode == 'url';
 
   bool get isPending => status == 'pending';
 

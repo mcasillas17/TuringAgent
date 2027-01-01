@@ -42,9 +42,12 @@ const (
 // ModernCapabilityOptions controls which optional MCP 2026-07-28 client
 // capabilities are advertised on per-request _meta. Capabilities are
 // advertised ONLY when explicitly enabled and supported for the call.
+// URLElicitationEnabled has no effect unless FormElicitationEnabled is also
+// true.
 type ModernCapabilityOptions struct {
 	TasksEnabled           bool
 	FormElicitationEnabled bool
+	URLElicitationEnabled  bool
 }
 
 // ModernClientCapabilities builds the per-request client capabilities map for
@@ -56,9 +59,9 @@ func ModernClientCapabilities(tasksEnabled bool) map[string]any {
 }
 
 // ModernClientCapabilitiesWithOptions builds the per-request client
-// capabilities map for MCP 2026-07-28. Form elicitation advertises strictly
-// `{"form": {}}` (never `"url": {}`) and only when FormElicitationEnabled is
-// explicitly true.
+// capabilities map for MCP 2026-07-28. Form elicitation advertises `"form": {}`
+// only when FormElicitationEnabled is true; `"url": {}` is advertised ONLY
+// when BOTH FormElicitationEnabled and URLElicitationEnabled are true.
 func ModernClientCapabilitiesWithOptions(opts ModernCapabilityOptions) map[string]any {
 	caps := make(map[string]any, 2)
 	if opts.TasksEnabled {
@@ -67,9 +70,13 @@ func ModernClientCapabilitiesWithOptions(opts ModernCapabilityOptions) map[strin
 		}
 	}
 	if opts.FormElicitationEnabled {
-		caps["elicitation"] = map[string]any{
+		elicit := map[string]any{
 			ElicitationModeForm: map[string]any{},
 		}
+		if opts.URLElicitationEnabled {
+			elicit[ElicitationModeURL] = map[string]any{}
+		}
+		caps["elicitation"] = elicit
 	}
 	return caps
 }

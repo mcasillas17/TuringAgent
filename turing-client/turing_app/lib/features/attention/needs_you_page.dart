@@ -1420,17 +1420,24 @@ class _ElicitationReviewState extends State<_ElicitationReview> {
     bool egressAcknowledged,
   ) async {
     if (_busy) return;
+    final isUrlMode = _request?.isUrlMode ?? false;
     setState(() => _busy = true);
     try {
       await widget.apiClient.submitElicitationResponse(
         elicitationId: widget.row.elicitationId,
-        answers: answers,
+        answers: isUrlMode ? const {} : answers,
         egressAcknowledged: egressAcknowledged,
+        urlCompleted: isUrlMode,
       );
       widget.onResolved();
     } on Exception catch (error) {
       widget.onProblem(
-        _attentionProblem('Could not submit your form answers', error),
+        _attentionProblem(
+          isUrlMode
+              ? 'Could not confirm external browser completion'
+              : 'Could not submit your form answers',
+          error,
+        ),
       );
       widget.onStale();
       if (mounted) {

@@ -2321,10 +2321,10 @@ func (x *McpElicitationFormPrompt) GetFields() []*McpElicitationField {
 	return nil
 }
 
-// Public projection of one MCP 2026-07-28 user-answered form elicitation
-// request (MCPP-007). Carries ONLY Turing's elicitation_id and bounded form
-// metadata — NEVER the peer's opaque requestState, remote taskId, or
-// previously submitted user answers.
+// Public projection of one MCP 2026-07-28 user-answered elicitation request
+// (MCPP-007 form mode and opt-in URL mode). Carries ONLY Turing's
+// elicitation_id and bounded metadata — NEVER the peer's opaque requestState,
+// remote taskId, or previously submitted user form answers.
 type McpElicitationRequest struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	ElicitationId    string                 `protobuf:"bytes,1,opt,name=elicitation_id,json=elicitationId,proto3" json:"elicitation_id,omitempty"`
@@ -2343,15 +2343,27 @@ type McpElicitationRequest struct {
 	ResolutionAction string                 `protobuf:"bytes,14,opt,name=resolution_action,json=resolutionAction,proto3" json:"resolution_action,omitempty"`
 	ResolutionNote   string                 `protobuf:"bytes,15,opt,name=resolution_note,json=resolutionNote,proto3" json:"resolution_note,omitempty"`
 	// Explicit orchestrator-authored egress disclosure explaining which
-	// destination MCP server and endpoint host will receive the user's answers.
+	// destination MCP server and endpoint host (or verified target_host for URL
+	// mode) are involved.
 	DisclosureSummary string                      `protobuf:"bytes,16,opt,name=disclosure_summary,json=disclosureSummary,proto3" json:"disclosure_summary,omitempty"`
 	Prompts           []*McpElicitationFormPrompt `protobuf:"bytes,17,rep,name=prompts,proto3" json:"prompts,omitempty"`
 	CreatedAt         string                      `protobuf:"bytes,18,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt         string                      `protobuf:"bytes,19,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	ExpiresAt         string                      `protobuf:"bytes,20,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	ResolvedAt        string                      `protobuf:"bytes,21,opt,name=resolved_at,json=resolvedAt,proto3" json:"resolved_at,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Interaction mode for this elicitation: "form" (default) or "url".
+	ElicitationMode string `protobuf:"bytes,22,opt,name=elicitation_mode,json=elicitationMode,proto3" json:"elicitation_mode,omitempty"`
+	// Verified, IDNA-normalized public HTTPS URL for explicit user review and
+	// manual browser opening when elicitation_mode == "url" and status is
+	// PENDING. Cleared (empty) once terminal because the sealed URL is purged.
+	TargetUrl string `protobuf:"bytes,23,opt,name=target_url,json=targetUrl,proto3" json:"target_url,omitempty"`
+	// Verified, IDNA-normalized ASCII destination host (with non-default port if
+	// present) for URL-mode elicitations. Never carries query parameters.
+	TargetHost string `protobuf:"bytes,24,opt,name=target_host,json=targetHost,proto3" json:"target_host,omitempty"`
+	// Optional bounded server-assigned elicitationId from URL-mode params.
+	ExternalElicitationId string `protobuf:"bytes,25,opt,name=external_elicitation_id,json=externalElicitationId,proto3" json:"external_elicitation_id,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *McpElicitationRequest) Reset() {
@@ -2527,6 +2539,34 @@ func (x *McpElicitationRequest) GetExpiresAt() string {
 func (x *McpElicitationRequest) GetResolvedAt() string {
 	if x != nil {
 		return x.ResolvedAt
+	}
+	return ""
+}
+
+func (x *McpElicitationRequest) GetElicitationMode() string {
+	if x != nil {
+		return x.ElicitationMode
+	}
+	return ""
+}
+
+func (x *McpElicitationRequest) GetTargetUrl() string {
+	if x != nil {
+		return x.TargetUrl
+	}
+	return ""
+}
+
+func (x *McpElicitationRequest) GetTargetHost() string {
+	if x != nil {
+		return x.TargetHost
+	}
+	return ""
+}
+
+func (x *McpElicitationRequest) GetExternalElicitationId() string {
+	if x != nil {
+		return x.ExternalElicitationId
 	}
 	return ""
 }
@@ -2723,10 +2763,14 @@ type SubmitElicitationResponseRequest struct {
 	ElicitationId string                        `protobuf:"bytes,1,opt,name=elicitation_id,json=elicitationId,proto3" json:"elicitation_id,omitempty"`
 	Answers       []*McpElicitationPromptAnswer `protobuf:"bytes,2,rep,name=answers,proto3" json:"answers,omitempty"`
 	// Must be true, confirming the user reviewed the destination MCP server and
-	// endpoint host disclosure before their form answers leave the machine.
+	// endpoint host (and verified target_host for URL mode) disclosure before
+	// submitting or confirming completion.
 	EgressAcknowledged bool `protobuf:"varint,3,opt,name=egress_acknowledged,json=egressAcknowledged,proto3" json:"egress_acknowledged,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Must be true for URL-mode elicitations to confirm the owner explicitly
+	// completed the external browser flow; must be false for form-mode requests.
+	UrlCompleted  bool `protobuf:"varint,4,opt,name=url_completed,json=urlCompleted,proto3" json:"url_completed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SubmitElicitationResponseRequest) Reset() {
@@ -2776,6 +2820,13 @@ func (x *SubmitElicitationResponseRequest) GetAnswers() []*McpElicitationPromptA
 func (x *SubmitElicitationResponseRequest) GetEgressAcknowledged() bool {
 	if x != nil {
 		return x.EgressAcknowledged
+	}
+	return false
+}
+
+func (x *SubmitElicitationResponseRequest) GetUrlCompleted() bool {
+	if x != nil {
+		return x.UrlCompleted
 	}
 	return false
 }
@@ -3826,7 +3877,7 @@ const file_turing_v1_mcp_proto_rawDesc = "" +
 	"\vrequest_key\x18\x01 \x01(\tR\n" +
 	"requestKey\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x126\n" +
-	"\x06fields\x18\x03 \x03(\v2\x1e.turing.v1.McpElicitationFieldR\x06fields\"\x84\x06\n" +
+	"\x06fields\x18\x03 \x03(\v2\x1e.turing.v1.McpElicitationFieldR\x06fields\"\xa7\a\n" +
 	"\x15McpElicitationRequest\x12%\n" +
 	"\x0eelicitation_id\x18\x01 \x01(\tR\relicitationId\x12\x1d\n" +
 	"\n" +
@@ -3856,7 +3907,13 @@ const file_turing_v1_mcp_proto_rawDesc = "" +
 	"\n" +
 	"expires_at\x18\x14 \x01(\tR\texpiresAt\x12\x1f\n" +
 	"\vresolved_at\x18\x15 \x01(\tR\n" +
-	"resolvedAt\"?\n" +
+	"resolvedAt\x12)\n" +
+	"\x10elicitation_mode\x18\x16 \x01(\tR\x0felicitationMode\x12\x1d\n" +
+	"\n" +
+	"target_url\x18\x17 \x01(\tR\ttargetUrl\x12\x1f\n" +
+	"\vtarget_host\x18\x18 \x01(\tR\n" +
+	"targetHost\x126\n" +
+	"\x17external_elicitation_id\x18\x19 \x01(\tR\x15externalElicitationId\"?\n" +
 	"\x1eListPendingElicitationsRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\"g\n" +
@@ -3867,11 +3924,12 @@ const file_turing_v1_mcp_proto_rawDesc = "" +
 	"\x1aMcpElicitationPromptAnswer\x12\x1f\n" +
 	"\vrequest_key\x18\x01 \x01(\tR\n" +
 	"requestKey\x121\n" +
-	"\acontent\x18\x02 \x01(\v2\x17.google.protobuf.StructR\acontent\"\xbb\x01\n" +
+	"\acontent\x18\x02 \x01(\v2\x17.google.protobuf.StructR\acontent\"\xe0\x01\n" +
 	" SubmitElicitationResponseRequest\x12%\n" +
 	"\x0eelicitation_id\x18\x01 \x01(\tR\relicitationId\x12?\n" +
 	"\aanswers\x18\x02 \x03(\v2%.turing.v1.McpElicitationPromptAnswerR\aanswers\x12/\n" +
-	"\x13egress_acknowledged\x18\x03 \x01(\bR\x12egressAcknowledged\"g\n" +
+	"\x13egress_acknowledged\x18\x03 \x01(\bR\x12egressAcknowledged\x12#\n" +
+	"\rurl_completed\x18\x04 \x01(\bR\furlCompleted\"g\n" +
 	"!SubmitElicitationResponseResponse\x12B\n" +
 	"\velicitation\x18\x01 \x01(\v2 .turing.v1.McpElicitationRequestR\velicitation\"Z\n" +
 	"\x19DeclineElicitationRequest\x12%\n" +

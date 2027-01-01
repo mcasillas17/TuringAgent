@@ -4288,14 +4288,65 @@ class AppLocalizationsEn extends AppLocalizations {
   String get elicitationRemoteOpWaitingBadge => 'Waiting for input';
 
   @override
+  String get elicitationRemoteOpWaitingUrlBadge => 'Waiting for browser step';
+
+  @override
   String get elicitationNeedsYouHeadline => 'Input requested by MCP tool';
 
   @override
   String get elicitationNeedsYouDetail =>
-      'A safe MCP tool is waiting for your form answers.';
+      'A safe MCP tool is waiting for your input or external browser step.';
 
   @override
   String get elicitationLoadError => 'This input request could not be loaded.';
+
+  @override
+  String elicitationUrlCardTitle(String tool) {
+    return 'External browser step requested by $tool';
+  }
+
+  @override
+  String get elicitationUrlWarningHeading =>
+      'External link — verify destination before opening';
+
+  @override
+  String elicitationUrlWarningDetail(String server, String host) {
+    return 'MCP server $server ($host) wants you to open an external HTTPS link. Turing will never open links automatically. Only open this link if you trust the verified destination host below.';
+  }
+
+  @override
+  String get elicitationUrlVerifiedHostLabel => 'Verified destination host';
+
+  @override
+  String get elicitationUrlAddressLabel => 'HTTPS URL';
+
+  @override
+  String get elicitationUrlOpenInBrowserAction => 'Open in browser';
+
+  @override
+  String get elicitationUrlCopyAction => 'Copy URL';
+
+  @override
+  String get elicitationUrlCopiedNotice => 'URL copied to clipboard.';
+
+  @override
+  String get elicitationUrlOpenFailedError =>
+      'Could not launch your browser automatically. Copy the URL above and open it manually.';
+
+  @override
+  String elicitationUrlAcknowledge(String targetHost, String server) {
+    return 'I verified destination host $targetHost and want to confirm completion to $server.';
+  }
+
+  @override
+  String get elicitationUrlConfirmAction => 'I completed this — continue';
+
+  @override
+  String get elicitationUrlConfirmingAction => 'Confirming…';
+
+  @override
+  String get elicitationUrlSubmitGenericError =>
+      'Could not confirm external browser completion. Try again.';
 
   @override
   String get voiceButtonLocalInputLabel =>

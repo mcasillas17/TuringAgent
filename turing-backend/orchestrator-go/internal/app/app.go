@@ -594,6 +594,7 @@ func New(cfg config.Config) (*App, error) {
 	mcpRegistryService.SetDeferredResultsEnabled(cfg.MCPDeferredResultsEnabled)
 	mcpRegistryService.SetDeferredTimeout(time.Duration(cfg.MCPDeferredTimeoutMS) * time.Millisecond)
 	mcpRegistryService.SetElicitationEnabled(cfg.MCPElicitationEnabled)
+	mcpRegistryService.SetURLElicitationEnabled(cfg.MCPURLElicitationEnabled)
 	mcpRegistryService.SetEventPublisher(eventBus)
 	mcpRegistryService.SetDispatcher(runtimeService)
 	mcpRegistryService.SetApprovalEnforcer(approvalService)

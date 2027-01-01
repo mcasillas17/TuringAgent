@@ -721,6 +721,13 @@ type MCPDispatchState struct {
 	// SessionKind is the owning session's kind ("chat" or "delegation") when
 	// Active is true.
 	SessionKind string
+	// TriggerOrigin is the run's durable trigger_origin ("chat", "external_mcp",
+	// "automation", "delegation") when Active is true.
+	TriggerOrigin string
+	// IsChannelOrExternal is true when the run originated from a messaging
+	// channel gateway, external inbound MCP, or inbound A2A session rather than
+	// an attended native owner chat turn.
+	IsChannelOrExternal bool
 	// Unattended is the grant check's answer, read on the same snapshot as
 	// Active; it is the zero value when the call was not unattended.
 	Unattended UnattendedCall
@@ -734,8 +741,13 @@ type MCPDispatchState struct {
 // call already in flight. No network I/O runs inside it.
 func (r *Repository) MCPDispatchActive(ctx context.Context, call MCPDispatchCall) (MCPDispatchState, error) {
 	if !call.Unattended {
-		active, kind, err := mcpDispatchLive(ctx, r.db, call)
-		return MCPDispatchState{Active: active, SessionKind: kind}, err
+		active, kind, origin, channelOrExternal, err := mcpDispatchLive(ctx, r.db, call)
+		return MCPDispatchState{
+			Active:              active,
+			SessionKind:         kind,
+			TriggerOrigin:       origin,
+			IsChannelOrExternal: channelOrExternal,
+		}, err
 	}
 	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
@@ -746,41 +758,61 @@ func (r *Repository) MCPDispatchActive(ctx context.Context, call MCPDispatchCall
 	if err != nil {
 		return MCPDispatchState{}, err
 	}
-	active, kind, err := mcpDispatchLive(ctx, tx, call)
+	active, kind, origin, channelOrExternal, err := mcpDispatchLive(ctx, tx, call)
 	if err != nil {
 		return MCPDispatchState{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return MCPDispatchState{}, err
 	}
-	return MCPDispatchState{Active: active, SessionKind: kind, Unattended: unattended}, nil
+	return MCPDispatchState{
+		Active:              active,
+		SessionKind:         kind,
+		TriggerOrigin:       origin,
+		IsChannelOrExternal: channelOrExternal,
+		Unattended:          unattended,
+	}, nil
 }
 
-func mcpDispatchLive(ctx context.Context, q rowQuerier, call MCPDispatchCall) (bool, string, error) {
-	var kind string
+func mcpDispatchLive(ctx context.Context, q rowQuerier, call MCPDispatchCall) (bool, string, string, bool, error) {
+	var (
+		kind              string
+		origin            string
+		channelOrExternal bool
+	)
 	err := q.QueryRowContext(ctx, `
-		SELECT COALESCE((
-			SELECT session.kind
-			FROM mcp_servers server
-			JOIN tools tool ON tool.mcp_server_id = server.id
-			JOIN agent_runs run ON run.id = ?
-			JOIN sessions session ON session.id = run.session_id
-			WHERE server.id = ?
-				AND tool.tool_name = ?
-				AND tool.policy = ?
-				AND server.enabled = 1
-				AND tool.present = 1
-				AND tool.enabled = 1
-				AND run.execution_active = 1
-				AND run.status = 'running'
-				AND session.deletion_state = 'active'
-			LIMIT 1
-		), '')
-	`, call.RunID, call.ServerID, call.ToolName, call.ExpectedPolicy).Scan(&kind)
-	if err != nil {
-		return false, "", err
+		SELECT session.kind,
+			run.trigger_origin,
+			CASE
+				WHEN run.trigger_origin <> 'chat' THEN 1
+				WHEN EXISTS (SELECT 1 FROM channel_inbound_events cie WHERE cie.run_id = run.id) THEN 1
+				WHEN COALESCE(json_extract(j.payload_json, '$.triggerOrigin'), '') NOT IN ('', 'chat') THEN 1
+				WHEN COALESCE(json_extract(j.payload_json, '$.memoryDestination.destinationKind'), '') IN ('channel', 'mcp_export', 'a2a') THEN 1
+				ELSE 0
+			END
+		FROM mcp_servers server
+		JOIN tools tool ON tool.mcp_server_id = server.id
+		JOIN agent_runs run ON run.id = ?
+		JOIN sessions session ON session.id = run.session_id
+		LEFT JOIN jobs j ON j.run_id = run.id
+		WHERE server.id = ?
+			AND tool.tool_name = ?
+			AND tool.policy = ?
+			AND server.enabled = 1
+			AND tool.present = 1
+			AND tool.enabled = 1
+			AND run.execution_active = 1
+			AND run.status = 'running'
+			AND session.deletion_state = 'active'
+		LIMIT 1
+	`, call.RunID, call.ServerID, call.ToolName, call.ExpectedPolicy).Scan(&kind, &origin, &channelOrExternal)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, "", "", false, nil
 	}
-	return kind != "", kind, nil
+	if err != nil {
+		return false, "", "", false, err
+	}
+	return kind != "", kind, origin, channelOrExternal, nil
 }
 
 func (r *Repository) SetMCPServerEnabled(ctx context.Context, serverID string, enabled bool) error {

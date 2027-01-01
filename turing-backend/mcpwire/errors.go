@@ -65,9 +65,20 @@ var (
 	ErrTaskOutcomeUnknown = errors.New("MCP remote task outcome is unknown")
 
 	// ErrElicitationURLModeUnsupported reports a peer that sent a URL-mode
-	// elicitation request (or included a url parameter). Form-only support
-	// refuses URL-mode flows fail-closed and never downgrades them to a form.
+	// elicitation request (or included a url parameter) when URL-mode
+	// elicitation is not explicitly enabled. Form-only callers refuse URL-mode
+	// flows fail-closed and never downgrade them to a form.
 	ErrElicitationURLModeUnsupported = errors.New("MCP URL-mode elicitation is not supported and cannot be downgraded to a form")
+
+	// ErrElicitationInvalidURL reports a URL-mode elicitation whose target URL
+	// fails HTTPS-only, length, structural, IDNA, or public-address SSRF
+	// hardening. The raw URL and its query parameters are never interpolated.
+	ErrElicitationInvalidURL = errors.New("MCP URL-mode elicitation URL is invalid or refused")
+
+	// ErrElicitationNonPublicHost reports a URL-mode elicitation targeting a
+	// loopback, private, link-local, multicast, CGNAT, special-use, or local/
+	// internal destination host.
+	ErrElicitationNonPublicHost = errors.New("MCP URL-mode elicitation destination host is not a public address")
 
 	// ErrElicitationSensitiveFieldRefused reports a form elicitation request
 	// asking for sensitive credentials (passwords, API keys, tokens, payment

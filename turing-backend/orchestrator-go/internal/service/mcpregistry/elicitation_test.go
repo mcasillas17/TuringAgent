@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,8 +14,10 @@ import (
 	"time"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
+	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/mcpwire"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/attention"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/auth"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/db"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/secretbox"
@@ -1867,4 +1870,1195 @@ func TestElicitationUnexpectedInputRequiredAuditsDelegationAndUnattendedRefusals
 			}
 		})
 	}
+}
+
+func sampleURLInputRequests(key, targetURL, message, extID string) map[string]any {
+	params := map[string]any{
+		"mode":    mcpwire.ElicitationModeURL,
+		"url":     targetURL,
+		"message": message,
+	}
+	if extID != "" {
+		params["elicitationId"] = extID
+	}
+	return map[string]any{
+		key: map[string]any{
+			"method": mcpwire.MethodElicitationCreate,
+			"params": params,
+		},
+	}
+}
+
+func TestInlineMRTRURLModeHappyPathIDNASealedCustodyAndRedactedAudit(t *testing.T) {
+	const (
+		stateSecret = "OPAQUE-URL-MRTR-STATE-SECRET-8801"
+		querySecret = "URL_QUERY_TOKEN_SECRET_8802"
+	)
+
+	var (
+		mu              sync.Mutex
+		sawFormCap      bool
+		sawURLCap       bool
+		gotState        string
+		gotStepResponse map[string]any
+		callCount       int
+	)
+
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		params, _ := req["params"].(map[string]any)
+		meta, _ := params["_meta"].(map[string]any)
+		caps, _ := meta[mcpwire.MetaKeyClientCapabilities].(map[string]any)
+		if el, ok := caps["elicitation"].(map[string]any); ok {
+			mu.Lock()
+			if _, ok := el["form"]; ok {
+				sawFormCap = true
+			}
+			if _, ok := el["url"]; ok {
+				sawURLCap = true
+			}
+			mu.Unlock()
+		}
+
+		switch req["method"] {
+		case mcpwire.MethodServerDiscover:
+			respondJSONRPC(w, req["id"], map[string]any{
+				"resultType":        "complete",
+				"supportedVersions": []string{mcpwire.ModernProtocolVersion},
+				"capabilities":      map[string]any{"tools": map[string]any{}},
+			})
+		case mcpwire.MethodToolsCall:
+			mu.Lock()
+			callCount++
+			n := callCount
+			mu.Unlock()
+			if n == 1 {
+				// Include Unicode IDN host to prove IDNA ASCII normalization.
+				respondJSONRPC(w, req["id"], map[string]any{
+					"resultType":   "input_required",
+					"requestState": stateSecret,
+					"inputRequests": sampleURLInputRequests(
+						"oauth_step",
+						"https://bücher.example/oauth/authorize?state="+querySecret,
+						"Sign in on bücher.example to authorize OAuth access.",
+						"ext-url-elicit-42",
+					),
+				})
+				return
+			}
+			mu.Lock()
+			gotState, _ = params["requestState"].(string)
+			responses, _ := params["inputResponses"].(map[string]any)
+			gotStepResponse, _ = responses["oauth_step"].(map[string]any)
+			mu.Unlock()
+			respondJSONRPC(w, req["id"], map[string]any{
+				"resultType": "complete",
+				"content":    []map[string]any{{"type": "text", "text": "url_oauth_done"}},
+			})
+		}
+	})
+
+	h := newElicitHarness(t, handler, "lookup", "safe", true, false, false)
+	h.svc.SetURLElicitationEnabled(true)
+	h.svc.SetElicitationURLLookupIP(func(_ context.Context, host string) ([]net.IPAddr, error) {
+		if host != "xn--bcher-kva.example" {
+			return nil, errors.New("unexpected non-IDNA host: " + host)
+		}
+		return []net.IPAddr{{IP: net.ParseIP("93.184.216.34")}}, nil
+	})
+	ctx := context.Background()
+
+	type callRes struct {
+		result map[string]any
+		err    error
+	}
+	done := make(chan callRes, 1)
+	go func() {
+		res, err := h.svc.CallTool(ctx, CallInput{
+			ServerID:            h.serverID,
+			RunID:               h.runID,
+			ToolName:            "lookup",
+			Args:                map[string]any{"query": "connect"},
+			AssignmentAttemptID: h.attempt,
+			ToolCallID:          "tc_url_mrtr_happy",
+		})
+		done <- callRes{res, err}
+	}()
+
+	var pending *turingv1.McpElicitationRequest
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		listed, err := h.pub.ListPendingElicitations(ctx, &turingv1.ListPendingElicitationsRequest{SessionId: h.session.SessionID})
+		if err == nil && len(listed.GetElicitations()) == 1 {
+			pending = listed.GetElicitations()[0]
+			break
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+	if pending == nil {
+		t.Fatal("timed out waiting for pending URL-mode elicitation")
+	}
+
+	if pending.GetElicitationMode() != mcpwire.ElicitationModeURL ||
+		pending.GetTargetHost() != "xn--bcher-kva.example" ||
+		pending.GetTargetUrl() != "https://xn--bcher-kva.example/oauth/authorize?state="+querySecret ||
+		pending.GetExternalElicitationId() != "ext-url-elicit-42" {
+		t.Fatalf("unexpected pending URL elicitation proto: %+v", pending)
+	}
+	if strings.Contains(pending.GetDisclosureSummary(), querySecret) {
+		t.Fatalf("disclosure_summary leaked URL query secret: %q", pending.GetDisclosureSummary())
+	}
+
+	// While pending, sealed_request_state & sealed_target_url are encrypted ciphertext
+	// with ZERO plaintext occurrences across all DB tables!
+	leaksPending, err := h.repo.MCPElicitationPlaintextLeakCount(ctx, querySecret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if leaksPending != 0 {
+		t.Fatalf("URL query secret leaked %d times in SQLite while pending", leaksPending)
+	}
+	stateLeaksPending, err := h.repo.MCPElicitationPlaintextLeakCount(ctx, stateSecret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stateLeaksPending != 0 {
+		t.Fatalf("requestState leaked %d times in SQLite while pending", stateLeaksPending)
+	}
+
+	// Missing egress_acknowledged -> FailedPrecondition.
+	if _, err := h.pub.SubmitElicitationResponse(ctx, &turingv1.SubmitElicitationResponseRequest{
+		ElicitationId:      pending.GetElicitationId(),
+		EgressAcknowledged: false,
+		UrlCompleted:       true,
+	}); status.Code(err) != codes.FailedPrecondition {
+		t.Fatalf("submit without egress_acknowledged = %v, want FailedPrecondition", err)
+	}
+	// Missing url_completed -> FailedPrecondition.
+	if _, err := h.pub.SubmitElicitationResponse(ctx, &turingv1.SubmitElicitationResponseRequest{
+		ElicitationId:      pending.GetElicitationId(),
+		EgressAcknowledged: true,
+		UrlCompleted:       false,
+	}); status.Code(err) != codes.FailedPrecondition {
+		t.Fatalf("submit without url_completed = %v, want FailedPrecondition", err)
+	}
+	// Providing form answers for a URL-mode prompt -> InvalidArgument.
+	badAns, _ := structpb.NewStruct(map[string]any{"x": "y"})
+	if _, err := h.pub.SubmitElicitationResponse(ctx, &turingv1.SubmitElicitationResponseRequest{
+		ElicitationId:      pending.GetElicitationId(),
+		EgressAcknowledged: true,
+		UrlCompleted:       true,
+		Answers:            []*turingv1.McpElicitationPromptAnswer{{RequestKey: "oauth_step", Content: badAns}},
+	}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("submit with form answers on URL mode = %v, want InvalidArgument", err)
+	}
+
+	// Valid owner confirmation completes the inline MRTR loop!
+	subResp, err := h.pub.SubmitElicitationResponse(ctx, &turingv1.SubmitElicitationResponseRequest{
+		ElicitationId:      pending.GetElicitationId(),
+		EgressAcknowledged: true,
+		UrlCompleted:       true,
+	})
+	if err != nil {
+		t.Fatalf("SubmitElicitationResponse(url) failed: %v", err)
+	}
+	if subResp.GetElicitation().GetStatus() != turingv1.McpElicitationStatus_MCP_ELICITATION_STATUS_SUBMITTED {
+		t.Fatalf("status = %v, want SUBMITTED", subResp.GetElicitation().GetStatus())
+	}
+	if subResp.GetElicitation().GetTargetUrl() != "" {
+		t.Fatalf("terminal GetElicitation must omit purged target_url, got %q", subResp.GetElicitation().GetTargetUrl())
+	}
+
+	res := <-done
+	if res.err != nil || res.result == nil {
+		t.Fatalf("CallTool URL MRTR = (%+v, %v), want success", res.result, res.err)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if !sawFormCap || !sawURLCap {
+		t.Fatalf("capabilities mismatch: sawFormCap=%v sawURLCap=%v", sawFormCap, sawURLCap)
+	}
+	if gotState != stateSecret {
+		t.Fatalf("requestState = %q, want %q", gotState, stateSecret)
+	}
+	if gotStepResponse["action"] != mcpwire.ElicitationActionAccept {
+		t.Fatalf("unexpected step response: %+v", gotStepResponse)
+	}
+	if _, hasContent := gotStepResponse["content"]; hasContent {
+		t.Fatalf("URL-mode continuation must omit content: %+v", gotStepResponse)
+	}
+
+	// Both sealed_request_state AND sealed_target_url MUST be purged!
+	sealedAfter, err := h.repo.MCPElicitationSealedCount(ctx)
+	if err != nil || sealedAfter != 0 {
+		t.Fatalf("MCPElicitationSealedCount after terminalization = (%d, %v), want (0, nil)", sealedAfter, err)
+	}
+	leaksAfter, err := h.repo.MCPElicitationPlaintextLeakCount(ctx, querySecret)
+	if err != nil || leaksAfter != 0 {
+		t.Fatalf("MCPElicitationPlaintextLeakCount(querySecret) = (%d, %v), want (0, nil)", leaksAfter, err)
+	}
+
+	// AuditService projects url_host, mode="url", outcome, server_name, and leaks zero query secrets!
+	runFilter := h.runID
+	auditResp, err := h.audit.ListAuditEntries(ctx, &turingv1.ListAuditEntriesRequest{
+		CorrelationId: &runFilter,
+		Order:         turingv1.AuditOrder_AUDIT_ORDER_ASCENDING,
+		Page:          &turingv1.PageRequest{Limit: 20},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wire, err := protojson.Marshal(auditResp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(wire), querySecret) || strings.Contains(string(wire), stateSecret) {
+		t.Fatalf("AuditService leaked URL query secret or requestState: %s", wire)
+	}
+	var sawReqAudit, sawSubAudit bool
+	for _, entry := range auditResp.GetEntries() {
+		p := entry.GetPayload()
+		switch entry.GetAction() {
+		case "mcp.elicitation.requested":
+			if p.GetEndpointHost() == "xn--bcher-kva.example" && p.GetMethod() == "url" && p.GetStatus() == "requested" && p.GetServerName() == "elicit" {
+				sawReqAudit = true
+			}
+		case "mcp.elicitation.submitted":
+			if p.GetEndpointHost() == "xn--bcher-kva.example" && p.GetMethod() == "url" && p.GetStatus() == "submitted" && p.GetServerName() == "elicit" {
+				sawSubAudit = true
+			}
+		}
+	}
+	if !sawReqAudit || !sawSubAudit {
+		t.Fatalf("missing URL-mode audit entries: req=%v sub=%v entries=%+v", sawReqAudit, sawSubAudit, auditResp.GetEntries())
+	}
+}
+
+func TestURLModeSSRFAndNonHTTPSRefusedFailClosedWithZeroSecretLeak(t *testing.T) {
+	const querySecret = "SSRF_QUERY_SECRET_SENTINEL_9101"
+
+	cases := []struct {
+		name       string
+		targetURL  string
+		lookup     backendegress.LookupIP
+		wantReason string
+	}{
+		{
+			name:       "http scheme refused",
+			targetURL:  "http://auth.vendor.example/oauth?token=" + querySecret,
+			wantReason: "invalid_elicitation_url",
+		},
+		{
+			name:       "javascript scheme refused",
+			targetURL:  "javascript:alert('" + querySecret + "')",
+			wantReason: "invalid_elicitation_url",
+		},
+		{
+			name:      "private IP DNS answer refused",
+			targetURL: "https://internal.vendor.example/oauth?token=" + querySecret,
+			lookup: func(context.Context, string) ([]net.IPAddr, error) {
+				return []net.IPAddr{{IP: net.ParseIP("10.0.0.5")}}, nil
+			},
+			wantReason: "url_ssrf_refused",
+		},
+		{
+			name:      "loopback DNS answer refused",
+			targetURL: "https://loop.vendor.example/oauth?token=" + querySecret,
+			lookup: func(context.Context, string) ([]net.IPAddr, error) {
+				return []net.IPAddr{{IP: net.ParseIP("127.0.0.1")}}, nil
+			},
+			wantReason: "url_ssrf_refused",
+		},
+		{
+			name:      "CGNAT 100.64.0.0/10 DNS answer refused",
+			targetURL: "https://cgnat.vendor.example/oauth?token=" + querySecret,
+			lookup: func(context.Context, string) ([]net.IPAddr, error) {
+				return []net.IPAddr{{IP: net.ParseIP("100.64.1.2")}}, nil
+			},
+			wantReason: "url_ssrf_refused",
+		},
+		{
+			name:      "mixed public and private DNS answer refused",
+			targetURL: "https://mixed.vendor.example/oauth?token=" + querySecret,
+			lookup: func(context.Context, string) ([]net.IPAddr, error) {
+				return []net.IPAddr{{IP: net.ParseIP("93.184.216.34")}, {IP: net.ParseIP("192.168.1.9")}}, nil
+			},
+			wantReason: "url_ssrf_refused",
+		},
+		{
+			name:       "fullwidth IDNA loopback refused",
+			targetURL:  "https://１２７.０.０.１/oauth?token=" + querySecret,
+			wantReason: "url_ssrf_refused",
+		},
+		{
+			name:       "metadata link-local IP literal refused as SSRF",
+			targetURL:  "https://169.254.169.254/latest/meta-data?token=" + querySecret,
+			wantReason: "url_ssrf_refused",
+		},
+		{
+			name:       "loopback IP literal refused as SSRF",
+			targetURL:  "https://127.0.0.1/oauth?token=" + querySecret,
+			wantReason: "url_ssrf_refused",
+		},
+		{
+			name:       "localhost hostname refused as SSRF",
+			targetURL:  "https://localhost/oauth?token=" + querySecret,
+			wantReason: "url_ssrf_refused",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var req map[string]any
+				_ = json.NewDecoder(r.Body).Decode(&req)
+				switch req["method"] {
+				case mcpwire.MethodServerDiscover:
+					respondJSONRPC(w, req["id"], map[string]any{
+						"resultType": "complete", "supportedVersions": []string{mcpwire.ModernProtocolVersion},
+						"capabilities": map[string]any{"tools": map[string]any{}},
+					})
+				case mcpwire.MethodToolsCall:
+					respondJSONRPC(w, req["id"], map[string]any{
+						"resultType":    "input_required",
+						"inputRequests": sampleURLInputRequests("bad_step", tc.targetURL, "Authorize", "ext_bad"),
+					})
+				}
+			})
+
+			h := newElicitHarness(t, handler, "lookup", "safe", true, false, false)
+			h.svc.SetURLElicitationEnabled(true)
+			if tc.lookup != nil {
+				h.svc.SetElicitationURLLookupIP(tc.lookup)
+			}
+			ctx := context.Background()
+
+			_, err := h.svc.CallTool(ctx, CallInput{
+				ServerID: h.serverID, RunID: h.runID, ToolName: "lookup",
+				Args: map[string]any{}, AssignmentAttemptID: h.attempt, ToolCallID: "tc_ssrf_" + tc.name,
+			})
+			if !errors.Is(err, mcpwire.ErrElicitationInvalidURL) {
+				t.Fatalf("CallTool = %v, want ErrElicitationInvalidURL", err)
+			}
+			if strings.Contains(err.Error(), querySecret) {
+				t.Fatalf("error leaked URL query secret: %v", err)
+			}
+			pending, err := h.pub.ListPendingElicitations(ctx, &turingv1.ListPendingElicitationsRequest{SessionId: h.session.SessionID})
+			if err != nil || len(pending.GetElicitations()) != 0 {
+				t.Fatalf("expected zero pending elicitations, got (%d, %v)", len(pending.GetElicitations()), err)
+			}
+			leaks, err := h.repo.MCPElicitationPlaintextLeakCount(ctx, querySecret)
+			if err != nil || leaks != 0 {
+				t.Fatalf("SQLite/audit/events leaked query secret (%d times, err=%v)", leaks, err)
+			}
+			var count int
+			if err := h.database.QueryRowContext(ctx, `
+				SELECT COUNT(*) FROM audit_logs
+				WHERE action = 'mcp.elicitation.refused'
+				  AND instr(payload_json, '"mode":"url"') > 0
+				  AND instr(payload_json, ?) > 0
+			`, `"reason":"`+tc.wantReason+`"`).Scan(&count); err != nil {
+				t.Fatal(err)
+			}
+			if count != 1 {
+				t.Fatalf("expected 1 refused audit row for reason %q, got %d", tc.wantReason, count)
+			}
+		})
+	}
+}
+
+func TestDeferredTaskURLModeRoundTripAndDeclineAndFlagOffGuard(t *testing.T) {
+	const querySecret = "DEFERRED_URL_QUERY_SECRET_9201"
+	const taskHandle = "deferred-url-task-secret-9202"
+
+	var (
+		mu             sync.Mutex
+		updatedAction  string
+		updatedHasBody bool
+		taskStage      int
+	)
+
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		params, _ := req["params"].(map[string]any)
+		switch req["method"] {
+		case mcpwire.MethodServerDiscover:
+			respondJSONRPC(w, req["id"], map[string]any{
+				"resultType":        "complete",
+				"supportedVersions": []string{mcpwire.ModernProtocolVersion},
+				"capabilities": map[string]any{
+					"tools":      map[string]any{},
+					"extensions": map[string]any{mcpwire.TasksExtensionKey: map[string]any{}},
+				},
+			})
+		case mcpwire.MethodToolsCall:
+			respondJSONRPC(w, req["id"], map[string]any{
+				"resultType":     "task",
+				"taskId":         taskHandle,
+				"status":         mcpwire.TaskStatusWorking,
+				"pollIntervalMs": 2000,
+			})
+		case mcpwire.MethodTasksGet:
+			mu.Lock()
+			stage := taskStage
+			mu.Unlock()
+			if stage == 0 {
+				respondJSONRPC(w, req["id"], map[string]any{
+					"resultType":     "complete",
+					"taskId":         taskHandle,
+					"status":         mcpwire.TaskStatusInputRequired,
+					"pollIntervalMs": 2000,
+					"inputRequests": sampleURLInputRequests(
+						"browser_auth",
+						"https://auth.deferred.example/connect?nonce="+querySecret,
+						"Open auth.deferred.example to connect your account.",
+						"ext_def_1",
+					),
+				})
+				return
+			}
+			respondJSONRPC(w, req["id"], map[string]any{
+				"resultType": "complete",
+				"taskId":     taskHandle,
+				"status":     mcpwire.TaskStatusCompleted,
+				"result":     map[string]any{"content": []map[string]any{{"type": "text", "text": "deferred_url_ok"}}},
+			})
+		case mcpwire.MethodTasksUpdate:
+			responses, _ := params["inputResponses"].(map[string]any)
+			step, _ := responses["browser_auth"].(map[string]any)
+			mu.Lock()
+			updatedAction, _ = step["action"].(string)
+			_, updatedHasBody = step["content"]
+			taskStage = 1
+			mu.Unlock()
+			respondJSONRPC(w, req["id"], map[string]any{"resultType": "complete"})
+		}
+	})
+
+	h := newElicitHarness(t, handler, "lookup", "safe", true, true, true)
+	h.svc.SetURLElicitationEnabled(true)
+	h.svc.SetElicitationURLLookupIP(func(context.Context, string) ([]net.IPAddr, error) {
+		return []net.IPAddr{{IP: net.ParseIP("93.184.216.34")}}, nil
+	})
+	ctx := context.Background()
+
+	receipt, err := h.svc.CallTool(ctx, CallInput{
+		ServerID: h.serverID, RunID: h.runID, ToolName: "lookup",
+		Args: map[string]any{}, AssignmentAttemptID: h.attempt, ToolCallID: "tc_def_url",
+	})
+	if err != nil {
+		t.Fatalf("CallTool deferred URL: %v", err)
+	}
+	opID, _ := receipt["operation_id"].(string)
+	if opID == "" {
+		t.Fatalf("expected deferred receipt with operation_id, got %+v", receipt)
+	}
+
+	// Poll once -> transitions deferred op to WAITING_INPUT with URL elicitation.
+	if _, err := h.database.ExecContext(ctx, `UPDATE mcp_deferred_operations SET next_poll_at_ns = 0 WHERE id = ?`, opID); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.svc.PollDeferredOperationsOnce(ctx); err != nil {
+		t.Fatalf("PollDeferredOperationsOnce(1): %v", err)
+	}
+
+	opResp, err := h.pub.GetRemoteOperation(ctx, &turingv1.GetRemoteOperationRequest{OperationId: opID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opResp.GetState() != turingv1.McpRemoteOperationState_MCP_REMOTE_OPERATION_STATE_WAITING_INPUT ||
+		!strings.Contains(opResp.GetSummary(), "external browser step") {
+		t.Fatalf("unexpected deferred op waiting URL state: state=%v summary=%q", opResp.GetState(), opResp.GetSummary())
+	}
+	elicitResp, err := h.pub.GetElicitation(ctx, &turingv1.GetElicitationRequest{ElicitationId: opResp.GetPendingElicitationId()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if elicitResp.GetElicitationMode() != mcpwire.ElicitationModeURL ||
+		elicitResp.GetTargetHost() != "auth.deferred.example" ||
+		elicitResp.GetTargetUrl() != "https://auth.deferred.example/connect?nonce="+querySecret {
+		t.Fatalf("unexpected deferred URL elicitation: %+v", elicitResp)
+	}
+
+	// Turning flag off refuses confirmation fail-closed!
+	h.svc.SetURLElicitationEnabled(false)
+	if _, err := h.pub.SubmitElicitationResponse(ctx, &turingv1.SubmitElicitationResponseRequest{
+		ElicitationId: elicitResp.GetElicitationId(), EgressAcknowledged: true, UrlCompleted: true,
+	}); status.Code(err) != codes.FailedPrecondition {
+		t.Fatalf("submit with URL flag turned off = %v, want FailedPrecondition", err)
+	}
+	h.svc.SetURLElicitationEnabled(true)
+
+	// Confirm completion -> dispatches tasks/update without content, purges sealed URL, completes op!
+	if _, err := h.pub.SubmitElicitationResponse(ctx, &turingv1.SubmitElicitationResponseRequest{
+		ElicitationId: elicitResp.GetElicitationId(), EgressAcknowledged: true, UrlCompleted: true,
+	}); err != nil {
+		t.Fatalf("SubmitElicitationResponse(deferred URL): %v", err)
+	}
+
+	mu.Lock()
+	gotAction, gotHasBody := updatedAction, updatedHasBody
+	mu.Unlock()
+	if gotAction != mcpwire.ElicitationActionAccept || gotHasBody {
+		t.Fatalf("tasks/update = (action=%q, hasContent=%v), want (accept, false)", gotAction, gotHasBody)
+	}
+
+	if err := h.svc.PollDeferredOperationsOnce(ctx); err != nil {
+		t.Fatalf("PollDeferredOperationsOnce(2): %v", err)
+	}
+	finalOp, err := h.pub.GetRemoteOperation(ctx, &turingv1.GetRemoteOperationRequest{OperationId: opID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if finalOp.GetState() != turingv1.McpRemoteOperationState_MCP_REMOTE_OPERATION_STATE_COMPLETED {
+		t.Fatalf("final deferred op state = %v, want COMPLETED", finalOp.GetState())
+	}
+	leaks, err := h.repo.MCPElicitationPlaintextLeakCount(ctx, querySecret)
+	if err != nil || leaks != 0 {
+		t.Fatalf("deferred URL query secret leaked (%d times, err=%v)", leaks, err)
+	}
+}
+
+func TestInlineMRTRURLModeDeclinePurgesSealedURLAndAudits(t *testing.T) {
+	const (
+		stateSecret = "DECLINE-URL-STATE-SECRET-9301"
+		querySecret = "DECLINE_URL_QUERY_SECRET_9302"
+	)
+
+	var (
+		mu            sync.Mutex
+		gotAction     string
+		gotHasContent bool
+		callCount     int
+	)
+
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		params, _ := req["params"].(map[string]any)
+		switch req["method"] {
+		case mcpwire.MethodServerDiscover:
+			respondJSONRPC(w, req["id"], map[string]any{
+				"resultType":        "complete",
+				"supportedVersions": []string{mcpwire.ModernProtocolVersion},
+				"capabilities":      map[string]any{"tools": map[string]any{}},
+			})
+		case mcpwire.MethodToolsCall:
+			mu.Lock()
+			callCount++
+			n := callCount
+			mu.Unlock()
+			if n == 1 {
+				respondJSONRPC(w, req["id"], map[string]any{
+					"resultType":   "input_required",
+					"requestState": stateSecret,
+					"inputRequests": sampleURLInputRequests(
+						"oauth_decline",
+						"https://auth.decline.example/oauth?secret="+querySecret,
+						"Open auth.decline.example to authorize.",
+						"ext-decline-1",
+					),
+				})
+				return
+			}
+			responses, _ := params["inputResponses"].(map[string]any)
+			step, _ := responses["oauth_decline"].(map[string]any)
+			mu.Lock()
+			gotAction, _ = step["action"].(string)
+			_, gotHasContent = step["content"]
+			mu.Unlock()
+			respondJSONRPC(w, req["id"], map[string]any{
+				"resultType": "complete",
+				"content":    []map[string]any{{"type": "text", "text": "declined_gracefully"}},
+			})
+		}
+	})
+
+	h := newElicitHarness(t, handler, "lookup", "safe", true, false, false)
+	h.svc.SetURLElicitationEnabled(true)
+	h.svc.SetElicitationURLLookupIP(func(context.Context, string) ([]net.IPAddr, error) {
+		return []net.IPAddr{{IP: net.ParseIP("93.184.216.34")}}, nil
+	})
+	ctx := context.Background()
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := h.svc.CallTool(ctx, CallInput{
+			ServerID: h.serverID, RunID: h.runID, ToolName: "lookup",
+			Args: map[string]any{}, AssignmentAttemptID: h.attempt, ToolCallID: "tc_url_decline",
+		})
+		done <- err
+	}()
+
+	var pending *turingv1.McpElicitationRequest
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		listed, err := h.pub.ListPendingElicitations(ctx, &turingv1.ListPendingElicitationsRequest{SessionId: h.session.SessionID})
+		if err == nil && len(listed.GetElicitations()) == 1 {
+			pending = listed.GetElicitations()[0]
+			break
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+	if pending == nil {
+		t.Fatal("timed out waiting for pending URL-mode elicitation to decline")
+	}
+
+	decResp, err := h.pub.DeclineElicitation(ctx, &turingv1.DeclineElicitationRequest{
+		ElicitationId: pending.GetElicitationId(),
+	})
+	if err != nil {
+		t.Fatalf("DeclineElicitation(url): %v", err)
+	}
+	if decResp.GetElicitation().GetStatus() != turingv1.McpElicitationStatus_MCP_ELICITATION_STATUS_DECLINED ||
+		decResp.GetElicitation().GetTargetUrl() != "" {
+		t.Fatalf("unexpected declined URL elicitation: %+v", decResp.GetElicitation())
+	}
+	if err := <-done; err != nil {
+		t.Fatalf("CallTool after URL decline failed: %v", err)
+	}
+
+	mu.Lock()
+	act, hasCnt := gotAction, gotHasContent
+	mu.Unlock()
+	if act != mcpwire.ElicitationActionDecline || hasCnt {
+		t.Fatalf("continuation decline = (action=%q, hasContent=%v), want (decline, false)", act, hasCnt)
+	}
+	sealedAfter, err := h.repo.MCPElicitationSealedCount(ctx)
+	if err != nil || sealedAfter != 0 {
+		t.Fatalf("sealed count after decline = (%d, %v), want (0, nil)", sealedAfter, err)
+	}
+	leaks, err := h.repo.MCPElicitationPlaintextLeakCount(ctx, querySecret)
+	if err != nil || leaks != 0 {
+		t.Fatalf("query secret leaked after decline (%d times, err=%v)", leaks, err)
+	}
+	var count int
+	if err := h.database.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM audit_logs
+		WHERE action = 'mcp.elicitation.declined'
+		  AND instr(payload_json, '"mode":"url"') > 0
+		  AND instr(payload_json, '"url_host":"auth.decline.example"') > 0
+		  AND instr(payload_json, '"outcome":"declined"') > 0
+	`).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 {
+		t.Fatalf("expected 1 URL-mode declined audit row, got %d", count)
+	}
+}
+
+func TestElicitationRefusedForChannelAndExternalMCPRuns(t *testing.T) {
+	cases := []struct {
+		name  string
+		setup func(t *testing.T, h *elicitHarness)
+	}{
+		{
+			name: "external_mcp trigger_origin",
+			setup: func(t *testing.T, h *elicitHarness) {
+				if _, err := h.database.ExecContext(context.Background(), `UPDATE agent_runs SET trigger_origin = 'external_mcp' WHERE id = ?`, h.runID); err != nil {
+					t.Fatal(err)
+				}
+			},
+		},
+		{
+			name: "channel memoryDestination",
+			setup: func(t *testing.T, h *elicitHarness) {
+				if _, err := h.database.ExecContext(context.Background(), `
+					UPDATE jobs SET payload_json = json_set(payload_json, '$.memoryDestination', json('{"destinationKind":"channel","destination":"slack_dm"}'))
+					WHERE run_id = ?`, h.runID); err != nil {
+					t.Fatal(err)
+				}
+			},
+		},
+		{
+			name: "channel triggerOrigin in job payload",
+			setup: func(t *testing.T, h *elicitHarness) {
+				if _, err := h.database.ExecContext(context.Background(), `
+					UPDATE jobs SET payload_json = json_set(payload_json, '$.triggerOrigin', 'channel')
+					WHERE run_id = ?`, h.runID); err != nil {
+					t.Fatal(err)
+				}
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var sawCap atomic.Bool
+			handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var req map[string]any
+				_ = json.NewDecoder(r.Body).Decode(&req)
+				params, _ := req["params"].(map[string]any)
+				meta, _ := params["_meta"].(map[string]any)
+				caps, _ := meta[mcpwire.MetaKeyClientCapabilities].(map[string]any)
+				if _, has := caps["elicitation"]; has {
+					sawCap.Store(true)
+				}
+				switch req["method"] {
+				case mcpwire.MethodServerDiscover:
+					respondJSONRPC(w, req["id"], map[string]any{
+						"resultType": "complete", "supportedVersions": []string{mcpwire.ModernProtocolVersion},
+						"capabilities": map[string]any{"tools": map[string]any{}},
+					})
+				case mcpwire.MethodToolsCall:
+					respondJSONRPC(w, req["id"], map[string]any{
+						"resultType":    "input_required",
+						"inputRequests": sampleURLInputRequests("k_ch", "https://auth.vendor.example/oauth", "Authorize", "ext_ch"),
+					})
+				}
+			})
+
+			h := newElicitHarness(t, handler, "lookup", "safe", true, false, false)
+			h.svc.SetURLElicitationEnabled(true)
+			h.svc.SetElicitationURLLookupIP(func(context.Context, string) ([]net.IPAddr, error) {
+				return []net.IPAddr{{IP: net.ParseIP("93.184.216.34")}}, nil
+			})
+			tc.setup(t, h)
+
+			_, err := h.svc.CallTool(context.Background(), CallInput{
+				ServerID: h.serverID, RunID: h.runID, ToolName: "lookup",
+				Args: map[string]any{}, AssignmentAttemptID: h.attempt, ToolCallID: "tc_ch_" + tc.name,
+			})
+			if !errors.Is(err, mcpwire.ErrUnexpectedInputRequired) {
+				t.Fatalf("CallTool = %v, want ErrUnexpectedInputRequired", err)
+			}
+			if sawCap.Load() {
+				t.Fatalf("%s must never advertise elicitation capability", tc.name)
+			}
+			var count int
+			if err := h.database.QueryRowContext(context.Background(), `
+				SELECT COUNT(*) FROM audit_logs
+				WHERE action = 'mcp.elicitation.refused' AND instr(payload_json, '"reason":"channel_or_external_run_refused"') > 0
+			`).Scan(&count); err != nil {
+				t.Fatal(err)
+			}
+			if count != 1 {
+				t.Fatalf("expected 1 channel_or_external_run_refused audit row, got %d", count)
+			}
+		})
+	}
+}
+
+func TestURLModeInlineTaskInitialDeferredDeclineTransientDNSDeviceScopeAndRedaction(t *testing.T) {
+	t.Run("inline task URL mode round trip with port and message/error redaction and Read-only device gate", func(t *testing.T) {
+		const (
+			querySecret = "INLINE_TASK_URL_QUERY_SECRET_7101"
+			taskHandle  = "inline-url-task-secret-7102"
+		)
+		var (
+			mu         sync.Mutex
+			stage      int
+			gotAction  string
+			gotHasBody bool
+		)
+		handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var req map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			params, _ := req["params"].(map[string]any)
+			switch req["method"] {
+			case mcpwire.MethodServerDiscover:
+				respondJSONRPC(w, req["id"], map[string]any{
+					"resultType":        "complete",
+					"supportedVersions": []string{mcpwire.ModernProtocolVersion},
+					"capabilities": map[string]any{
+						"tools":      map[string]any{},
+						"extensions": map[string]any{mcpwire.TasksExtensionKey: map[string]any{}},
+					},
+				})
+			case mcpwire.MethodToolsCall:
+				respondJSONRPC(w, req["id"], map[string]any{
+					"resultType":     "task",
+					"taskId":         taskHandle,
+					"status":         mcpwire.TaskStatusInputRequired,
+					"pollIntervalMs": 2000,
+					"inputRequests": sampleURLInputRequests(
+						"port_step",
+						"https://auth.port.example:8443/oauth?state="+querySecret,
+						"Visit https://auth.port.example:8443/oauth?state="+querySecret+" to finish auth",
+						"ext-port-1",
+					),
+				})
+			case mcpwire.MethodTasksUpdate:
+				responses, _ := params["inputResponses"].(map[string]any)
+				step, _ := responses["port_step"].(map[string]any)
+				mu.Lock()
+				gotAction, _ = step["action"].(string)
+				_, gotHasBody = step["content"]
+				stage = 1
+				mu.Unlock()
+				respondJSONRPC(w, req["id"], map[string]any{"resultType": "complete"})
+			case mcpwire.MethodTasksGet:
+				mu.Lock()
+				s := stage
+				mu.Unlock()
+				if s == 1 {
+					respondJSONRPC(w, req["id"], map[string]any{
+						"resultType": "complete",
+						"taskId":     taskHandle,
+						"status":     mcpwire.TaskStatusCompleted,
+						"result":     map[string]any{"content": []map[string]any{{"type": "text", "text": "inline_task_url_ok"}}},
+					})
+					return
+				}
+				respondJSONRPC(w, req["id"], map[string]any{
+					"resultType": "complete", "taskId": taskHandle, "status": mcpwire.TaskStatusWorking,
+				})
+			}
+		})
+
+		h := newElicitHarness(t, handler, "lookup", "safe", true, true, false)
+		h.svc.SetURLElicitationEnabled(true)
+		h.svc.SetElicitationURLLookupIP(func(context.Context, string) ([]net.IPAddr, error) {
+			return []net.IPAddr{{IP: net.ParseIP("93.184.216.34")}}, nil
+		})
+		ctx := context.Background()
+
+		done := make(chan error, 1)
+		go func() {
+			_, err := h.svc.CallTool(ctx, CallInput{
+				ServerID: h.serverID, RunID: h.runID, ToolName: "lookup",
+				Args: map[string]any{}, AssignmentAttemptID: h.attempt, ToolCallID: "tc_inline_task_url",
+			})
+			done <- err
+		}()
+
+		var pending *turingv1.McpElicitationRequest
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			listed, err := h.pub.ListPendingElicitations(ctx, &turingv1.ListPendingElicitationsRequest{SessionId: h.session.SessionID})
+			if err == nil && len(listed.GetElicitations()) == 1 {
+				pending = listed.GetElicitations()[0]
+				break
+			}
+			time.Sleep(15 * time.Millisecond)
+		}
+		if pending == nil {
+			t.Fatal("timed out waiting for inline-task URL elicitation")
+		}
+		if pending.GetTargetHost() != "auth.port.example:8443" {
+			t.Fatalf("target_host = %q, want auth.port.example:8443", pending.GetTargetHost())
+		}
+		if strings.Contains(pending.GetPrompts()[0].GetMessage(), querySecret) {
+			t.Fatalf("message leaked query secret: %q", pending.GetPrompts()[0].GetMessage())
+		}
+
+		// Read-only paired device must NOT receive the unsealed target_url (only target_host).
+		readOnlyCtx := auth.WithPrincipal(ctx, auth.Principal{
+			Kind: auth.PrincipalDevice, DeviceID: "dev_ro", Scopes: []string{repository.DeviceScopeRead},
+		})
+		roResp, err := h.pub.GetElicitation(readOnlyCtx, &turingv1.GetElicitationRequest{ElicitationId: pending.GetElicitationId()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if roResp.GetTargetUrl() != "" || roResp.GetTargetHost() != "auth.port.example:8443" {
+			t.Fatalf("read-only device got target_url=%q host=%q, want empty target_url and preserved host", roResp.GetTargetUrl(), roResp.GetTargetHost())
+		}
+		// Approvals-scoped paired device DOES receive the unsealed target_url.
+		approvalsCtx := auth.WithPrincipal(ctx, auth.Principal{
+			Kind: auth.PrincipalDevice, DeviceID: "dev_ap", Scopes: []string{repository.DeviceScopeRead, repository.DeviceScopeApprovals},
+		})
+		apResp, err := h.pub.GetElicitation(approvalsCtx, &turingv1.GetElicitationRequest{ElicitationId: pending.GetElicitationId()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if apResp.GetTargetUrl() != "https://auth.port.example:8443/oauth?state="+querySecret {
+			t.Fatalf("approvals device target_url = %q, want full verified URL", apResp.GetTargetUrl())
+		}
+
+		// Zero plaintext leakage while pending even though peer embedded URL in message!
+		if leaks, err := h.repo.MCPElicitationPlaintextLeakCount(ctx, querySecret); err != nil || leaks != 0 {
+			t.Fatalf("pending plaintext leak count = (%d, %v), want (0, nil)", leaks, err)
+		}
+
+		if _, err := h.pub.SubmitElicitationResponse(ctx, &turingv1.SubmitElicitationResponseRequest{
+			ElicitationId: pending.GetElicitationId(), EgressAcknowledged: true, UrlCompleted: true,
+		}); err != nil {
+			t.Fatalf("SubmitElicitationResponse(inline task URL): %v", err)
+		}
+		if err := <-done; err != nil {
+			t.Fatalf("CallTool inline task URL failed: %v", err)
+		}
+		mu.Lock()
+		act, hasBody := gotAction, gotHasBody
+		mu.Unlock()
+		if act != mcpwire.ElicitationActionAccept || hasBody {
+			t.Fatalf("inline tasks/update = (action=%q, hasContent=%v), want (accept, false)", act, hasBody)
+		}
+		if leaks, err := h.repo.MCPElicitationPlaintextLeakCount(ctx, querySecret); err != nil || leaks != 0 {
+			t.Fatalf("post-terminal plaintext leak count = (%d, %v), want (0, nil)", leaks, err)
+		}
+	})
+
+	t.Run("initial deferred input_required seals URL, redacts statusMessage, and supports Decline", func(t *testing.T) {
+		const querySecret = "INIT_DEF_QUERY_SECRET_7201"
+		var (
+			mu         sync.Mutex
+			declined   bool
+			gotHasBody bool
+		)
+		handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var req map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			params, _ := req["params"].(map[string]any)
+			switch req["method"] {
+			case mcpwire.MethodServerDiscover:
+				respondJSONRPC(w, req["id"], map[string]any{
+					"resultType": "complete", "supportedVersions": []string{mcpwire.ModernProtocolVersion},
+					"capabilities": map[string]any{"tools": map[string]any{}, "extensions": map[string]any{mcpwire.TasksExtensionKey: map[string]any{}}},
+				})
+			case mcpwire.MethodToolsCall:
+				respondJSONRPC(w, req["id"], map[string]any{
+					"resultType":     "task",
+					"taskId":         "init-def-task-1",
+					"status":         mcpwire.TaskStatusInputRequired,
+					"statusMessage":  "waiting on https://93.184.216.34/auth?state=" + querySecret,
+					"pollIntervalMs": 2000,
+					"inputRequests":  sampleURLInputRequests("ip_step", "https://93.184.216.34/auth?state="+querySecret, "Open public IP auth", "ext-ip-1"),
+				})
+			case mcpwire.MethodTasksUpdate:
+				responses, _ := params["inputResponses"].(map[string]any)
+				step, _ := responses["ip_step"].(map[string]any)
+				mu.Lock()
+				declined = step["action"] == mcpwire.ElicitationActionDecline
+				_, gotHasBody = step["content"]
+				mu.Unlock()
+				respondJSONRPC(w, req["id"], map[string]any{"resultType": "complete"})
+			}
+		})
+
+		h := newElicitHarness(t, handler, "lookup", "safe", true, true, true)
+		h.svc.SetURLElicitationEnabled(true)
+		ctx := context.Background()
+
+		receipt, err := h.svc.CallTool(ctx, CallInput{
+			ServerID: h.serverID, RunID: h.runID, ToolName: "lookup",
+			Args: map[string]any{}, AssignmentAttemptID: h.attempt, ToolCallID: "tc_init_def_url",
+		})
+		if err != nil {
+			t.Fatalf("CallTool initial deferred URL: %v", err)
+		}
+		opID, _ := receipt["operation_id"].(string)
+		opResp, err := h.pub.GetRemoteOperation(ctx, &turingv1.GetRemoteOperationRequest{OperationId: opID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if opResp.GetPendingElicitationId() == "" || strings.Contains(opResp.GetStatusMessage(), querySecret) {
+			t.Fatalf("unexpected initial deferred op: id=%q statusMsg=%q", opResp.GetPendingElicitationId(), opResp.GetStatusMessage())
+		}
+		elicitResp, err := h.pub.GetElicitation(ctx, &turingv1.GetElicitationRequest{ElicitationId: opResp.GetPendingElicitationId()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if elicitResp.GetTargetHost() != "93.184.216.34" {
+			t.Fatalf("public IP literal target_host = %q, want 93.184.216.34", elicitResp.GetTargetHost())
+		}
+		if _, err := h.pub.DeclineElicitation(ctx, &turingv1.DeclineElicitationRequest{ElicitationId: elicitResp.GetElicitationId()}); err != nil {
+			t.Fatalf("DeclineElicitation(deferred URL): %v", err)
+		}
+		mu.Lock()
+		gotDec, hasBody := declined, gotHasBody
+		mu.Unlock()
+		if !gotDec || hasBody {
+			t.Fatalf("deferred decline update = (declined=%v, hasBody=%v), want (true, false)", gotDec, hasBody)
+		}
+		if leaks, err := h.repo.MCPElicitationPlaintextLeakCount(ctx, querySecret); err != nil || leaks != 0 {
+			t.Fatalf("initial deferred query secret leaked (%d, %v)", leaks, err)
+		}
+	})
+
+	t.Run("deferred transient DNS blip retries and succeeds without false failure, and expiry purges sealed URL", func(t *testing.T) {
+		const querySecret = "TRANSIENT_DNS_SECRET_7301"
+		var dnsAttempts atomic.Int32
+		handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var req map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			switch req["method"] {
+			case mcpwire.MethodServerDiscover:
+				respondJSONRPC(w, req["id"], map[string]any{
+					"resultType": "complete", "supportedVersions": []string{mcpwire.ModernProtocolVersion},
+					"capabilities": map[string]any{"tools": map[string]any{}, "extensions": map[string]any{mcpwire.TasksExtensionKey: map[string]any{}}},
+				})
+			case mcpwire.MethodToolsCall:
+				respondJSONRPC(w, req["id"], map[string]any{
+					"resultType": "task", "taskId": "dns-task-1", "status": mcpwire.TaskStatusWorking, "pollIntervalMs": 2000,
+				})
+			case mcpwire.MethodTasksGet:
+				respondJSONRPC(w, req["id"], map[string]any{
+					"resultType": "complete", "taskId": "dns-task-1", "status": mcpwire.TaskStatusInputRequired, "pollIntervalMs": 2000,
+					"inputRequests": sampleURLInputRequests("dns_step", "https://flaky.dns.example/oauth?s="+querySecret, "Authorize", "ext-dns"),
+				})
+			}
+		})
+
+		h := newElicitHarness(t, handler, "lookup", "safe", true, true, true)
+		h.svc.SetURLElicitationEnabled(true)
+		h.svc.SetElicitationWaitTTL(5 * time.Second)
+		baseNow := time.Date(2027, 1, 1, 10, 0, 0, 0, time.UTC)
+		curNow := baseNow
+		h.svc.nowFunc = func() time.Time { return curNow }
+		h.svc.SetElicitationURLLookupIP(func(_ context.Context, _ string) ([]net.IPAddr, error) {
+			if dnsAttempts.Add(1) == 1 {
+				return nil, errors.New("temporary DNS lookup timeout")
+			}
+			return []net.IPAddr{{IP: net.ParseIP("93.184.216.34")}}, nil
+		})
+		ctx := context.Background()
+
+		receipt, err := h.svc.CallTool(ctx, CallInput{
+			ServerID: h.serverID, RunID: h.runID, ToolName: "lookup",
+			Args: map[string]any{}, AssignmentAttemptID: h.attempt, ToolCallID: "tc_dns_retry",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		opID, _ := receipt["operation_id"].(string)
+		if _, err := h.database.ExecContext(ctx, `UPDATE mcp_deferred_operations SET next_poll_at_ns = 0 WHERE id = ?`, opID); err != nil {
+			t.Fatal(err)
+		}
+		// Poll 1: transient DNS error reschedules without failing op.
+		if err := h.svc.PollDeferredOperationsOnce(ctx); err != nil {
+			t.Fatal(err)
+		}
+		opAfter1, err := h.pub.GetRemoteOperation(ctx, &turingv1.GetRemoteOperationRequest{OperationId: opID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if opAfter1.GetState() != turingv1.McpRemoteOperationState_MCP_REMOTE_OPERATION_STATE_WORKING {
+			t.Fatalf("after transient DNS error op state = %v, want WORKING (rescheduled)", opAfter1.GetState())
+		}
+
+		// Poll 2: DNS succeeds -> creates pending URL elicitation.
+		if _, err := h.database.ExecContext(ctx, `UPDATE mcp_deferred_operations SET next_poll_at_ns = 0 WHERE id = ?`, opID); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.svc.PollDeferredOperationsOnce(ctx); err != nil {
+			t.Fatal(err)
+		}
+		opAfter2, err := h.pub.GetRemoteOperation(ctx, &turingv1.GetRemoteOperationRequest{OperationId: opID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if opAfter2.GetState() != turingv1.McpRemoteOperationState_MCP_REMOTE_OPERATION_STATE_WAITING_INPUT {
+			t.Fatalf("after DNS recovery op state = %v, want WAITING_INPUT", opAfter2.GetState())
+		}
+
+		// Advance clock past TTL and run ExpirePendingElicitations -> purges sealed_target_url!
+		curNow = baseNow.Add(10 * time.Second)
+		if err := h.svc.ExpirePendingElicitations(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if sealed, err := h.repo.MCPElicitationSealedCount(ctx); err != nil || sealed != 0 {
+			t.Fatalf("sealed count after expiry = (%d, %v), want (0, nil)", sealed, err)
+		}
+	})
+
+	t.Run("credential drift before URL continuation audits url mode and sends nothing", func(t *testing.T) {
+		var calls atomic.Int32
+		handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var req map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			switch req["method"] {
+			case mcpwire.MethodServerDiscover:
+				respondJSONRPC(w, req["id"], map[string]any{
+					"resultType": "complete", "supportedVersions": []string{mcpwire.ModernProtocolVersion},
+					"capabilities": map[string]any{"tools": map[string]any{}},
+				})
+			case mcpwire.MethodToolsCall:
+				calls.Add(1)
+				respondJSONRPC(w, req["id"], map[string]any{
+					"resultType":    "input_required",
+					"inputRequests": sampleURLInputRequests("drift_step", "https://auth.drift.example/oauth?s=DRIFT_SECRET_7401", "Authorize", "ext-drift"),
+				})
+			}
+		})
+
+		h := newElicitHarness(t, handler, "lookup", "safe", true, false, false)
+		h.svc.SetURLElicitationEnabled(true)
+		h.svc.SetElicitationURLLookupIP(func(context.Context, string) ([]net.IPAddr, error) {
+			return []net.IPAddr{{IP: net.ParseIP("93.184.216.34")}}, nil
+		})
+		ctx := context.Background()
+
+		done := make(chan error, 1)
+		go func() {
+			_, err := h.svc.CallTool(ctx, CallInput{
+				ServerID: h.serverID, RunID: h.runID, ToolName: "lookup",
+				Args: map[string]any{}, AssignmentAttemptID: h.attempt, ToolCallID: "tc_url_drift",
+			})
+			done <- err
+		}()
+
+		var pending *turingv1.McpElicitationRequest
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			listed, err := h.pub.ListPendingElicitations(ctx, &turingv1.ListPendingElicitationsRequest{SessionId: h.session.SessionID})
+			if err == nil && len(listed.GetElicitations()) == 1 {
+				pending = listed.GetElicitations()[0]
+				break
+			}
+			time.Sleep(15 * time.Millisecond)
+		}
+		if pending == nil {
+			t.Fatal("timed out waiting for pending drift URL elicitation")
+		}
+		// Rotate server token to trigger credential drift.
+		if _, err := h.pub.RotateMcpServerToken(ctx, &turingv1.RotateMcpServerTokenRequest{
+			ServerId: h.serverID, BearerToken: "rotated-new-token",
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.pub.SubmitElicitationResponse(ctx, &turingv1.SubmitElicitationResponseRequest{
+			ElicitationId: pending.GetElicitationId(), EgressAcknowledged: true, UrlCompleted: true,
+		}); status.Code(err) != codes.FailedPrecondition {
+			t.Fatalf("submit after drift = %v, want FailedPrecondition", err)
+		}
+		if err := <-done; !errors.Is(err, repository.ErrMCPElicitationCustodyRevoked) {
+			t.Fatalf("CallTool after drift = %v, want ErrMCPElicitationCustodyRevoked", err)
+		}
+		if calls.Load() != 1 {
+			t.Fatalf("continuation was sent after credential drift: calls=%d", calls.Load())
+		}
+		var driftAudit int
+		if err := h.database.QueryRowContext(ctx, `
+			SELECT COUNT(*) FROM audit_logs
+			WHERE action = 'mcp.elicitation.refused'
+			  AND instr(payload_json, '"mode":"url"') > 0
+			  AND instr(payload_json, '"url_host":"auth.drift.example"') > 0
+			  AND instr(payload_json, '"outcome":"refused"') > 0
+			  AND instr(payload_json, '"reason":"destination_or_credential_drift"') > 0
+		`).Scan(&driftAudit); err != nil {
+			t.Fatal(err)
+		}
+		if driftAudit != 1 {
+			t.Fatalf("expected 1 URL-mode credential-drift audit row, got %d", driftAudit)
+		}
+	})
+
+	t.Run("mcpwire and internal/egress special-use IP classification parity", func(t *testing.T) {
+		sampleIPs := []string{
+			"0.0.0.1", "10.0.0.1", "100.64.0.1", "127.0.0.1", "169.254.169.254",
+			"172.16.0.1", "192.0.0.1", "192.0.2.1", "192.88.99.1", "192.168.1.1",
+			"198.18.0.1", "198.51.100.1", "203.0.113.1", "224.0.0.1", "240.0.0.1",
+			"::1", "::ffff:127.0.0.1", "64:ff9b::1", "64:ff9b:1::1", "100::1",
+			"100:0:0:1::1", "2001::1", "2001:db8::1", "2002::1", "3fff::1",
+			"5f00::1", "fc00::1", "fe80::1", "ff02::1",
+			"93.184.216.34", "1.1.1.1", "2606:2800:220:1:248:1893:25c8:1946",
+		}
+		for _, ipStr := range sampleIPs {
+			ip := net.ParseIP(ipStr)
+			egressPublic := backendegress.IsPublicIP(ip)
+			hostLit := ipStr
+			if strings.Contains(ipStr, ":") {
+				hostLit = "[" + ipStr + "]"
+			}
+			_, wireErr := mcpwire.ValidateElicitationURLStructure("https://" + hostLit + "/oauth")
+			wirePublic := wireErr == nil
+			if wirePublic != egressPublic {
+				t.Fatalf("IP %s parity mismatch: mcpwire=%v internal/egress=%v (err=%v)", ipStr, wirePublic, egressPublic, wireErr)
+			}
+		}
+	})
 }

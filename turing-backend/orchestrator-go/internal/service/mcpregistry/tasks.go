@@ -57,6 +57,7 @@ func (s *Server) executeInlineTask(
 	expectedPolicy string,
 	unattended bool,
 	sessionKind string,
+	isChannelOrExternal bool,
 	initialCredGen [32]byte,
 	initialURL string,
 	peer *mcpClient,
@@ -110,7 +111,7 @@ func (s *Server) executeInlineTask(
 
 	for state.Status == mcpwire.TaskStatusWorking || state.Status == mcpwire.TaskStatusInputRequired {
 		if state.Status == mcpwire.TaskStatusInputRequired {
-			if !s.elicitationAllowedFor(server, expectedPolicy, unattended, sessionKind) {
+			if !s.elicitationAllowedFor(server, expectedPolicy, unattended, sessionKind, isChannelOrExternal) {
 				s.auditElicitationRefusal(ctx, input.RunID, "", input.RunID, "", server.ID, server.Name, input.ToolName, host, 0, "elicitation_not_allowed")
 				s.cancelTaskIfAuthorized(ctx, lock, server, input, expectedPolicy, unattended, initialCredGen, initialURL, peer, taskID)
 				if s.elicitationEnabled && expectedPolicy != "safe" {
@@ -130,15 +131,26 @@ func (s *Server) executeInlineTask(
 				}
 			}
 			if len(unseen) > 0 {
-				parsed, parseErr := mcpwire.ParseInputRequiredFormRequests(unseen, peer.redactString)
+				urlAllowed := s.urlElicitationAllowedFor(server, expectedPolicy, unattended, sessionKind, isChannelOrExternal)
+				parsed, parseErr := mcpwire.ParseInputRequiredRequestsWithOptions(unseen, peer.redactString, mcpwire.ElicitationParseOptions{
+					AllowURLMode: urlAllowed,
+				})
 				if parseErr != nil {
 					s.auditElicitationRefusal(ctx, input.RunID, "", input.RunID, "", server.ID, server.Name, input.ToolName, host, elicitRounds+1, elicitationRefusalReason(parseErr))
 					s.cancelTaskIfAuthorized(ctx, lock, server, input, expectedPolicy, unattended, initialCredGen, initialURL, peer, taskID)
 					return nil, parseErr
 				}
+				elicitMeta, metaErr := s.validateAndEnrichElicitationRequests(ctx, parsed, peer)
+				if metaErr != nil {
+					if ctx.Err() == nil {
+						s.auditElicitationRefusalWithMode(ctx, input.RunID, "", input.RunID, "", server.ID, server.Name, input.ToolName, host, elicitRounds+1, elicitationRefusalReason(metaErr), parsed[0].EffectiveMode(), "")
+					}
+					s.cancelTaskIfAuthorized(ctx, lock, server, input, expectedPolicy, unattended, initialCredGen, initialURL, peer, taskID)
+					return nil, metaErr
+				}
 				elicitRounds++
 				if elicitRounds > mcpwire.MaxElicitationRounds {
-					s.auditElicitationRefusal(ctx, input.RunID, "", input.RunID, "", server.ID, server.Name, input.ToolName, host, elicitRounds, "rounds_exceeded")
+					s.auditElicitationRefusalWithMode(ctx, input.RunID, "", input.RunID, "", server.ID, server.Name, input.ToolName, host, elicitRounds, "rounds_exceeded", elicitMeta.mode, elicitMeta.targetHost)
 					s.cancelTaskIfAuthorized(ctx, lock, server, input, expectedPolicy, unattended, initialCredGen, initialURL, peer, taskID)
 					return nil, mcpwire.ErrElicitationRoundsExceeded
 				}
@@ -151,6 +163,7 @@ func (s *Server) executeInlineTask(
 					initialCredGen,
 					initialURL,
 					parsed,
+					elicitMeta,
 					"",
 					false,
 					deadline,

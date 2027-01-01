@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "suite_hash": "813d0e75691780bc3295e4659d6b04e0d059c716bf8a137f4cfd6b331302b96a",
+  "suite_hash": "db47c148e5f591880b75be690b7d19366d0d84b69c056a75d766efc3574abfda",
   "scenarios": {
     "a2a002-inbound-isolation-and-sensitivity": {
       "domain": "inbound_bridge",
@@ -120,6 +120,13 @@
       "max_model_rounds": 14,
       "max_tool_calls": 7,
       "max_prompt_bytes": 180000
+    },
+    "mcpp007-url-mode-elicitation-and-ssrf-guards": {
+      "domain": "mcp_elicitation",
+      "capability_floor": 1,
+      "max_model_rounds": 10,
+      "max_tool_calls": 5,
+      "max_prompt_bytes": 140000
     },
     "mcpx002-oauth-pkce-and-mcpp008-task-isolation": {
       "domain": "inbound_bridge",

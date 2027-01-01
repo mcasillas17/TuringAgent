@@ -78,6 +78,7 @@ type harnessOptions struct {
 	mcpDeferredResultsEnabled       bool
 	mcpDeferredTimeoutMS            int
 	mcpElicitationEnabled           bool
+	mcpURLElicitationEnabled        bool
 	proactiveAutoEnabled            bool
 	toolEvidenceAllowlist           []string
 	toolEvidenceMaxBytes            int
@@ -285,6 +286,7 @@ func newEvalHarness(t testing.TB, opts harnessOptions, responder RequestResponde
 		MCPDeferredResultsEnabled:       opts.mcpDeferredResultsEnabled,
 		MCPDeferredTimeoutMS:            opts.mcpDeferredTimeoutMS,
 		MCPElicitationEnabled:           opts.mcpElicitationEnabled,
+		MCPURLElicitationEnabled:        opts.mcpURLElicitationEnabled,
 		AgentTeamEnabled:                opts.agentTeamEnabled,
 		ProactiveAutoEnabled:            opts.proactiveAutoEnabled,
 		MaxDelegationsPerRun:            maxDelegations,

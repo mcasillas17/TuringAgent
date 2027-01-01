@@ -51,8 +51,9 @@ func allEvalScenarios() []evalScenario {
 		{id: "mcpp005-deferred-slot-release-and-mixed-join", run: runScenarioMCPP005DeferredSlotReleaseAndMixedJoin},
 		// Domain 12: MEM-012 memory observability traces & MEM-015 attributed tool evidence.
 		{id: "mem012-015-traces-and-attributed-tool-evidence", run: runScenarioMEM012And015TracesAndToolEvidence},
-		// Domain 13: MCPP-007 MCP 2026-07-28 MRTR user-answered form elicitation & fail-closed guards.
+		// Domain 13: MCPP-007 MCP 2026-07-28 MRTR user-answered form & opt-in URL-mode elicitation & fail-closed guards.
 		{id: "mcpp007-mrtr-form-elicitation-and-guards", run: runScenarioMCPP007MRTRFormElicitationAndGuards},
+		{id: "mcpp007-url-mode-elicitation-and-ssrf-guards", run: runScenarioMCPP007URLModeElicitationAndSSRFGuards},
 		// Domain 14: CHN-TG-001 Telegram DM adapter & MOB-002 opaque-envelope blind relay.
 		{id: "chntg001-telegram-dm-and-mob002-blind-relay", run: runScenarioCHNTG001TelegramDMAndMOB002BlindRelay},
 		// Domain 15: PRO-001 proactive GitHub watches, TUR-028b quiet gates, F17 sticky dismiss & F20 write-ahead hashes.

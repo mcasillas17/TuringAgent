@@ -238,7 +238,8 @@ func (s *Server) CallTool(ctx context.Context, input CallInput) (map[string]any,
 		return nil, err
 	}
 	tasksAllowed := s.tasksAllowedFor(current)
-	elicitationAllowed := s.elicitationAllowedFor(current, policy, unattended.Unattended, dispatch.SessionKind)
+	elicitationAllowed := s.elicitationAllowedFor(current, policy, unattended.Unattended, dispatch.SessionKind, dispatch.IsChannelOrExternal)
+	urlElicitationAllowed := s.urlElicitationAllowedFor(current, policy, unattended.Unattended, dispatch.SessionKind, dispatch.IsChannelOrExternal)
 	var initialCredGen [32]byte
 	if tasksAllowed || elicitationAllowed {
 		var credErr error
@@ -260,6 +261,7 @@ func (s *Server) CallTool(ctx context.Context, input CallInput) (map[string]any,
 		era:                    s.effectiveClientEra(),
 		tasksEnabled:           tasksAllowed,
 		formElicitationEnabled: elicitationAllowed,
+		urlElicitationEnabled:  urlElicitationAllowed,
 		customHeaders:          resolvedAuth.customHeaders,
 		secrets:                resolvedAuth.secrets,
 		toolParamBindings:      paramBindings,
@@ -281,6 +283,8 @@ func (s *Server) CallTool(ctx context.Context, input CallInput) (map[string]any,
 			refusalReason = "unattended_run_refused"
 		case errors.Is(err, mcpwire.ErrUnexpectedInputRequired) && s.elicitationEnabled && dispatch.SessionKind != "chat":
 			refusalReason = "delegation_session_refused"
+		case errors.Is(err, mcpwire.ErrUnexpectedInputRequired) && s.elicitationEnabled && dispatch.IsChannelOrExternal:
+			refusalReason = "channel_or_external_run_refused"
 		case isTypedElicitationRefusal(err):
 			refusalReason = elicitationRefusalReason(err)
 		}
@@ -305,7 +309,7 @@ func (s *Server) CallTool(ctx context.Context, input CallInput) (map[string]any,
 		return nil, err
 	}
 	if outcome.inputRequired != nil {
-		// Release the credential read lock before waiting on user form input
+		// Release the credential read lock before waiting on user input
 		// so credential rotation or server deletion is never blocked and
 		// immediately fences any subsequent continuation dispatch.
 		lockHeld = false
@@ -318,6 +322,7 @@ func (s *Server) CallTool(ctx context.Context, input CallInput) (map[string]any,
 			policy,
 			unattended.Unattended,
 			dispatch.SessionKind,
+			dispatch.IsChannelOrExternal,
 			initialCredGen,
 			current.URL,
 			resolvedAuth,
@@ -346,6 +351,7 @@ func (s *Server) CallTool(ctx context.Context, input CallInput) (map[string]any,
 			policy,
 			unattended.Unattended,
 			dispatch.SessionKind,
+			dispatch.IsChannelOrExternal,
 			initialCredGen,
 			current.URL,
 			peer,
@@ -367,6 +373,7 @@ func (s *Server) CallTool(ctx context.Context, input CallInput) (map[string]any,
 			policy,
 			unattended.Unattended,
 			dispatch.SessionKind,
+			dispatch.IsChannelOrExternal,
 			initialCredGen,
 			current.URL,
 			peer,

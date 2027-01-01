@@ -7,15 +7,23 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
+	"net/netip"
+	"net/url"
+	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
+	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/mcpwire"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/auth"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/ids"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
+	"golang.org/x/net/idna"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/structpb"
@@ -30,7 +38,37 @@ const (
 	deferredUpdateTotalTimeout   = 25 * time.Second
 	maxDeferredUpdateAttempts    = 3
 	deferredUpdateRetryDelay     = 500 * time.Millisecond
+	elicitationURLResolveTimeout = 5 * time.Second
 )
+
+var errElicitationURLResolutionTransient = errors.New("destination host lookup failed transiently")
+
+func registerElicitationURLSecrets(peer *mcpClient, targetURL string) {
+	if peer == nil || targetURL == "" {
+		return
+	}
+	peer.addSecret(targetURL)
+	if parsed, err := url.Parse(targetURL); err == nil && parsed.RawQuery != "" {
+		peer.addSecret(parsed.RawQuery)
+		if values, qErr := url.ParseQuery(parsed.RawQuery); qErr == nil {
+			for _, vals := range values {
+				for _, v := range vals {
+					if len(v) >= 6 {
+						peer.addSecret(v)
+					}
+				}
+			}
+		}
+	}
+}
+
+func callerMayReadElicitationTargetURL(ctx context.Context) bool {
+	principal, ok := auth.PrincipalFromContext(ctx)
+	if !ok || principal.Kind != auth.PrincipalDevice {
+		return true
+	}
+	return slices.Contains(principal.Scopes, repository.DeviceScopeApprovals)
+}
 
 type elicitationDecision struct {
 	action            string
@@ -38,8 +76,19 @@ type elicitationDecision struct {
 	err               error
 }
 
+type validatedElicitationMeta struct {
+	mode                  string
+	targetURL             string
+	targetHost            string
+	externalElicitationID string
+}
+
 func elicitationStateAAD(elicitationID, serverID, runID string) []byte {
 	return []byte("mcp-elicitation-state:" + elicitationID + ":" + serverID + ":" + runID)
+}
+
+func elicitationURLAAD(elicitationID, serverID, runID string) []byte {
+	return []byte("mcp-elicitation-url:" + elicitationID + ":" + serverID + ":" + runID)
 }
 
 // SetElicitationEnabled toggles opt-in MCPP-007 MCP 2026-07-28 user-answered
@@ -48,7 +97,28 @@ func (s *Server) SetElicitationEnabled(enabled bool) {
 	s.elicitationEnabled = enabled
 }
 
-// SetElicitationWaitTTL overrides the default pending TTL for form
+// SetURLElicitationEnabled toggles opt-in MCP 2026-07-28 URL-mode elicitation
+// for safe (non-mutating) attended chat tools. Has no effect unless
+// SetElicitationEnabled(true) is also set.
+func (s *Server) SetURLElicitationEnabled(enabled bool) {
+	s.urlElicitationEnabled = enabled
+}
+
+// SetElicitationURLLookupIP overrides the DNS resolver used to validate
+// URL-mode elicitation target hosts against egress.ResolvePublicAddress (for
+// deterministic unit/eval tests; production defaults to net.DefaultResolver).
+func (s *Server) SetElicitationURLLookupIP(lookup backendegress.LookupIP) {
+	s.elicitationURLLookupIP = lookup
+}
+
+func (s *Server) effectiveElicitationURLLookupIP() backendegress.LookupIP {
+	if s.elicitationURLLookupIP != nil {
+		return s.elicitationURLLookupIP
+	}
+	return net.DefaultResolver.LookupIPAddr
+}
+
+// SetElicitationWaitTTL overrides the default pending TTL for form and URL
 // elicitations (used by tests; production defaults to 5m).
 func (s *Server) SetElicitationWaitTTL(ttl time.Duration) {
 	s.elicitationWaitTTL = ttl
@@ -69,16 +139,166 @@ func (s *Server) effectiveElicitationWaitTTL() time.Duration {
 //   - Non-bundled registered MCP server
 //   - Non-mutating ("safe") tool policy ONLY — approval_required mutating tools
 //     are strictly excluded
-//   - Attended owner chat session ONLY — unattended automation runs and hidden
-//     delegation specialist sessions never advertise or accept elicitation
-func (s *Server) elicitationAllowedFor(server repository.MCPServerRecord, policy string, unattended bool, sessionKind string) bool {
+//   - Attended native owner chat session ONLY — unattended automation runs,
+//     hidden delegation specialist sessions, and channel/external-MCP runs
+//     never advertise or accept elicitation
+func (s *Server) elicitationAllowedFor(
+	server repository.MCPServerRecord,
+	policy string,
+	unattended bool,
+	sessionKind string,
+	isChannelOrExternal bool,
+) bool {
 	return s.elicitationEnabled &&
 		s.effectiveClientEra() == mcpwire.ClientEraDual &&
 		s.sealer != nil &&
 		server.Tier != repository.MCPServerTierBundled &&
 		policy == "safe" &&
 		!unattended &&
-		sessionKind == "chat"
+		sessionKind == "chat" &&
+		!isChannelOrExternal
+}
+
+// urlElicitationAllowedFor reports whether a tool call may advertise and
+// accept MCP 2026-07-28 URL-mode elicitation. Requires BOTH
+// TURING_MCP_ELICITATION_ENABLED=true AND TURING_MCP_URL_ELICITATION_ENABLED=true
+// in addition to every attended safe-chat safety fence.
+func (s *Server) urlElicitationAllowedFor(
+	server repository.MCPServerRecord,
+	policy string,
+	unattended bool,
+	sessionKind string,
+	isChannelOrExternal bool,
+) bool {
+	return s.urlElicitationEnabled &&
+		s.elicitationAllowedFor(server, policy, unattended, sessionKind, isChannelOrExternal)
+}
+
+// validateElicitationTargetURL enforces full HTTPS-only + IDNA ASCII +
+// egress.ResolvePublicAddress SSRF validation on a URL-mode elicitation URL.
+// Never interpolates rawURL or query parameters into errors.
+func (s *Server) validateElicitationTargetURL(ctx context.Context, rawURL string) (string, string, error) {
+	if _, err := mcpwire.ValidateElicitationURLStructure(rawURL); err != nil {
+		return "", "", err
+	}
+	parsed, err := url.Parse(rawURL)
+	if err != nil {
+		return "", "", mcpwire.ErrElicitationInvalidURL
+	}
+	rawHost := parsed.Hostname()
+	port := parsed.Port()
+	effectivePort := port
+	if effectivePort == "" {
+		effectivePort = "443"
+	}
+
+	var asciiHost string
+	if addr, parseErr := netip.ParseAddr(rawHost); parseErr == nil {
+		addr = addr.Unmap()
+		if !backendegress.IsPublicIP(addr.AsSlice()) {
+			return "", "", fmt.Errorf("%w: %w", mcpwire.ErrElicitationInvalidURL, backendegress.ErrNonPublicAddress)
+		}
+		asciiHost = addr.String()
+	} else {
+		mapped, idnaErr := idna.Lookup.ToASCII(rawHost)
+		if idnaErr != nil || strings.TrimSpace(mapped) == "" {
+			return "", "", fmt.Errorf("%w: hostname IDNA normalization failed", mcpwire.ErrElicitationInvalidURL)
+		}
+		asciiHost = strings.TrimSuffix(strings.ToLower(mapped), ".")
+		if asciiHost == "" || asciiHost == "localhost" ||
+			strings.HasSuffix(asciiHost, ".localhost") ||
+			strings.HasSuffix(asciiHost, ".local") ||
+			strings.HasSuffix(asciiHost, ".internal") {
+			return "", "", fmt.Errorf("%w: %w", mcpwire.ErrElicitationInvalidURL, backendegress.ErrNonPublicAddress)
+		}
+		if addr, parseErr := netip.ParseAddr(asciiHost); parseErr == nil {
+			addr = addr.Unmap()
+			if !backendegress.IsPublicIP(addr.AsSlice()) {
+				return "", "", fmt.Errorf("%w: %w", mcpwire.ErrElicitationInvalidURL, backendegress.ErrNonPublicAddress)
+			}
+			asciiHost = addr.String()
+		} else {
+			resolveCtx, cancel := context.WithTimeout(ctx, elicitationURLResolveTimeout)
+			_, resolveErr := backendegress.ResolvePublicAddress(
+				resolveCtx,
+				net.JoinHostPort(asciiHost, effectivePort),
+				s.effectiveElicitationURLLookupIP(),
+			)
+			cancel()
+			if resolveErr != nil {
+				if ctx.Err() != nil {
+					return "", "", ctx.Err()
+				}
+				if errors.Is(resolveErr, backendegress.ErrNonPublicAddress) {
+					return "", "", fmt.Errorf("%w: %w", mcpwire.ErrElicitationInvalidURL, backendegress.ErrNonPublicAddress)
+				}
+				return "", "", fmt.Errorf("%w: %w", mcpwire.ErrElicitationInvalidURL, errElicitationURLResolutionTransient)
+			}
+		}
+	}
+
+	targetHost := asciiHost
+	hostForURL := asciiHost
+	if port != "" && port != "443" {
+		hostForURL = net.JoinHostPort(asciiHost, port)
+		targetHost = hostForURL
+	} else if strings.Contains(asciiHost, ":") {
+		hostForURL = "[" + asciiHost + "]"
+	}
+	clean := *parsed
+	clean.Scheme = "https"
+	clean.Host = hostForURL
+	clean.Fragment = ""
+	canonicalURL := clean.String()
+	if len(canonicalURL) > mcpwire.MaxElicitationURLBytes {
+		return "", "", fmt.Errorf("%w: canonical URL exceeds %d bytes", mcpwire.ErrElicitationInvalidURL, mcpwire.MaxElicitationURLBytes)
+	}
+	return canonicalURL, targetHost, nil
+}
+
+func (s *Server) validateAndEnrichElicitationRequests(
+	ctx context.Context,
+	requests []mcpwire.ElicitationFormRequest,
+	peer *mcpClient,
+) (validatedElicitationMeta, error) {
+	if len(requests) == 0 {
+		return validatedElicitationMeta{}, fmt.Errorf("%w: empty elicitation request list", mcpwire.ErrElicitationInvalidSchema)
+	}
+	mode := requests[0].EffectiveMode()
+	for _, req := range requests[1:] {
+		if req.EffectiveMode() != mode {
+			return validatedElicitationMeta{}, fmt.Errorf("%w: mixed elicitation modes in one round", mcpwire.ErrElicitationInvalidSchema)
+		}
+	}
+	if mode != mcpwire.ElicitationModeURL {
+		return validatedElicitationMeta{mode: mcpwire.ElicitationModeForm}, nil
+	}
+	if !s.urlElicitationEnabled {
+		return validatedElicitationMeta{}, mcpwire.ErrElicitationURLModeUnsupported
+	}
+	if len(requests) != 1 {
+		return validatedElicitationMeta{}, fmt.Errorf("%w: URL-mode elicitation allows exactly one URL prompt per round", mcpwire.ErrElicitationInvalidSchema)
+	}
+	// Register raw URL + query secrets before DNS resolution so any subsequent
+	// status message or peer error redacts them even if validation refuses the URL.
+	registerElicitationURLSecrets(peer, requests[0].URL)
+	canonicalURL, targetHost, err := s.validateElicitationTargetURL(ctx, requests[0].URL)
+	if err != nil {
+		return validatedElicitationMeta{}, err
+	}
+	registerElicitationURLSecrets(peer, canonicalURL)
+	requests[0].Message = mcpwire.SanitizePeerText(
+		mcpwire.ScrubElicitationURLFromText(requests[0].Message, canonicalURL),
+		mcpwire.MaxElicitationMessageBytes,
+	)
+	requests[0].URL = canonicalURL
+	requests[0].TargetHost = targetHost
+	return validatedElicitationMeta{
+		mode:                  mcpwire.ElicitationModeURL,
+		targetURL:             canonicalURL,
+		targetHost:            targetHost,
+		externalElicitationID: requests[0].ExternalElicitationID,
+	}, nil
 }
 
 func (s *Server) exchangeContext(parent context.Context) (context.Context, context.CancelFunc) {
@@ -180,6 +400,50 @@ func (s *Server) recordElicitationAudit(ctx context.Context, actorType, action, 
 	}
 }
 
+func (s *Server) auditElicitationRequested(
+	ctx context.Context,
+	rec repository.MCPElicitationRecord,
+	requests []mcpwire.ElicitationFormRequest,
+) {
+	if rec.EffectiveElicitationMode() == mcpwire.ElicitationModeURL {
+		payload := map[string]any{
+			"elicitation_id": rec.ID,
+			"session_id":     rec.SessionID,
+			"run_id":         rec.RunID,
+			"server_id":      rec.MCPServerID,
+			"server_name":    rec.ServerName,
+			"tool_name":      rec.ToolName,
+			"endpoint_host":  rec.PinnedEndpointHost,
+			"url_host":       rec.TargetHost,
+			"mode":           mcpwire.ElicitationModeURL,
+			"round_number":   rec.RoundNumber,
+			"outcome":        "requested",
+		}
+		if rec.OperationID != "" {
+			payload["operation_id"] = rec.OperationID
+		}
+		s.recordElicitationAudit(ctx, "system", "mcp.elicitation.requested", rec.ID, payload)
+		return
+	}
+	payload := map[string]any{
+		"elicitation_id": rec.ID,
+		"session_id":     rec.SessionID,
+		"run_id":         rec.RunID,
+		"server_id":      rec.MCPServerID,
+		"server_name":    rec.ServerName,
+		"tool_name":      rec.ToolName,
+		"endpoint_host":  rec.PinnedEndpointHost,
+		"mode":           rec.Mode,
+		"round_number":   rec.RoundNumber,
+		"request_count":  len(requests),
+		"field_names":    mcpwire.ElicitationFieldNames(requests),
+	}
+	if rec.OperationID != "" {
+		payload["operation_id"] = rec.OperationID
+	}
+	s.recordElicitationAudit(ctx, "system", "mcp.elicitation.requested", rec.ID, payload)
+}
+
 func (s *Server) auditElicitationRefusal(
 	ctx context.Context,
 	target string,
@@ -193,6 +457,28 @@ func (s *Server) auditElicitationRefusal(
 	round int,
 	reason string,
 ) {
+	elicitMode := ""
+	if reason == "url_mode_unsupported" || reason == "url_ssrf_refused" || reason == "invalid_elicitation_url" {
+		elicitMode = mcpwire.ElicitationModeURL
+	}
+	s.auditElicitationRefusalWithMode(ctx, target, sessionID, runID, operationID, serverID, serverName, toolName, endpointHost, round, reason, elicitMode, "")
+}
+
+func (s *Server) auditElicitationRefusalWithMode(
+	ctx context.Context,
+	target string,
+	sessionID string,
+	runID string,
+	operationID string,
+	serverID string,
+	serverName string,
+	toolName string,
+	endpointHost string,
+	round int,
+	reason string,
+	elicitMode string,
+	targetHost string,
+) {
 	payload := map[string]any{
 		"run_id":        runID,
 		"server_id":     serverID,
@@ -200,6 +486,13 @@ func (s *Server) auditElicitationRefusal(
 		"tool_name":     toolName,
 		"endpoint_host": endpointHost,
 		"reason":        reason,
+	}
+	if elicitMode == mcpwire.ElicitationModeURL {
+		payload["mode"] = mcpwire.ElicitationModeURL
+		payload["outcome"] = "refused"
+		if targetHost != "" {
+			payload["url_host"] = targetHost
+		}
 	}
 	if sessionID != "" {
 		payload["session_id"] = sessionID
@@ -215,6 +508,8 @@ func (s *Server) auditElicitationRefusal(
 
 func isTypedElicitationRefusal(err error) bool {
 	return errors.Is(err, mcpwire.ErrElicitationURLModeUnsupported) ||
+		errors.Is(err, mcpwire.ErrElicitationInvalidURL) ||
+		errors.Is(err, mcpwire.ErrElicitationNonPublicHost) ||
 		errors.Is(err, mcpwire.ErrElicitationSensitiveFieldRefused) ||
 		errors.Is(err, mcpwire.ErrElicitationUnsupportedRequestMethod) ||
 		errors.Is(err, mcpwire.ErrElicitationInvalidSchema) ||
@@ -230,6 +525,11 @@ func elicitationRefusalReason(err error) string {
 	switch {
 	case errors.Is(err, mcpwire.ErrElicitationURLModeUnsupported):
 		return "url_mode_unsupported"
+	case errors.Is(err, mcpwire.ErrElicitationNonPublicHost),
+		errors.Is(err, mcpwire.ErrElicitationInvalidURL) && errors.Is(err, backendegress.ErrNonPublicAddress):
+		return "url_ssrf_refused"
+	case errors.Is(err, mcpwire.ErrElicitationInvalidURL):
+		return "invalid_elicitation_url"
 	case errors.Is(err, mcpwire.ErrElicitationSensitiveFieldRefused):
 		return "sensitive_field_refused"
 	case errors.Is(err, mcpwire.ErrElicitationUnsupportedRequestMethod):
@@ -269,6 +569,7 @@ func (s *Server) executeInlineMRTR(
 	expectedPolicy string,
 	unattended bool,
 	sessionKind string,
+	isChannelOrExternal bool,
 	initialCredGen [32]byte,
 	initialURL string,
 	resolvedAuth resolvedServerAuth,
@@ -276,7 +577,7 @@ func (s *Server) executeInlineMRTR(
 	initial mcpwire.InputRequiredPayload,
 ) (map[string]any, error) {
 	host := endpointHostFor(initialURL)
-	if !s.elicitationAllowedFor(server, expectedPolicy, unattended, sessionKind) {
+	if !s.elicitationAllowedFor(server, expectedPolicy, unattended, sessionKind, isChannelOrExternal) {
 		s.auditElicitationRefusal(ctx, input.RunID, "", input.RunID, "", server.ID, server.Name, input.ToolName, host, 0, "elicitation_not_allowed")
 		if expectedPolicy != "safe" {
 			return nil, mcpwire.ErrElicitationMutatingToolRefused
@@ -300,6 +601,15 @@ func (s *Server) executeInlineMRTR(
 			peer.addSecret(payload.RequestState)
 		}
 
+		elicitMeta, metaErr := s.validateAndEnrichElicitationRequests(ctx, payload.Requests, peer)
+		if metaErr != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			s.auditElicitationRefusalWithMode(ctx, input.RunID, "", input.RunID, "", server.ID, server.Name, input.ToolName, host, round, elicitationRefusalReason(metaErr), payload.Requests[0].EffectiveMode(), "")
+			return nil, metaErr
+		}
+
 		elicitID, decision, err := s.awaitInlineElicitation(
 			ctx,
 			server,
@@ -309,6 +619,7 @@ func (s *Server) executeInlineMRTR(
 			initialCredGen,
 			initialURL,
 			payload.Requests,
+			elicitMeta,
 			payload.RequestState,
 			payload.HasRequestState,
 			time.Time{},
@@ -324,7 +635,7 @@ func (s *Server) executeInlineMRTR(
 		if err := s.verifyTaskPollCustodyLocked(ctx, server, input, "safe", false, initialCredGen, initialURL); err != nil {
 			lock.RUnlock()
 			s.markInlineDeliveryFailed(ctx, elicitID, "Authorization, policy, endpoint, or credentials changed before continuation was sent.")
-			s.auditElicitationRefusal(ctx, elicitID, "", input.RunID, "", server.ID, server.Name, input.ToolName, host, round, "destination_or_credential_drift")
+			s.auditElicitationRefusalWithMode(ctx, elicitID, "", input.RunID, "", server.ID, server.Name, input.ToolName, host, round, "destination_or_credential_drift", elicitMeta.mode, elicitMeta.targetHost)
 			return nil, repository.ErrMCPElicitationCustodyRevoked
 		}
 
@@ -366,7 +677,7 @@ func (s *Server) executeInlineMRTR(
 
 		if nextOutcome.task != nil {
 			if receipt, handled, deferErr := s.tryDeferTask(
-				ctx, lock, server, input, expectedPolicy, unattended, sessionKind, initialCredGen, initialURL, peer, *nextOutcome.task,
+				ctx, lock, server, input, expectedPolicy, unattended, sessionKind, isChannelOrExternal, initialCredGen, initialURL, peer, *nextOutcome.task,
 			); handled {
 				if deferErr != nil {
 					return nil, deferErr
@@ -374,7 +685,7 @@ func (s *Server) executeInlineMRTR(
 				return receipt, nil
 			}
 			return s.executeInlineTask(
-				ctx, lock, server, input, expectedPolicy, unattended, sessionKind, initialCredGen, initialURL, peer, *nextOutcome.task,
+				ctx, lock, server, input, expectedPolicy, unattended, sessionKind, isChannelOrExternal, initialCredGen, initialURL, peer, *nextOutcome.task,
 			)
 		}
 		if nextOutcome.inputRequired != nil {
@@ -413,6 +724,7 @@ func (s *Server) awaitInlineElicitation(
 	initialCredGen [32]byte,
 	initialURL string,
 	requests []mcpwire.ElicitationFormRequest,
+	elicitMeta validatedElicitationMeta,
 	requestState string,
 	hasRequestState bool,
 	hardDeadline time.Time,
@@ -424,6 +736,14 @@ func (s *Server) awaitInlineElicitation(
 		sealedState, err = s.sealer.Seal([]byte(requestState), elicitationStateAAD(elicitID, server.ID, input.RunID))
 		if err != nil {
 			return "", elicitationDecision{}, errors.New("seal MCP elicitation requestState failed")
+		}
+	}
+	var sealedTargetURL []byte
+	if elicitMeta.mode == mcpwire.ElicitationModeURL {
+		var err error
+		sealedTargetURL, err = s.sealer.Seal([]byte(elicitMeta.targetURL), elicitationURLAAD(elicitID, server.ID, input.RunID))
+		if err != nil {
+			return "", elicitationDecision{}, errors.New("seal MCP elicitation target URL failed")
 		}
 	}
 
@@ -449,42 +769,34 @@ func (s *Server) awaitInlineElicitation(
 	defer s.unregisterElicitationWaiter(elicitID)
 
 	created, err := s.repo.CreateMCPElicitation(ctx, repository.CreateMCPElicitationInput{
-		ElicitationID:        elicitID,
-		RunID:                input.RunID,
-		ToolCallID:           input.ToolCallID,
-		DispatchAttemptID:    input.AssignmentAttemptID,
-		Mode:                 mode,
-		RoundNumber:          round,
-		MCPServerID:          server.ID,
-		ServerName:           server.Name,
-		ToolName:             input.ToolName,
-		PinnedEndpoint:       initialURL,
-		PinnedEndpointHost:   endpointHostFor(initialURL),
-		CredentialGeneration: initialCredGen,
-		Requests:             requests,
-		SealedRequestState:   sealedState,
-		HasRequestState:      hasRequestState,
-		ExpiresAt:            expiresAt,
-		Now:                  nowTime,
+		ElicitationID:         elicitID,
+		RunID:                 input.RunID,
+		ToolCallID:            input.ToolCallID,
+		DispatchAttemptID:     input.AssignmentAttemptID,
+		Mode:                  mode,
+		ElicitationMode:       elicitMeta.mode,
+		TargetHost:            elicitMeta.targetHost,
+		ExternalElicitationID: elicitMeta.externalElicitationID,
+		RoundNumber:           round,
+		MCPServerID:           server.ID,
+		ServerName:            server.Name,
+		ToolName:              input.ToolName,
+		PinnedEndpoint:        initialURL,
+		PinnedEndpointHost:    endpointHostFor(initialURL),
+		CredentialGeneration:  initialCredGen,
+		Requests:              requests,
+		SealedRequestState:    sealedState,
+		SealedTargetURL:       sealedTargetURL,
+		HasRequestState:       hasRequestState,
+		ExpiresAt:             expiresAt,
+		Now:                   nowTime,
 	})
 	if err != nil {
 		return "", elicitationDecision{}, err
 	}
 
 	s.publishRepoEvents(created.Events)
-	s.recordElicitationAudit(ctx, "system", "mcp.elicitation.requested", elicitID, map[string]any{
-		"elicitation_id": elicitID,
-		"session_id":     created.Elicitation.SessionID,
-		"run_id":         input.RunID,
-		"server_id":      server.ID,
-		"server_name":    server.Name,
-		"tool_name":      input.ToolName,
-		"endpoint_host":  created.Elicitation.PinnedEndpointHost,
-		"mode":           mode,
-		"round_number":   created.Elicitation.RoundNumber,
-		"request_count":  len(requests),
-		"field_names":    mcpwire.ElicitationFieldNames(requests),
-	})
+	s.auditElicitationRequested(ctx, created.Elicitation, requests)
 
 	waitDuration := expiresAt.Sub(nowTime)
 	timer := time.NewTimer(waitDuration)
@@ -698,7 +1010,9 @@ func (s *Server) handleDeferredTaskInputRequired(
 		return
 	}
 
-	parsed, parseErr := mcpwire.ParseInputRequiredFormRequests(unseen, peer.redactString)
+	parsed, parseErr := mcpwire.ParseInputRequiredRequestsWithOptions(unseen, peer.redactString, mcpwire.ElicitationParseOptions{
+		AllowURLMode: s.elicitationEnabled && s.urlElicitationEnabled,
+	})
 	if parseErr != nil {
 		reason := elicitationRefusalReason(parseErr)
 		s.auditElicitationRefusal(ctx, op.ID, op.SessionID, op.ParentRunID, op.ID, op.MCPServerID, op.ServerName, op.ToolName, op.PinnedEndpointHost, 0, reason)
@@ -706,7 +1020,51 @@ func (s *Server) handleDeferredTaskInputRequired(
 			OperationID:   op.ID,
 			PollerID:      pollerID,
 			Status:        repository.MCPDeferredStatusFailed,
-			StatusMessage: nextState.StatusMessage,
+			StatusMessage: peer.redactString(nextState.StatusMessage),
+			ErrorCode:     reason,
+			Now:           nowTime,
+		})
+		return
+	}
+	elicitMeta, metaErr := s.validateAndEnrichElicitationRequests(ctx, parsed, peer)
+	if metaErr != nil {
+		if ctx.Err() != nil {
+			relCtx, relCancel := detachedBoundedContext(ctx, postCommitStatusTimeout)
+			_ = s.repo.ReleaseMCPDeferredOperationLease(relCtx, op.ID, pollerID)
+			relCancel()
+			return
+		}
+		if errors.Is(metaErr, errElicitationURLResolutionTransient) && op.TransientErrorCount < maxDeferredTransientPollErrors {
+			nextErrors := op.TransientErrorCount + 1
+			delay := deferredRetryDelay(op.PollIntervalMS, nextErrors, nil)
+			nextPoll := nowTime.Add(delay)
+			if nextPoll.After(deadline) {
+				s.handleDeferredDeadlineExceeded(ctx, pollerID, op, nowTime)
+				return
+			}
+			res, resErr := s.repo.RescheduleMCPDeferredOperationPoll(ctx, repository.RescheduleMCPDeferredPollInput{
+				OperationID:         op.ID,
+				PollerID:            pollerID,
+				Status:              repository.MCPDeferredStatusWorking,
+				StatusMessage:       peer.redactString(nextState.StatusMessage),
+				PollIntervalMS:      delay.Milliseconds(),
+				TransientErrorCount: nextErrors,
+				NextPollAt:          nextPoll,
+				DeadlineAt:          deadline,
+				Now:                 nowTime,
+			})
+			if resErr == nil {
+				s.publishRepoEvents(res.Events)
+			}
+			return
+		}
+		reason := elicitationRefusalReason(metaErr)
+		s.auditElicitationRefusalWithMode(ctx, op.ID, op.SessionID, op.ParentRunID, op.ID, op.MCPServerID, op.ServerName, op.ToolName, op.PinnedEndpointHost, 0, reason, parsed[0].EffectiveMode(), "")
+		s.finalizeAndPublish(ctx, repository.FinalizeMCPDeferredOperationInput{
+			OperationID:   op.ID,
+			PollerID:      pollerID,
+			Status:        repository.MCPDeferredStatusFailed,
+			StatusMessage: peer.redactString(nextState.StatusMessage),
 			ErrorCode:     reason,
 			Now:           nowTime,
 		})
@@ -719,7 +1077,7 @@ func (s *Server) handleDeferredTaskInputRequired(
 		return
 	}
 	if priorRounds >= mcpwire.MaxElicitationRounds {
-		s.auditElicitationRefusal(ctx, op.ID, op.SessionID, op.ParentRunID, op.ID, op.MCPServerID, op.ServerName, op.ToolName, op.PinnedEndpointHost, priorRounds+1, "rounds_exceeded")
+		s.auditElicitationRefusalWithMode(ctx, op.ID, op.SessionID, op.ParentRunID, op.ID, op.MCPServerID, op.ServerName, op.ToolName, op.PinnedEndpointHost, priorRounds+1, "rounds_exceeded", elicitMeta.mode, elicitMeta.targetHost)
 		s.finalizeAndPublish(ctx, repository.FinalizeMCPDeferredOperationInput{
 			OperationID: op.ID,
 			PollerID:    pollerID,
@@ -750,23 +1108,37 @@ func (s *Server) handleDeferredTaskInputRequired(
 	}
 
 	elicitID := ids.New("mcpelicit")
+	var sealedTargetURL []byte
+	if elicitMeta.mode == mcpwire.ElicitationModeURL {
+		var sealErr error
+		sealedTargetURL, sealErr = s.sealer.Seal([]byte(elicitMeta.targetURL), elicitationURLAAD(elicitID, op.MCPServerID, op.ParentRunID))
+		if sealErr != nil {
+			_ = s.repo.ReleaseMCPDeferredOperationLease(ctx, op.ID, pollerID)
+			log.Printf("seal deferred MCP elicitation target URL for %s failed: %v", op.ID, sealErr)
+			return
+		}
+	}
 	created, err := s.repo.CreateMCPElicitation(ctx, repository.CreateMCPElicitationInput{
-		ElicitationID:        elicitID,
-		RunID:                op.ParentRunID,
-		ToolCallID:           op.ParentToolCallID,
-		DispatchAttemptID:    op.DispatchAttemptID,
-		OperationID:          op.ID,
-		Mode:                 repository.MCPElicitationModeDeferredTask,
-		RoundNumber:          priorRounds + 1,
-		MCPServerID:          op.MCPServerID,
-		ServerName:           op.ServerName,
-		ToolName:             op.ToolName,
-		PinnedEndpoint:       op.PinnedEndpoint,
-		PinnedEndpointHost:   op.PinnedEndpointHost,
-		CredentialGeneration: credGen,
-		Requests:             parsed,
-		ExpiresAt:            expiresAt,
-		Now:                  nowTime,
+		ElicitationID:         elicitID,
+		RunID:                 op.ParentRunID,
+		ToolCallID:            op.ParentToolCallID,
+		DispatchAttemptID:     op.DispatchAttemptID,
+		OperationID:           op.ID,
+		Mode:                  repository.MCPElicitationModeDeferredTask,
+		ElicitationMode:       elicitMeta.mode,
+		TargetHost:            elicitMeta.targetHost,
+		ExternalElicitationID: elicitMeta.externalElicitationID,
+		RoundNumber:           priorRounds + 1,
+		MCPServerID:           op.MCPServerID,
+		ServerName:            op.ServerName,
+		ToolName:              op.ToolName,
+		PinnedEndpoint:        op.PinnedEndpoint,
+		PinnedEndpointHost:    op.PinnedEndpointHost,
+		CredentialGeneration:  credGen,
+		Requests:              parsed,
+		SealedTargetURL:       sealedTargetURL,
+		ExpiresAt:             expiresAt,
+		Now:                   nowTime,
 	})
 	_ = s.repo.ReleaseMCPDeferredOperationLease(ctx, op.ID, pollerID)
 	if err != nil {
@@ -789,20 +1161,7 @@ func (s *Server) handleDeferredTaskInputRequired(
 	}
 
 	s.publishRepoEvents(created.Events)
-	s.recordElicitationAudit(ctx, "system", "mcp.elicitation.requested", elicitID, map[string]any{
-		"elicitation_id": elicitID,
-		"session_id":     op.SessionID,
-		"run_id":         op.ParentRunID,
-		"operation_id":   op.ID,
-		"server_id":      op.MCPServerID,
-		"server_name":    op.ServerName,
-		"tool_name":      op.ToolName,
-		"endpoint_host":  op.PinnedEndpointHost,
-		"mode":           repository.MCPElicitationModeDeferredTask,
-		"round_number":   created.Elicitation.RoundNumber,
-		"request_count":  len(parsed),
-		"field_names":    mcpwire.ElicitationFieldNames(parsed),
-	})
+	s.auditElicitationRequested(ctx, created.Elicitation, parsed)
 }
 
 // --- Public gRPC handlers (MCPP-007) ---
@@ -822,8 +1181,9 @@ func (s *Server) ListPendingElicitations(ctx context.Context, req *turingv1.List
 		return nil, status.Error(codes.Internal, "list pending MCP elicitations failed")
 	}
 	out := make([]*turingv1.McpElicitationRequest, 0, len(records))
+	includeTargetURL := callerMayReadElicitationTargetURL(ctx)
 	for _, rec := range records {
-		out = append(out, elicitationProto(rec))
+		out = append(out, s.elicitationProto(rec, includeTargetURL))
 	}
 	return &turingv1.ListPendingElicitationsResponse{Elicitations: out}, nil
 }
@@ -839,7 +1199,7 @@ func (s *Server) GetElicitation(ctx context.Context, req *turingv1.GetElicitatio
 	if err != nil {
 		return nil, status.Error(codes.Internal, "get MCP elicitation failed")
 	}
-	return elicitationProto(rec), nil
+	return s.elicitationProto(rec, callerMayReadElicitationTargetURL(ctx)), nil
 }
 
 func (s *Server) SubmitElicitationResponse(ctx context.Context, req *turingv1.SubmitElicitationResponseRequest) (*turingv1.SubmitElicitationResponseResponse, error) {
@@ -902,9 +1262,34 @@ func (s *Server) SubmitElicitationResponse(ctx context.Context, req *turingv1.Su
 		return nil, s.rejectUnauthorizedElicitation(ctx, check, nowTime)
 	}
 
-	normalizedAnswers, answerBytes, err := mcpwire.ValidateElicitationResponses(check.Elicitation.Requests, rawAnswers)
-	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, err.Error())
+	isURLMode := check.Elicitation.EffectiveElicitationMode() == mcpwire.ElicitationModeURL
+	var (
+		normalizedAnswers map[string]map[string]any
+		answerBytes       int
+		resolutionNote    string
+	)
+	if isURLMode {
+		if !s.elicitationEnabled || !s.urlElicitationEnabled {
+			return nil, status.Error(codes.FailedPrecondition, "MCP URL-mode elicitation is disabled")
+		}
+		if !req.GetUrlCompleted() {
+			return nil, status.Error(codes.FailedPrecondition, "URL-mode elicitation completion must be explicitly confirmed before continuing")
+		}
+		for _, content := range rawAnswers {
+			if len(content) > 0 {
+				return nil, status.Error(codes.InvalidArgument, "URL-mode elicitation does not accept form answers")
+			}
+		}
+		resolutionNote = "Confirmed completed externally by owner after destination host acknowledgment."
+	} else {
+		if req.GetUrlCompleted() {
+			return nil, status.Error(codes.InvalidArgument, "url_completed is only valid for URL-mode elicitations")
+		}
+		normalizedAnswers, answerBytes, err = mcpwire.ValidateElicitationResponses(check.Elicitation.Requests, rawAnswers)
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
+		resolutionNote = "Submitted by owner after destination disclosure acknowledgment."
 	}
 
 	// Persist send intent atomically BEFORE transmitting answers so concurrent
@@ -913,7 +1298,7 @@ func (s *Server) SubmitElicitationResponse(ctx context.Context, req *turingv1.Su
 		ElicitationID:    check.Elicitation.ID,
 		Status:           repository.MCPElicitationStatusSubmitted,
 		ResolutionAction: mcpwire.ElicitationActionAccept,
-		ResolutionNote:   "Submitted by owner after destination disclosure acknowledgment.",
+		ResolutionNote:   resolutionNote,
 		Now:              nowTime,
 	})
 	if errors.Is(err, repository.ErrMCPElicitationNotPending) {
@@ -923,29 +1308,52 @@ func (s *Server) SubmitElicitationResponse(ctx context.Context, req *turingv1.Su
 		return nil, status.Error(codes.Internal, "record MCP elicitation submission failed")
 	}
 
-	// Record redacted audit event — NEVER store raw user form values!
-	answeredFieldNames := collectAnsweredFieldNames(normalizedAnswers)
-	s.recordElicitationAudit(ctx, "client", "mcp.elicitation.submitted", check.Elicitation.ID, map[string]any{
-		"elicitation_id":       check.Elicitation.ID,
-		"session_id":           check.Elicitation.SessionID,
-		"run_id":               check.Elicitation.RunID,
-		"operation_id":         check.Elicitation.OperationID,
-		"server_id":            check.Elicitation.MCPServerID,
-		"server_name":          check.Elicitation.ServerName,
-		"tool_name":            check.Elicitation.ToolName,
-		"endpoint_host":        check.Elicitation.PinnedEndpointHost,
-		"mode":                 check.Elicitation.Mode,
-		"round_number":         check.Elicitation.RoundNumber,
-		"action":               mcpwire.ElicitationActionAccept,
-		"egress_acknowledged":  true,
-		"answered_keys":        check.Elicitation.InputKeys,
-		"answered_field_names": answeredFieldNames,
-		"answer_bytes":         answerBytes,
-	})
+	// Record redacted audit event — NEVER store raw user form values or raw URLs/query params!
+	if isURLMode {
+		auditPayload := map[string]any{
+			"elicitation_id":      check.Elicitation.ID,
+			"session_id":          check.Elicitation.SessionID,
+			"run_id":              check.Elicitation.RunID,
+			"server_id":           check.Elicitation.MCPServerID,
+			"server_name":         check.Elicitation.ServerName,
+			"tool_name":           check.Elicitation.ToolName,
+			"endpoint_host":       check.Elicitation.PinnedEndpointHost,
+			"url_host":            check.Elicitation.TargetHost,
+			"mode":                mcpwire.ElicitationModeURL,
+			"round_number":        check.Elicitation.RoundNumber,
+			"action":              mcpwire.ElicitationActionAccept,
+			"outcome":             "submitted",
+			"egress_acknowledged": true,
+		}
+		if check.Elicitation.OperationID != "" {
+			auditPayload["operation_id"] = check.Elicitation.OperationID
+		}
+		s.recordElicitationAudit(ctx, "client", "mcp.elicitation.submitted", check.Elicitation.ID, auditPayload)
+	} else {
+		answeredFieldNames := collectAnsweredFieldNames(normalizedAnswers)
+		s.recordElicitationAudit(ctx, "client", "mcp.elicitation.submitted", check.Elicitation.ID, map[string]any{
+			"elicitation_id":       check.Elicitation.ID,
+			"session_id":           check.Elicitation.SessionID,
+			"run_id":               check.Elicitation.RunID,
+			"operation_id":         check.Elicitation.OperationID,
+			"server_id":            check.Elicitation.MCPServerID,
+			"server_name":          check.Elicitation.ServerName,
+			"tool_name":            check.Elicitation.ToolName,
+			"endpoint_host":        check.Elicitation.PinnedEndpointHost,
+			"mode":                 check.Elicitation.Mode,
+			"round_number":         check.Elicitation.RoundNumber,
+			"action":               mcpwire.ElicitationActionAccept,
+			"egress_acknowledged":  true,
+			"answered_keys":        check.Elicitation.InputKeys,
+			"answered_field_names": answeredFieldNames,
+			"answer_bytes":         answerBytes,
+		})
+	}
 	s.publishRepoEvents(resolved.Events)
 
 	if check.Elicitation.Mode == repository.MCPElicitationModeDeferredTask {
-		terminalized, deliveryErr := s.sendDeferredTaskUpdateLocked(ctx, check, mcpwire.BuildAcceptInputResponses(check.Elicitation.Requests, normalizedAnswers))
+		wireResponses := mcpwire.BuildAcceptInputResponses(check.Elicitation.Requests, normalizedAnswers)
+		terminalized, deliveryErr := s.sendDeferredTaskUpdateLocked(ctx, check, wireResponses)
 		lockHeld = false
 		lock.RUnlock()
 		if deliveryErr != nil {
@@ -955,11 +1363,11 @@ func (s *Server) SubmitElicitationResponse(ctx context.Context, req *turingv1.Su
 			cancel()
 			s.publishRepoEvents(failed.Events)
 			s.kickDeferredPoller()
-			return nil, status.Error(codes.Unavailable, "could not deliver form answers to the remote MCP server")
+			return nil, status.Error(codes.Unavailable, "could not deliver elicitation confirmation to the remote MCP server")
 		}
 		s.kickDeferredPoller()
 		return &turingv1.SubmitElicitationResponseResponse{
-			Elicitation: elicitationProto(resolved.Elicitation),
+			Elicitation: s.elicitationProto(resolved.Elicitation, false),
 		}, nil
 	}
 
@@ -970,13 +1378,13 @@ func (s *Server) SubmitElicitationResponse(ctx context.Context, req *turingv1.Su
 		normalizedAnswers: normalizedAnswers,
 	}) {
 		failCtx, cancel := detachedBoundedContext(ctx, postCommitStatusTimeout)
-		failed, _ := s.repo.MarkMCPElicitationDeliveryFailed(failCtx, check.Elicitation.ID, "Inline tool call ended before form answers were delivered.", false, s.currentTime())
+		failed, _ := s.repo.MarkMCPElicitationDeliveryFailed(failCtx, check.Elicitation.ID, "Inline tool call ended before elicitation confirmation was delivered.", false, s.currentTime())
 		cancel()
 		s.publishRepoEvents(failed.Events)
 		return nil, status.Error(codes.FailedPrecondition, "inline MCP tool call is no longer waiting for this elicitation")
 	}
 	return &turingv1.SubmitElicitationResponseResponse{
-		Elicitation: elicitationProto(resolved.Elicitation),
+		Elicitation: s.elicitationProto(resolved.Elicitation, false),
 	}, nil
 }
 
@@ -1025,11 +1433,16 @@ func (s *Server) DeclineElicitation(ctx context.Context, req *turingv1.DeclineEl
 		return nil, status.Error(codes.FailedPrecondition, "MCP elicitation request is no longer pending")
 	}
 
+	isURLMode := check.Elicitation.EffectiveElicitationMode() == mcpwire.ElicitationModeURL
+	declineNote := "Declined by owner; no form data was sent."
+	if isURLMode {
+		declineNote = "Declined by owner; external URL step was not confirmed."
+	}
 	resolved, err := s.repo.ResolveMCPElicitation(ctx, repository.ResolveMCPElicitationInput{
 		ElicitationID:    check.Elicitation.ID,
 		Status:           repository.MCPElicitationStatusDeclined,
 		ResolutionAction: action,
-		ResolutionNote:   "Declined by owner; no form data was sent.",
+		ResolutionNote:   declineNote,
 		Now:              nowTime,
 	})
 	if errors.Is(err, repository.ErrMCPElicitationNotPending) {
@@ -1039,19 +1452,40 @@ func (s *Server) DeclineElicitation(ctx context.Context, req *turingv1.DeclineEl
 		return nil, status.Error(codes.Internal, "record MCP elicitation decline failed")
 	}
 
-	s.recordElicitationAudit(ctx, "client", "mcp.elicitation.declined", check.Elicitation.ID, map[string]any{
-		"elicitation_id": check.Elicitation.ID,
-		"session_id":     check.Elicitation.SessionID,
-		"run_id":         check.Elicitation.RunID,
-		"operation_id":   check.Elicitation.OperationID,
-		"server_id":      check.Elicitation.MCPServerID,
-		"server_name":    check.Elicitation.ServerName,
-		"tool_name":      check.Elicitation.ToolName,
-		"endpoint_host":  check.Elicitation.PinnedEndpointHost,
-		"mode":           check.Elicitation.Mode,
-		"round_number":   check.Elicitation.RoundNumber,
-		"action":         action,
-	})
+	if isURLMode {
+		auditPayload := map[string]any{
+			"elicitation_id": check.Elicitation.ID,
+			"session_id":     check.Elicitation.SessionID,
+			"run_id":         check.Elicitation.RunID,
+			"server_id":      check.Elicitation.MCPServerID,
+			"server_name":    check.Elicitation.ServerName,
+			"tool_name":      check.Elicitation.ToolName,
+			"endpoint_host":  check.Elicitation.PinnedEndpointHost,
+			"url_host":       check.Elicitation.TargetHost,
+			"mode":           mcpwire.ElicitationModeURL,
+			"round_number":   check.Elicitation.RoundNumber,
+			"action":         action,
+			"outcome":        declinedActionVerb(action),
+		}
+		if check.Elicitation.OperationID != "" {
+			auditPayload["operation_id"] = check.Elicitation.OperationID
+		}
+		s.recordElicitationAudit(ctx, "client", "mcp.elicitation.declined", check.Elicitation.ID, auditPayload)
+	} else {
+		s.recordElicitationAudit(ctx, "client", "mcp.elicitation.declined", check.Elicitation.ID, map[string]any{
+			"elicitation_id": check.Elicitation.ID,
+			"session_id":     check.Elicitation.SessionID,
+			"run_id":         check.Elicitation.RunID,
+			"operation_id":   check.Elicitation.OperationID,
+			"server_id":      check.Elicitation.MCPServerID,
+			"server_name":    check.Elicitation.ServerName,
+			"tool_name":      check.Elicitation.ToolName,
+			"endpoint_host":  check.Elicitation.PinnedEndpointHost,
+			"mode":           check.Elicitation.Mode,
+			"round_number":   check.Elicitation.RoundNumber,
+			"action":         action,
+		})
+	}
 	s.publishRepoEvents(resolved.Events)
 
 	if check.Elicitation.Mode == repository.MCPElicitationModeDeferredTask {
@@ -1076,7 +1510,7 @@ func (s *Server) DeclineElicitation(ctx context.Context, req *turingv1.DeclineEl
 		}
 		s.kickDeferredPoller()
 		return &turingv1.DeclineElicitationResponse{
-			Elicitation: elicitationProto(resolved.Elicitation),
+			Elicitation: s.elicitationProto(resolved.Elicitation, false),
 		}, nil
 	}
 
@@ -1084,7 +1518,7 @@ func (s *Server) DeclineElicitation(ctx context.Context, req *turingv1.DeclineEl
 	lock.RUnlock()
 	_ = s.deliverElicitationDecision(check.Elicitation.ID, elicitationDecision{action: action})
 	return &turingv1.DeclineElicitationResponse{
-		Elicitation: elicitationProto(resolved.Elicitation),
+		Elicitation: s.elicitationProto(resolved.Elicitation, false),
 	}, nil
 }
 
@@ -1102,9 +1536,18 @@ func (s *Server) sendDeferredTaskUpdateLocked(
 	if err != nil {
 		return false, err
 	}
-	peer, resolvedAuth, err := s.buildDeferredPeerLocked(detachedCtx, check.Server, taskID, true)
+	peer, resolvedAuth, err := s.buildDeferredPeerLocked(detachedCtx, check.Server, taskID, true, s.urlElicitationEnabled)
 	if err != nil {
 		return false, err
+	}
+	if check.Elicitation.EffectiveElicitationMode() == mcpwire.ElicitationModeURL &&
+		len(check.Elicitation.SealedTargetURL) > 0 && s.sealer != nil {
+		if rawURL, openErr := s.sealer.Open(
+			check.Elicitation.SealedTargetURL,
+			elicitationURLAAD(check.Elicitation.ID, check.Elicitation.MCPServerID, check.Elicitation.RunID),
+		); openErr == nil {
+			registerElicitationURLSecrets(peer, string(rawURL))
+		}
 	}
 
 	var updateErr error
@@ -1174,7 +1617,7 @@ func (s *Server) rejectUnauthorizedElicitation(
 		}
 		return status.Error(codes.FailedPrecondition, "MCP elicitation request has expired")
 	}
-	s.auditElicitationRefusal(
+	s.auditElicitationRefusalWithMode(
 		ctx,
 		check.Elicitation.ID,
 		check.Elicitation.SessionID,
@@ -1186,17 +1629,19 @@ func (s *Server) rejectUnauthorizedElicitation(
 		check.Elicitation.PinnedEndpointHost,
 		check.Elicitation.RoundNumber,
 		check.RevokeCode,
+		check.Elicitation.EffectiveElicitationMode(),
+		check.Elicitation.TargetHost,
 	)
 	if res, err := s.repo.ResolveMCPElicitation(ctx, repository.ResolveMCPElicitationInput{
 		ElicitationID:  check.Elicitation.ID,
 		Status:         repository.MCPElicitationStatusCancelled,
-		ResolutionNote: "Authorization, policy, endpoint, or credentials changed; answers were not sent.",
+		ResolutionNote: "Authorization, policy, endpoint, or credentials changed; elicitation response was not sent.",
 		Now:            nowTime,
 	}); err == nil {
 		s.publishRepoEvents(res.Events)
 	}
 	s.deliverElicitationDecision(check.Elicitation.ID, elicitationDecision{err: repository.ErrMCPElicitationCustodyRevoked})
-	return status.Errorf(codes.FailedPrecondition, "MCP elicitation authorization or destination changed (%s); form answers were not sent", check.RevokeCode)
+	return status.Errorf(codes.FailedPrecondition, "MCP elicitation authorization or destination changed (%s); response was not sent", check.RevokeCode)
 }
 
 func collectAnsweredFieldNames(normalized map[string]map[string]any) []string {
@@ -1210,7 +1655,7 @@ func collectAnsweredFieldNames(normalized map[string]map[string]any) []string {
 	return names
 }
 
-func elicitationProto(rec repository.MCPElicitationRecord) *turingv1.McpElicitationRequest {
+func (s *Server) elicitationProto(rec repository.MCPElicitationRecord, includeTargetURL bool) *turingv1.McpElicitationRequest {
 	prompts := make([]*turingv1.McpElicitationFormPrompt, 0, len(rec.Requests))
 	for _, req := range rec.Requests {
 		fields := make([]*turingv1.McpElicitationField, 0, len(req.Fields))
@@ -1248,28 +1693,41 @@ func elicitationProto(rec repository.MCPElicitationRecord) *turingv1.McpElicitat
 			Fields:     fields,
 		})
 	}
+	var targetURL string
+	if includeTargetURL &&
+		rec.EffectiveElicitationMode() == mcpwire.ElicitationModeURL &&
+		rec.Status == repository.MCPElicitationStatusPending &&
+		len(rec.SealedTargetURL) > 0 && s.sealer != nil {
+		if raw, err := s.sealer.Open(rec.SealedTargetURL, elicitationURLAAD(rec.ID, rec.MCPServerID, rec.RunID)); err == nil {
+			targetURL = string(raw)
+		}
+	}
 	return &turingv1.McpElicitationRequest{
-		ElicitationId:     rec.ID,
-		SessionId:         rec.SessionID,
-		RunId:             rec.RunID,
-		OperationId:       rec.OperationID,
-		ServerId:          rec.MCPServerID,
-		ServerName:        rec.ServerName,
-		ToolName:          rec.ToolName,
-		Endpoint:          rec.PinnedEndpoint,
-		EndpointHost:      rec.PinnedEndpointHost,
-		Mode:              rec.Mode,
-		RoundNumber:       int32(rec.RoundNumber),
-		MaxRounds:         mcpwire.MaxElicitationRounds,
-		Status:            elicitationStatusProto(rec.Status),
-		ResolutionAction:  rec.ResolutionAction,
-		ResolutionNote:    rec.ResolutionNote,
-		DisclosureSummary: rec.DisclosureSummary,
-		Prompts:           prompts,
-		CreatedAt:         rec.CreatedAt,
-		UpdatedAt:         rec.UpdatedAt,
-		ExpiresAt:         rec.ExpiresAt,
-		ResolvedAt:        rec.ResolvedAt,
+		ElicitationId:         rec.ID,
+		SessionId:             rec.SessionID,
+		RunId:                 rec.RunID,
+		OperationId:           rec.OperationID,
+		ServerId:              rec.MCPServerID,
+		ServerName:            rec.ServerName,
+		ToolName:              rec.ToolName,
+		Endpoint:              rec.PinnedEndpoint,
+		EndpointHost:          rec.PinnedEndpointHost,
+		Mode:                  rec.Mode,
+		RoundNumber:           int32(rec.RoundNumber),
+		MaxRounds:             mcpwire.MaxElicitationRounds,
+		Status:                elicitationStatusProto(rec.Status),
+		ResolutionAction:      rec.ResolutionAction,
+		ResolutionNote:        rec.ResolutionNote,
+		DisclosureSummary:     rec.DisclosureSummary,
+		Prompts:               prompts,
+		CreatedAt:             rec.CreatedAt,
+		UpdatedAt:             rec.UpdatedAt,
+		ExpiresAt:             rec.ExpiresAt,
+		ResolvedAt:            rec.ResolvedAt,
+		ElicitationMode:       rec.EffectiveElicitationMode(),
+		TargetUrl:             targetURL,
+		TargetHost:            rec.TargetHost,
+		ExternalElicitationId: rec.ExternalElicitationID,
 	}
 }
 

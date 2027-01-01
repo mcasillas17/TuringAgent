@@ -89,6 +89,7 @@ type mcpClientOptions struct {
 	era                    mcpwire.ClientEra
 	tasksEnabled           bool
 	formElicitationEnabled bool
+	urlElicitationEnabled  bool
 	customHeaders          map[string]string
 	secrets                []string
 	toolParamBindings      map[string][]mcpwire.ParamHeaderBinding
@@ -107,6 +108,7 @@ type mcpClient struct {
 	era                    mcpwire.ClientEra
 	tasksEnabled           bool
 	formElicitationEnabled bool
+	urlElicitationEnabled  bool
 	customHeaders          map[string]string
 	toolParamBindings      map[string][]mcpwire.ParamHeaderBinding
 	mu                     sync.Mutex
@@ -225,6 +227,7 @@ func newMCPClientWithOptions(endpoint string, token string, httpClient *http.Cli
 		era:                    era,
 		tasksEnabled:           opts.tasksEnabled,
 		formElicitationEnabled: opts.formElicitationEnabled,
+		urlElicitationEnabled:  opts.formElicitationEnabled && opts.urlElicitationEnabled,
 		customHeaders:          customHeaders,
 		toolParamBindings:      opts.toolParamBindings,
 		secrets:                normalizedSecretList(secrets),
@@ -291,6 +294,7 @@ func (c *mcpClient) capabilityOptions() mcpwire.ModernCapabilityOptions {
 	return mcpwire.ModernCapabilityOptions{
 		TasksEnabled:           c.tasksEnabled,
 		FormElicitationEnabled: c.formElicitationEnabled,
+		URLElicitationEnabled:  c.formElicitationEnabled && c.urlElicitationEnabled,
 	}
 }
 
@@ -345,7 +349,9 @@ func (c *mcpClient) decodeToolCallOutcome(raw map[string]any, err error) (mcpCal
 		c.addSecret(state.TaskID)
 		return mcpCallOutcome{task: &state}, nil
 	case mcpwire.ResultTypeInputRequired:
-		parsed, err := mcpwire.ParseInputRequiredResult(raw, c.redactString)
+		parsed, err := mcpwire.ParseInputRequiredResultWithOptions(raw, c.redactString, mcpwire.ElicitationParseOptions{
+			AllowURLMode: c.formElicitationEnabled && c.urlElicitationEnabled,
+		})
 		if err != nil {
 			return mcpCallOutcome{}, err
 		}

@@ -2259,9 +2259,50 @@
   "elicitationSubmitGenericError": "Could not submit your form answers. Try again.",
   "elicitationDeclineGenericError": "Could not decline this input request. Try again.",
   "elicitationRemoteOpWaitingBadge": "Waiting for input",
+  "elicitationRemoteOpWaitingUrlBadge": "Waiting for browser step",
   "elicitationNeedsYouHeadline": "Input requested by MCP tool",
-  "elicitationNeedsYouDetail": "A safe MCP tool is waiting for your form answers.",
+  "elicitationNeedsYouDetail": "A safe MCP tool is waiting for your input or external browser step.",
   "elicitationLoadError": "This input request could not be loaded.",
+  "elicitationUrlCardTitle": "External browser step requested by {tool}",
+  "@elicitationUrlCardTitle": {
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "elicitationUrlWarningHeading": "External link — verify destination before opening",
+  "elicitationUrlWarningDetail": "MCP server {server} ({host}) wants you to open an external HTTPS link. Turing will never open links automatically. Only open this link if you trust the verified destination host below.",
+  "@elicitationUrlWarningDetail": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      },
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "elicitationUrlVerifiedHostLabel": "Verified destination host",
+  "elicitationUrlAddressLabel": "HTTPS URL",
+  "elicitationUrlOpenInBrowserAction": "Open in browser",
+  "elicitationUrlCopyAction": "Copy URL",
+  "elicitationUrlCopiedNotice": "URL copied to clipboard.",
+  "elicitationUrlOpenFailedError": "Could not launch your browser automatically. Copy the URL above and open it manually.",
+  "elicitationUrlAcknowledge": "I verified destination host {targetHost} and want to confirm completion to {server}.",
+  "@elicitationUrlAcknowledge": {
+    "placeholders": {
+      "targetHost": {
+        "type": "String"
+      },
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "elicitationUrlConfirmAction": "I completed this — continue",
+  "elicitationUrlConfirmingAction": "Confirming…",
+  "elicitationUrlSubmitGenericError": "Could not confirm external browser completion. Try again.",
   "voiceButtonLocalInputLabel": "Record voice note (tap or hold to talk)",
   "voiceButtonRecordingLabel": "Stop voice recording",
   "voiceButtonBusyLabel": "Stop local voice",

@@ -14,6 +14,7 @@ class RemoteOperationCard extends StatelessWidget {
     this.onCancel,
     this.cancelling = false,
     this.elicitation,
+    this.waitingForUrl = false,
   });
 
   final RemoteOperation operation;
@@ -26,6 +27,10 @@ class RemoteOperationCard extends StatelessWidget {
   /// Embedded [ElicitationFormCard] rendered directly on this card while
   /// [operation] is in `waiting_input` state (MCPP-007).
   final Widget? elicitation;
+
+  /// True when the pending elicitation embedded on this card is a URL-mode
+  /// external browser step.
+  final bool waitingForUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +65,7 @@ class RemoteOperationCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 1),
                   child: Icon(
-                    _stateIcon(operation),
+                    _stateIcon(operation, waitingForUrl: waitingForUrl),
                     size: 18,
                     color: stateColor,
                   ),
@@ -80,7 +85,11 @@ class RemoteOperationCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 _StatusBadge(
-                  label: _stateBadgeLabel(context, operation),
+                  label: _stateBadgeLabel(
+                    context,
+                    operation,
+                    waitingForUrl: waitingForUrl,
+                  ),
                   color: stateColor,
                 ),
               ],
@@ -90,7 +99,11 @@ class RemoteOperationCard extends StatelessWidget {
               liveRegion: true,
               child: Text(
                 operation.summary.isEmpty
-                    ? _stateBadgeLabel(context, operation)
+                    ? _stateBadgeLabel(
+                        context,
+                        operation,
+                        waitingForUrl: waitingForUrl,
+                      )
                     : operation.summary,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: palette.textMuted,
@@ -143,10 +156,17 @@ class RemoteOperationCard extends StatelessWidget {
 
   static String _stateBadgeLabel(
     BuildContext context,
-    RemoteOperation operation,
-  ) => switch (operation.state) {
+    RemoteOperation operation, {
+    bool waitingForUrl = false,
+  }) => switch (operation.state) {
     'pending' => 'Pending',
     'working' => 'Working',
+    'waiting_input' when waitingForUrl =>
+      Localizations.of<AppLocalizations>(
+        context,
+        AppLocalizations,
+      )?.elicitationRemoteOpWaitingUrlBadge ??
+      'Waiting for browser step',
     'waiting_input' =>
       Localizations.of<AppLocalizations>(
         context,
@@ -162,10 +182,14 @@ class RemoteOperationCard extends StatelessWidget {
         _ => operation.state,
       };
 
-  static IconData _stateIcon(RemoteOperation operation) =>
+  static IconData _stateIcon(
+    RemoteOperation operation, {
+    bool waitingForUrl = false,
+  }) =>
       switch (operation.state) {
         'pending' => Icons.schedule,
         'working' => Icons.autorenew,
+        'waiting_input' when waitingForUrl => Icons.open_in_new,
         'waiting_input' => Icons.edit_note_outlined,
         'cancel_requested' => Icons.cancel_schedule_send_outlined,
         'completed' =>

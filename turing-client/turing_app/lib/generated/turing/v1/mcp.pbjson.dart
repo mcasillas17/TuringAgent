@@ -1010,6 +1010,16 @@ const McpElicitationRequest$json = {
     {'1': 'updated_at', '3': 19, '4': 1, '5': 9, '10': 'updatedAt'},
     {'1': 'expires_at', '3': 20, '4': 1, '5': 9, '10': 'expiresAt'},
     {'1': 'resolved_at', '3': 21, '4': 1, '5': 9, '10': 'resolvedAt'},
+    {'1': 'elicitation_mode', '3': 22, '4': 1, '5': 9, '10': 'elicitationMode'},
+    {'1': 'target_url', '3': 23, '4': 1, '5': 9, '10': 'targetUrl'},
+    {'1': 'target_host', '3': 24, '4': 1, '5': 9, '10': 'targetHost'},
+    {
+      '1': 'external_elicitation_id',
+      '3': 25,
+      '4': 1,
+      '5': 9,
+      '10': 'externalElicitationId'
+    },
   ],
 };
 
@@ -1028,7 +1038,10 @@ final $typed_data.Uint8List mcpElicitationRequestDescriptor = $convert.base64Dec
     'YXJ5GBAgASgJUhFkaXNjbG9zdXJlU3VtbWFyeRI9Cgdwcm9tcHRzGBEgAygLMiMudHVyaW5nLn'
     'YxLk1jcEVsaWNpdGF0aW9uRm9ybVByb21wdFIHcHJvbXB0cxIdCgpjcmVhdGVkX2F0GBIgASgJ'
     'UgljcmVhdGVkQXQSHQoKdXBkYXRlZF9hdBgTIAEoCVIJdXBkYXRlZEF0Eh0KCmV4cGlyZXNfYX'
-    'QYFCABKAlSCWV4cGlyZXNBdBIfCgtyZXNvbHZlZF9hdBgVIAEoCVIKcmVzb2x2ZWRBdA==');
+    'QYFCABKAlSCWV4cGlyZXNBdBIfCgtyZXNvbHZlZF9hdBgVIAEoCVIKcmVzb2x2ZWRBdBIpChBl'
+    'bGljaXRhdGlvbl9tb2RlGBYgASgJUg9lbGljaXRhdGlvbk1vZGUSHQoKdGFyZ2V0X3VybBgXIA'
+    'EoCVIJdGFyZ2V0VXJsEh8KC3RhcmdldF9ob3N0GBggASgJUgp0YXJnZXRIb3N0EjYKF2V4dGVy'
+    'bmFsX2VsaWNpdGF0aW9uX2lkGBkgASgJUhVleHRlcm5hbEVsaWNpdGF0aW9uSWQ=');
 
 @$core.Deprecated('Use listPendingElicitationsRequestDescriptor instead')
 const ListPendingElicitationsRequest$json = {
@@ -1121,16 +1134,17 @@ const SubmitElicitationResponseRequest$json = {
       '5': 8,
       '10': 'egressAcknowledged'
     },
+    {'1': 'url_completed', '3': 4, '4': 1, '5': 8, '10': 'urlCompleted'},
   ],
 };
 
 /// Descriptor for `SubmitElicitationResponseRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List submitElicitationResponseRequestDescriptor =
-    $convert.base64Decode(
-        'CiBTdWJtaXRFbGljaXRhdGlvblJlc3BvbnNlUmVxdWVzdBIlCg5lbGljaXRhdGlvbl9pZBgBIA'
-        'EoCVINZWxpY2l0YXRpb25JZBI/CgdhbnN3ZXJzGAIgAygLMiUudHVyaW5nLnYxLk1jcEVsaWNp'
-        'dGF0aW9uUHJvbXB0QW5zd2VyUgdhbnN3ZXJzEi8KE2VncmVzc19hY2tub3dsZWRnZWQYAyABKA'
-        'hSEmVncmVzc0Fja25vd2xlZGdlZA==');
+final $typed_data.Uint8List submitElicitationResponseRequestDescriptor = $convert.base64Decode(
+    'CiBTdWJtaXRFbGljaXRhdGlvblJlc3BvbnNlUmVxdWVzdBIlCg5lbGljaXRhdGlvbl9pZBgBIA'
+    'EoCVINZWxpY2l0YXRpb25JZBI/CgdhbnN3ZXJzGAIgAygLMiUudHVyaW5nLnYxLk1jcEVsaWNp'
+    'dGF0aW9uUHJvbXB0QW5zd2VyUgdhbnN3ZXJzEi8KE2VncmVzc19hY2tub3dsZWRnZWQYAyABKA'
+    'hSEmVncmVzc0Fja25vd2xlZGdlZBIjCg11cmxfY29tcGxldGVkGAQgASgIUgx1cmxDb21wbGV0'
+    'ZWQ=');
 
 @$core.Deprecated('Use submitElicitationResponseResponseDescriptor instead')
 const SubmitElicitationResponseResponse$json = {

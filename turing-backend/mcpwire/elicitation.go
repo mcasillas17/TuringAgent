@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"math"
 	"net/mail"
+	"net/netip"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -16,8 +18,9 @@ import (
 
 const (
 	// ElicitationModeForm and ElicitationModeURL are the MCP 2026-07-28
-	// elicitation/create mode values. Turing supports form mode ONLY and
-	// refuses URL mode fail-closed without downgrading it to a form.
+	// elicitation/create mode values. Form mode is the baseline MCPP-007 mode;
+	// URL mode requires explicit opt-in and is refused fail-closed without
+	// downgrading to a form whenever disabled.
 	ElicitationModeForm = "form"
 	ElicitationModeURL  = "url"
 
@@ -31,6 +34,8 @@ const (
 	// and user-supplied responses.
 	MaxElicitationRounds               = 3
 	MaxElicitationRequestsPerRound     = 4
+	MaxURLElicitationRequestsPerRound  = 1
+	MaxElicitationURLBytes             = 2048
 	MaxElicitationInputKeyBytes        = 128
 	MaxElicitationMessageBytes         = 1024
 	MaxElicitationRequestStateBytes    = 16 * 1024
@@ -46,6 +51,13 @@ const (
 	MaxElicitationAnswerValueBytes     = 4096
 	MaxElicitationTotalAnswerBytes     = 16 * 1024
 )
+
+// ElicitationParseOptions controls optional MCP 2026-07-28 elicitation modes
+// accepted when decoding peer inputRequests. AllowURLMode defaults to false
+// and fails closed with ErrElicitationURLModeUnsupported unless opted in.
+type ElicitationParseOptions struct {
+	AllowURLMode bool
+}
 
 // ElicitationEnumOption is one selectable choice in a single-select or
 // multi-select MCP form elicitation field.
@@ -74,12 +86,29 @@ type ElicitationField struct {
 	Default     any                     `json:"default,omitempty"`
 }
 
-// ElicitationFormRequest is one validated elicitation/create (mode: "form")
-// entry from an MCP 2026-07-28 inputRequests map.
+// ElicitationFormRequest is one validated elicitation/create (mode: "form" or
+// opt-in mode: "url") entry from an MCP 2026-07-28 inputRequests map.
+//
+// URL carries the transient validated HTTPS URL for URL-mode entries and is
+// tagged `json:"-"` so it is NEVER serialized into requests_json, events, or
+// plaintext storage (orchestrator persists it sealed separately).
 type ElicitationFormRequest struct {
-	Key     string             `json:"key"`
-	Message string             `json:"message"`
-	Fields  []ElicitationField `json:"fields"`
+	Key                   string             `json:"key"`
+	Mode                  string             `json:"mode,omitempty"`
+	Message               string             `json:"message"`
+	Fields                []ElicitationField `json:"fields,omitempty"`
+	URL                   string             `json:"-"`
+	TargetHost            string             `json:"targetHost,omitempty"`
+	ExternalElicitationID string             `json:"externalElicitationId,omitempty"`
+}
+
+// EffectiveMode returns "url" for URL-mode elicitation entries and "form"
+// otherwise.
+func (r ElicitationFormRequest) EffectiveMode() string {
+	if r.Mode == ElicitationModeURL {
+		return ElicitationModeURL
+	}
+	return ElicitationModeForm
 }
 
 // InputRequiredPayload is a decoded MCP 2026-07-28 resultType="input_required"
@@ -93,7 +122,7 @@ type InputRequiredPayload struct {
 }
 
 // ParseInputRequiredResult validates and decodes a modern 2026-07-28
-// resultType="input_required" response from tools/call.
+// resultType="input_required" response from tools/call in form-only mode.
 //
 // Fail-closed guarantees:
 //   - Refuses URL-mode requests (or any request carrying params.url) without
@@ -106,6 +135,19 @@ type InputRequiredPayload struct {
 //   - Redacts requestState (and caller-provided secrets) from peer messages
 //     before truncation and never interpolates requestState into errors.
 func ParseInputRequiredResult(raw map[string]any, redact func(string) string) (InputRequiredPayload, error) {
+	return ParseInputRequiredResultWithOptions(raw, redact, ElicitationParseOptions{})
+}
+
+// ParseInputRequiredResultWithOptions validates and decodes a modern
+// 2026-07-28 resultType="input_required" response from tools/call under
+// explicit mode options. URL mode is accepted ONLY when opts.AllowURLMode is
+// true; otherwise URL-mode entries fail closed with
+// ErrElicitationURLModeUnsupported and are never downgraded to a form.
+func ParseInputRequiredResultWithOptions(
+	raw map[string]any,
+	redact func(string) string,
+	opts ElicitationParseOptions,
+) (InputRequiredPayload, error) {
 	rt, ok := raw["resultType"].(string)
 	if !ok || rt != ResultTypeInputRequired {
 		return InputRequiredPayload{}, ErrUnsupportedResultType
@@ -141,7 +183,7 @@ func ParseInputRequiredResult(raw map[string]any, redact func(string) string) (I
 	if !ok {
 		return InputRequiredPayload{}, fmt.Errorf("%w: inputRequests must be an object", ErrElicitationInvalidSchema)
 	}
-	requests, err := ParseInputRequiredFormRequests(reqMap, effectiveRedact)
+	requests, err := ParseInputRequiredRequestsWithOptions(reqMap, effectiveRedact, opts)
 	if err != nil {
 		return InputRequiredPayload{}, err
 	}
@@ -150,9 +192,22 @@ func ParseInputRequiredResult(raw map[string]any, redact func(string) string) (I
 }
 
 // ParseInputRequiredFormRequests validates and parses an MCP 2026-07-28
-// inputRequests map from either an MRTR tools/call response or a tasks/get
-// status="input_required" response.
+// inputRequests map in form-only mode (refusing URL mode fail-closed).
 func ParseInputRequiredFormRequests(rawRequests map[string]any, redact func(string) string) ([]ElicitationFormRequest, error) {
+	return ParseInputRequiredRequestsWithOptions(rawRequests, redact, ElicitationParseOptions{})
+}
+
+// ParseInputRequiredRequestsWithOptions validates and parses an MCP 2026-07-28
+// inputRequests map from either an MRTR tools/call response or a tasks/get
+// status="input_required" response under explicit mode options.
+//
+// Mixing form and URL prompts within one round is refused fail-closed, and a
+// URL-mode round is bounded to at most MaxURLElicitationRequestsPerRound (1).
+func ParseInputRequiredRequestsWithOptions(
+	rawRequests map[string]any,
+	redact func(string) string,
+	opts ElicitationParseOptions,
+) ([]ElicitationFormRequest, error) {
 	if len(rawRequests) == 0 {
 		return nil, fmt.Errorf("%w: inputRequests must contain at least one request", ErrElicitationInvalidSchema)
 	}
@@ -168,6 +223,7 @@ func ParseInputRequiredFormRequests(rawRequests map[string]any, redact func(stri
 
 	totalFields := 0
 	requests := make([]ElicitationFormRequest, 0, len(keys))
+	roundMode := ""
 	for _, key := range keys {
 		if err := validateElicitationIdentifier(key, MaxElicitationInputKeyBytes, "inputRequest key"); err != nil {
 			return nil, err
@@ -190,9 +246,26 @@ func ParseInputRequiredFormRequests(rawRequests map[string]any, redact func(stri
 		if !ok || params == nil {
 			return nil, fmt.Errorf("%w: elicitation/create params must be an object", ErrElicitationInvalidSchema)
 		}
-		parsed, err := parseFormElicitationParams(key, params, redact)
+		var (
+			parsed ElicitationFormRequest
+			err    error
+		)
+		if isURLModeParams(params) {
+			if !opts.AllowURLMode {
+				return nil, ErrElicitationURLModeUnsupported
+			}
+			parsed, err = parseURLElicitationParams(key, params, redact)
+		} else {
+			parsed, err = parseFormElicitationParams(key, params, redact)
+		}
 		if err != nil {
 			return nil, err
+		}
+		entryMode := parsed.EffectiveMode()
+		if roundMode == "" {
+			roundMode = entryMode
+		} else if roundMode != entryMode {
+			return nil, fmt.Errorf("%w: cannot mix form and url elicitation modes in one round", ErrElicitationInvalidSchema)
 		}
 		totalFields += len(parsed.Fields)
 		if totalFields > MaxElicitationTotalFieldsPerRound {
@@ -200,7 +273,249 @@ func ParseInputRequiredFormRequests(rawRequests map[string]any, redact func(stri
 		}
 		requests = append(requests, parsed)
 	}
+	if roundMode == ElicitationModeURL && len(requests) > MaxURLElicitationRequestsPerRound {
+		return nil, fmt.Errorf("%w: URL-mode elicitation round allows at most %d request", ErrElicitationInvalidSchema, MaxURLElicitationRequestsPerRound)
+	}
 	return requests, nil
+}
+
+func isURLModeParams(params map[string]any) bool {
+	if rawURL, hasURL := params["url"]; hasURL && rawURL != nil {
+		return true
+	}
+	if rawMode, hasMode := params["mode"]; hasMode && rawMode != nil {
+		if mode, ok := rawMode.(string); ok && mode == ElicitationModeURL {
+			return true
+		}
+	}
+	return false
+}
+
+func parseURLElicitationParams(key string, params map[string]any, redact func(string) string) (ElicitationFormRequest, error) {
+	mode, ok := params["mode"].(string)
+	if !ok || mode != ElicitationModeURL {
+		return ElicitationFormRequest{}, fmt.Errorf("%w: URL-mode elicitation requires mode \"url\"", ErrElicitationInvalidSchema)
+	}
+	if rawSchema, hasSchema := params["requestedSchema"]; hasSchema && rawSchema != nil {
+		return ElicitationFormRequest{}, fmt.Errorf("%w: URL-mode elicitation must not carry requestedSchema", ErrElicitationInvalidSchema)
+	}
+
+	rawURL, ok := params["url"].(string)
+	if !ok || rawURL == "" {
+		return ElicitationFormRequest{}, fmt.Errorf("%w: url is required", ErrElicitationInvalidURL)
+	}
+	if containsRedactedSecret(rawURL, redact) {
+		return ElicitationFormRequest{}, fmt.Errorf("%w: url echoed a redacted secret", ErrElicitationInvalidURL)
+	}
+	hostHint, err := ValidateElicitationURLStructure(rawURL)
+	if err != nil {
+		return ElicitationFormRequest{}, err
+	}
+
+	rawMsg, ok := params["message"].(string)
+	if !ok {
+		return ElicitationFormRequest{}, fmt.Errorf("%w: elicitation message is required", ErrElicitationInvalidSchema)
+	}
+	if redact != nil {
+		rawMsg = redact(rawMsg)
+	}
+	// Scrub any echo of the target URL or its sensitive query parameters from
+	// the peer message BEFORE truncation so requests_json never persists them
+	// in plaintext (only sealed_target_url holds the URL while pending).
+	rawMsg = ScrubElicitationURLFromText(rawMsg, rawURL)
+	message := SanitizePeerText(rawMsg, MaxElicitationMessageBytes)
+	if message == "" {
+		return ElicitationFormRequest{}, fmt.Errorf("%w: elicitation message must be non-empty", ErrElicitationInvalidSchema)
+	}
+	if containsElicitationURLSecret(key, rawURL) {
+		return ElicitationFormRequest{}, fmt.Errorf("%w: inputRequest key echoed target URL or query parameters", ErrElicitationInvalidSchema)
+	}
+
+	var extID string
+	if rawExtID, hasExtID := params["elicitationId"]; hasExtID && rawExtID != nil {
+		idStr, ok := rawExtID.(string)
+		if !ok {
+			return ElicitationFormRequest{}, fmt.Errorf("%w: elicitationId must be a string", ErrElicitationInvalidSchema)
+		}
+		if err := validateElicitationIdentifier(idStr, MaxElicitationInputKeyBytes, "elicitationId"); err != nil {
+			return ElicitationFormRequest{}, err
+		}
+		if containsRedactedSecret(idStr, redact) || containsElicitationURLSecret(idStr, rawURL) {
+			return ElicitationFormRequest{}, fmt.Errorf("%w: elicitationId echoed a redacted secret", ErrElicitationInvalidSchema)
+		}
+		extID = idStr
+	}
+
+	return ElicitationFormRequest{
+		Key:                   key,
+		Mode:                  ElicitationModeURL,
+		Message:               message,
+		URL:                   rawURL,
+		TargetHost:            hostHint,
+		ExternalElicitationID: extID,
+	}, nil
+}
+
+// ScrubElicitationURLFromText replaces occurrences of targetURL and its
+// non-empty query string (both raw and parsed-value forms when non-trivial) in
+// text with "[redacted]" so peer prose never persists URL query secrets in
+// plaintext.
+func ScrubElicitationURLFromText(text, targetURL string) string {
+	if text == "" || targetURL == "" {
+		return text
+	}
+	out := strings.ReplaceAll(text, targetURL, "[redacted]")
+	if parsed, err := url.Parse(targetURL); err == nil && parsed.RawQuery != "" {
+		out = strings.ReplaceAll(out, parsed.RawQuery, "[redacted]")
+		if values, qErr := url.ParseQuery(parsed.RawQuery); qErr == nil {
+			for _, vals := range values {
+				for _, v := range vals {
+					if len(v) >= 6 {
+						out = strings.ReplaceAll(out, v, "[redacted]")
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
+func containsElicitationURLSecret(value, targetURL string) bool {
+	if value == "" || targetURL == "" {
+		return false
+	}
+	return ScrubElicitationURLFromText(value, targetURL) != value
+}
+
+var elicitationSpecialUseNetworks = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"),
+	netip.MustParsePrefix("100.64.0.0/10"),
+	netip.MustParsePrefix("192.0.0.0/24"),
+	netip.MustParsePrefix("192.0.2.0/24"),
+	netip.MustParsePrefix("192.88.99.0/24"),
+	netip.MustParsePrefix("198.18.0.0/15"),
+	netip.MustParsePrefix("198.51.100.0/24"),
+	netip.MustParsePrefix("203.0.113.0/24"),
+	netip.MustParsePrefix("240.0.0.0/4"),
+	netip.MustParsePrefix("::/96"),
+	netip.MustParsePrefix("64:ff9b::/96"),
+	netip.MustParsePrefix("64:ff9b:1::/48"),
+	netip.MustParsePrefix("100::/64"),
+	netip.MustParsePrefix("100:0:0:1::/64"),
+	netip.MustParsePrefix("2001::/23"),
+	netip.MustParsePrefix("2001:db8::/32"),
+	netip.MustParsePrefix("2002::/16"),
+	netip.MustParsePrefix("3fff::/20"),
+	netip.MustParsePrefix("5f00::/16"),
+}
+
+func isPublicElicitationIP(addr netip.Addr) bool {
+	addr = addr.Unmap()
+	if !addr.IsGlobalUnicast() || addr.IsPrivate() || addr.IsLoopback() ||
+		addr.IsLinkLocalUnicast() || addr.IsLinkLocalMulticast() || addr.IsMulticast() ||
+		addr.IsUnspecified() {
+		return false
+	}
+	for _, prefix := range elicitationSpecialUseNetworks {
+		if prefix.Contains(addr) {
+			return false
+		}
+	}
+	return true
+}
+
+func isObfuscatedNumericHost(host string) bool {
+	if host == "" || strings.Contains(host, ":") {
+		return false
+	}
+	parts := strings.Split(host, ".")
+	for _, part := range parts {
+		if part == "" {
+			return true
+		}
+		if part[0] < '0' || part[0] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// ValidateElicitationURLStructure enforces structural HTTPS-only hardening for
+// URL-mode elicitation targets: bounded length (<= 2048 bytes), no whitespace
+// or control characters, HTTPS scheme only, no userinfo or backslashes in the
+// authority, no fragments, valid port, no localhost/.local/.internal or
+// obfuscated numeric IP literals, and public-only IP literals. Callers MUST
+// additionally run IDNA ASCII normalization and public DNS resolution before
+// accepting the URL. Never interpolates rawURL into errors.
+func ValidateElicitationURLStructure(rawURL string) (string, error) {
+	if rawURL == "" || len(rawURL) > MaxElicitationURLBytes {
+		return "", fmt.Errorf("%w: url must be non-empty and at most %d bytes", ErrElicitationInvalidURL, MaxElicitationURLBytes)
+	}
+	if !utf8.ValidString(rawURL) {
+		return "", fmt.Errorf("%w: url must be valid UTF-8", ErrElicitationInvalidURL)
+	}
+	for _, r := range rawURL {
+		if unicode.IsControl(r) || unicode.IsSpace(r) {
+			return "", fmt.Errorf("%w: url must not contain control or whitespace characters", ErrElicitationInvalidURL)
+		}
+	}
+	if strings.ContainsRune(rawURL, '#') {
+		return "", fmt.Errorf("%w: url must not contain a fragment", ErrElicitationInvalidURL)
+	}
+	parsed, err := url.Parse(rawURL)
+	if err != nil || !parsed.IsAbs() || parsed.Opaque != "" {
+		return "", fmt.Errorf("%w: url must be an absolute HTTPS URL", ErrElicitationInvalidURL)
+	}
+	if !strings.EqualFold(parsed.Scheme, "https") {
+		return "", fmt.Errorf("%w: only https URLs are permitted", ErrElicitationInvalidURL)
+	}
+	if parsed.User != nil {
+		return "", fmt.Errorf("%w: url must not contain userinfo", ErrElicitationInvalidURL)
+	}
+	if parsed.Fragment != "" {
+		return "", fmt.Errorf("%w: url must not contain a fragment", ErrElicitationInvalidURL)
+	}
+	if afterScheme, ok := strings.CutPrefix(strings.ToLower(rawURL), "https://"); !ok {
+		return "", fmt.Errorf("%w: url must start with https://", ErrElicitationInvalidURL)
+	} else {
+		authority := afterScheme
+		if idx := strings.IndexAny(authority, "/?"); idx >= 0 {
+			authority = authority[:idx]
+		}
+		if strings.ContainsAny(authority, "@\\") {
+			return "", fmt.Errorf("%w: url authority contains forbidden characters", ErrElicitationInvalidURL)
+		}
+	}
+	rawHost := parsed.Hostname()
+	if rawHost == "" {
+		return "", fmt.Errorf("%w: url hostname is required", ErrElicitationInvalidURL)
+	}
+	if port := parsed.Port(); port != "" {
+		n, convErr := strconv.Atoi(port)
+		if convErr != nil || n < 1 || n > 65535 || strconv.Itoa(n) != port {
+			return "", fmt.Errorf("%w: url port is invalid", ErrElicitationInvalidURL)
+		}
+	}
+	host := strings.TrimSuffix(strings.ToLower(rawHost), ".")
+	if host == "" || host == "localhost" ||
+		strings.HasSuffix(host, ".localhost") ||
+		strings.HasSuffix(host, ".local") ||
+		strings.HasSuffix(host, ".internal") {
+		return "", fmt.Errorf("%w: %w: local or internal hostnames are refused", ErrElicitationInvalidURL, ErrElicitationNonPublicHost)
+	}
+	if strings.ContainsRune(host, '%') {
+		return "", fmt.Errorf("%w: %w: zoned IPv6 host literals are refused", ErrElicitationInvalidURL, ErrElicitationNonPublicHost)
+	}
+	if addr, addrErr := netip.ParseAddr(host); addrErr == nil {
+		if addr.Zone() != "" || !isPublicElicitationIP(addr) {
+			return "", fmt.Errorf("%w: %w: non-public IP literal is refused", ErrElicitationInvalidURL, ErrElicitationNonPublicHost)
+		}
+		return addr.Unmap().String(), nil
+	}
+	if isObfuscatedNumericHost(host) {
+		return "", fmt.Errorf("%w: %w: non-canonical numeric host is refused", ErrElicitationInvalidURL, ErrElicitationNonPublicHost)
+	}
+	return host, nil
 }
 
 func parseFormElicitationParams(key string, params map[string]any, redact func(string) string) (ElicitationFormRequest, error) {
@@ -836,13 +1151,20 @@ func validateMultiEnumValue(field ElicitationField, raw any, enforceRequiredNonE
 }
 
 // BuildAcceptInputResponses constructs an MCP 2026-07-28 InputResponses map
-// with action="accept" and validated content for each outstanding request key.
+// with action="accept" for each outstanding request key. Form prompts carry
+// validated content; URL-mode prompts omit content per the MCP URL-mode spec.
 func BuildAcceptInputResponses(
 	requests []ElicitationFormRequest,
 	normalizedAnswers map[string]map[string]any,
 ) map[string]any {
 	out := make(map[string]any, len(requests))
 	for _, req := range requests {
+		if req.EffectiveMode() == ElicitationModeURL {
+			out[req.Key] = map[string]any{
+				"action": ElicitationActionAccept,
+			}
+			continue
+		}
 		content := normalizedAnswers[req.Key]
 		if content == nil {
 			content = map[string]any{}
