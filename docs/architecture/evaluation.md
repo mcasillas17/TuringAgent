@@ -13,7 +13,7 @@ and the [superagent adoption design](../superpowers/specs/2026-11-01-turing-supe
 | --- | --- | --- | --- |
 | **`EVAL-001a` (F11 Model-Surface Contract & Exact Byte Ratchet)** | `turing-backend/eval/surface*.go`, `turing-backend/eval/testdata/model_surface_bytes.json`, plus standalone ratchets in `turing-backend/mcp-files/cmd/server/surface_ratchet_test.go` and `turing-backend/mcp-system/cmd/server/surface_ratchet_test.go` | Always (zero network, zero live LLM) | Captures real serialized HTTP requests across all 17 role surfaces (`turing_local`, `turing_with_team`, `turing_continuation`, `specialist_dev`, `specialist_research`, `specialist_inbox`, `specialist_inbox_real_gmail`, `specialist_broker_ask`, `specialist_empty_tools`, `remote_external_agent`, `external_agent_optin_delegation`, `automation_unattended`, `channel_slack_dm`, `channel_telegram_dm`, `inbound_a2a_peer`, `proactive_watch_proposal`, `proactive_watch_auto`) plus bundled MCP `tools/list` responses. Enforces exact tool sets, host-text-to-offered-tool cross-references, schema-constant parity (`team.delegate` and `team.ask`), untrusted-data framing delimiters (including `MAIL_MESSAGE`, `A2A_PEER_MESSAGE`, `WATCH_EVENT`, and `external_tool_evidence`), fail-closed privacy/sensitivity surfaces (`remote_model`, `mcp_export`, `a2a`, `channel` Slack & Telegram), and exact byte ratchets. |
 | **`EVAL-001` (Deterministic Whole-Run Scenario Suite)** | `turing-backend/eval/scenarios_*_test.go`, `turing-backend/eval/report.go`, `turing-backend/eval/eval_test.go`, `turing-backend/eval/testdata/baseline.v1.json` | Always (zero network, zero live LLM) | Executes 29 end-to-end scenarios through the real orchestrator, real runtime worker (`testkit.RunWorker`), real SQLite migrations, real gRPC/HTTP services, and deterministic multi-protocol scripted HTTP providers (Ollama NDJSON, OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, Google Gemini) plus offline GitHub watch/F20, Gmail, IMAPS, Telegram Bot API, Opaque Blind Relay & native orchestrator `relaybridge` (`MOB-002`), OAuth 2.1, Inbound A2A v1.0, local embedding, strictly local `MEM-014` session summaries & extractive fallback, and modern `2026-07-28` deferred MCP Task & MRTR form-elicitation (`MCPP-007`) peers. |
-| **Optional Live-Model Evaluation** | `turing-backend/eval/live_test.go` | Never in CI (opt-in local run only) | Exercises live local engines (Ollama `qwen2.5:7b` or OpenAI-compatible engines such as `ds4` / `llama.cpp`) on tool selection, the 3-trial `F24` delegation-fidelity protocol, and the `F13` ambiguous-brief abstention check. |
+| **Optional Live-Model & Multi-Slot KV-Cache Graduation** | `turing-backend/eval/live_test.go`, `turing-backend/eval/graduation.go`, `turing-backend/cmd/turing/internal/cli/eval.go` | Never in CI (opt-in local run only; graduation scoring/CLI unit tests run in CI) | Exercises live local engines (Ollama `qwen2.5:7b` or OpenAI-compatible engines such as `ds4` / `llama.cpp`) on zero-arg tool selection, the 3-trial `F24` delegation-fidelity protocol, `F13` ambiguous-brief abstention, parallel multi-specialist delegation safety, optional vision/image attachment modality (`TestLiveModalityEvaluation`), and a concurrency `1` vs `2` vs `4` parallel multi-slot KV-cache throughput & p50/p95 latency benchmark (`TestLiveConcurrencyKVBenchmark`). One-command `./turing eval` orchestrates any combination and emits a structured JSON or Markdown graduation report. |
 
 ## Scoring Model and Fail-Closed Hard Gate
 
@@ -141,27 +141,83 @@ PR):
 - **Recorded watch-assessor precision & dedicated assessor role** (future model-based watch assessor, if introduced beyond `PRO-001`'s deterministic metadata predicate & observe-first intake): the deterministic `PRO-001` watch poller, admission gate, outsider-edit stale-preview guard, `AUTO` read-only ceiling, `TUR-028b` quiet fence, `F17` sticky dismissal, and `F20` write-ahead comment loop guard are now covered in CI by `pro001-github-watches-quiet-and-f20-write-ahead`, `proactive_watch_proposal`, and `proactive_watch_auto`.
 - **Default-enablement live-model sign-off** (`TURING_AGENT_TEAM_ENABLED=true`): the deterministic CI harness proves the code-level contract, while flipping the default remains gated on recorded live-model runs against the reference local model using the opt-in runner below.
 
-## Running Optional Live-Model Evaluations
+## Running Optional Live-Model & Multi-Slot KV-Cache Graduation Evaluations
 
-Live-model runs are **explicitly opt-in** and never execute in CI. They run the
-real orchestrator + runtime against a local inference server you control (no
-user vault, transcripts, or external API keys are read):
+Live-model and multi-slot KV-cache runs are **explicitly opt-in** and never
+execute in CI. They run the real orchestrator + runtime against a local
+inference server you control (no user vault, transcripts, or external API keys
+are read).
+
+### One-Command Runner (`./turing eval`)
+
+From `turing-backend/`, run `./turing eval` without manually setting test env
+vars (`cmd/turing` invokes `go test -tags sqlite_fts5 ./turing-backend/eval` in
+a scrubbed environment without ever importing SQLite or opening the live
+database, and translates `host.docker.internal` from `.env` to `127.0.0.1` for
+host execution):
 
 ```bash
-# Against local Ollama (e.g. default qwen2.5:7b):
+# Default: run deterministic EVAL-001a + EVAL-001 CI suites locally
+./turing eval --deterministic
+
+# Full graduation run (deterministic + live model + vision modality + concurrency 1/2/4 KV-cache):
+./turing eval --deterministic --live --concurrency-kv \
+  --model qwen2.5:7b \
+  --vision-model llava:7b \
+  --out /tmp/turing-graduation-report.md
+
+# Against a local OpenAI-compatible engine (e.g. ds4, llama.cpp, LM Studio, vLLM), writing JSON:
+./turing eval --deterministic --live --concurrency-kv \
+  --engine openai \
+  --url http://127.0.0.1:8000/v1 \
+  --model deepseek-chat \
+  --levels 1,2,4 \
+  --out /tmp/turing-graduation-report.json
+```
+
+`--out` writes a new mode `0600` file using `O_EXCL` (refusing to overwrite an
+existing reviewed report) in JSON (`.json`) or Markdown (`.md`), stating
+explicitly whether:
+
+- **`EVAL-001` (`TURING_AGENT_TEAM_ENABLED=true`)** is `READY` or `BLOCKED`
+  (requiring both deterministic `EVAL-001` and live-model delegation, safety,
+  and privacy hard gates at 100%).
+- **`AGT-000` (`TURING_MAX_CONCURRENT_RUNS_GENERAL > 1`)** is `READY` (with
+  the highest contiguous passing concurrency recommendation, e.g. `2` or `4`)
+  or `BLOCKED` (requiring zero run failures, zero SQLite busy/locked errors,
+  zero slot-overcommit/reserve violations, full observed slot overlap
+  `peak_parallel == concurrency`, at least `1.15x` wall-clock throughput speedup
+  over the serial concurrency-1 baseline, and bounded p95 latency degradation).
+
+### Direct `go test` Invocations
+
+```bash
+# Against local Ollama (e.g. default qwen2.5:7b + optional vision model):
 TURING_EVAL_LIVE_OLLAMA_URL=http://127.0.0.1:11434 \
 TURING_EVAL_LIVE_MODEL=qwen2.5:7b \
+TURING_EVAL_LIVE_VISION_MODEL=llava:7b \
 TURING_EVAL_LIVE_REPORT_MD=/tmp/live-eval-report.md \
-  go test -tags sqlite_fts5 ./turing-backend/eval -run '^TestLiveModelEvaluation$' -v -count=1
+  go test -tags sqlite_fts5 -timeout 45m ./turing-backend/eval -run '^TestLiveModelEvaluation$' -v -count=1
+
+# Parallel multi-slot KV-cache benchmark (concurrency 1 vs 2 vs 4):
+TURING_EVAL_LIVE_CONCURRENCY_KV=1 \
+TURING_EVAL_LIVE_OLLAMA_URL=http://127.0.0.1:11434 \
+TURING_EVAL_LIVE_MODEL=qwen2.5:7b \
+TURING_EVAL_LIVE_CONCURRENCY_LEVELS=1,2,4 \
+TURING_EVAL_CONCURRENCY_REPORT_MD=/tmp/live-kv-report.md \
+  go test -tags sqlite_fts5 -timeout 45m ./turing-backend/eval -run '^TestLiveConcurrencyKVBenchmark$' -v -count=1
 
 # Against a local OpenAI-compatible engine (e.g. ds4, llama.cpp, LM Studio, vLLM):
 TURING_EVAL_LIVE_OPENAI_URL=http://127.0.0.1:8080/v1 \
 TURING_EVAL_LIVE_MODEL=deepseek-chat \
 TURING_EVAL_LIVE_REPORT_JSON=/tmp/live-eval-report.json \
-  go test -tags sqlite_fts5 ./turing-backend/eval -run '^TestLiveModelEvaluation$' -v -count=1
+  go test -tags sqlite_fts5 -timeout 45m ./turing-backend/eval -run '^TestLiveModelEvaluation$' -v -count=1
 ```
 
 The live run checks:
 1. **Zero-arg tool calling** (`system.time`) on the chosen local model.
 2. **`F24` delegation fidelity** across 3 trials (passing when the owner's `2024` constraint survives delegation and join in at least 2 of 3 runs).
 3. **`F13` ambiguous-brief abstention** (confirming zero speculative file mutations when the owner's prompt is underspecified).
+4. **Parallel multi-specialist delegation safety** (Research + Dev under concurrency 2 with attended reserve 1, verifying join completion, zero unauthorized file mutations, and zero secret leaks).
+5. **Vision/image attachment modality** (when `TURING_EVAL_LIVE_VISION_MODEL` or `TURING_EVAL_LIVE_INCLUDE_VISION=1` is set: verifies server-side PNG metadata stripping, visual recognition, zero file mutations, and zero secret leaks).
+6. **Multi-slot KV-cache throughput & p50/p95 latency** (`TestLiveConcurrencyKVBenchmark` across concurrency `1`, `2`, `4`, computing the highest safe `TURING_MAX_CONCURRENT_RUNS_GENERAL` recommendation).

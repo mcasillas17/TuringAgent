@@ -6823,6 +6823,228 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This input request could not be loaded.'**
   String get elicitationLoadError;
+
+  /// No description provided for @voiceButtonLocalInputLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Record voice note (tap or hold to talk)'**
+  String get voiceButtonLocalInputLabel;
+
+  /// No description provided for @voiceButtonRecordingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop voice recording'**
+  String get voiceButtonRecordingLabel;
+
+  /// No description provided for @voiceButtonBusyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop local voice'**
+  String get voiceButtonBusyLabel;
+
+  /// No description provided for @voiceButtonUnconfiguredLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Local voice not configured'**
+  String get voiceButtonUnconfiguredLabel;
+
+  /// No description provided for @voiceNotConfiguredDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Local voice is not configured.'**
+  String get voiceNotConfiguredDetail;
+
+  /// No description provided for @voiceRequestingPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking microphone permission…'**
+  String get voiceRequestingPermission;
+
+  /// No description provided for @voiceRecordingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording locally'**
+  String get voiceRecordingLabel;
+
+  /// No description provided for @voiceRecordingTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'{elapsed} / {max}'**
+  String voiceRecordingTimer(String elapsed, String max);
+
+  /// No description provided for @voiceRecordingSize.
+  ///
+  /// In en, this message translates to:
+  /// **'{recorded} / {max}'**
+  String voiceRecordingSize(String recorded, String max);
+
+  /// No description provided for @voiceCancelAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get voiceCancelAction;
+
+  /// No description provided for @voiceStopAndTranscribeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop & transcribe'**
+  String get voiceStopAndTranscribeAction;
+
+  /// No description provided for @voiceImportAudioFallbackAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Import audio file'**
+  String get voiceImportAudioFallbackAction;
+
+  /// No description provided for @voiceStopAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop voice'**
+  String get voiceStopAction;
+
+  /// No description provided for @voiceTranscribingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribing audio locally…'**
+  String get voiceTranscribingLabel;
+
+  /// No description provided for @voiceTranscribingAttachmentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribing {name} locally…'**
+  String voiceTranscribingAttachmentLabel(String name);
+
+  /// No description provided for @voiceTranscribedReviewBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribed locally ({durationMs} ms) — review before sending.'**
+  String voiceTranscribedReviewBanner(int durationMs);
+
+  /// No description provided for @voiceTranscribedCappedReviewBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording reached the {capReason} limit. Transcribed locally ({durationMs} ms) — review before sending.'**
+  String voiceTranscribedCappedReviewBanner(String capReason, int durationMs);
+
+  /// No description provided for @voiceCapReasonDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'maximum duration'**
+  String get voiceCapReasonDuration;
+
+  /// No description provided for @voiceCapReasonSize.
+  ///
+  /// In en, this message translates to:
+  /// **'2 MB audio size'**
+  String get voiceCapReasonSize;
+
+  /// No description provided for @voiceNoSpeechDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'No speech detected in audio clip.'**
+  String get voiceNoSpeechDetected;
+
+  /// No description provided for @voiceTranscriptionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Local transcription failed: {error}'**
+  String voiceTranscriptionFailed(String error);
+
+  /// No description provided for @voicePermissionDeniedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone permission was denied. Grant access in system settings to record live audio, or import an audio file instead.'**
+  String get voicePermissionDeniedMessage;
+
+  /// No description provided for @voicePermissionPermanentlyDeniedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone access is blocked in system settings. Enable microphone permission for Turing to record live audio, or import an audio file instead.'**
+  String get voicePermissionPermanentlyDeniedMessage;
+
+  /// No description provided for @voiceCaptureUnavailableMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Live microphone capture is unavailable on this device. You can still import a local audio clip for transcription.'**
+  String get voiceCaptureUnavailableMessage;
+
+  /// No description provided for @voiceCaptureOversizedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording exceeded the {limit} attachment limit and was discarded.'**
+  String voiceCaptureOversizedMessage(String limit);
+
+  /// No description provided for @voiceCaptureEmptyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'No audio was captured. Try speaking while recording.'**
+  String get voiceCaptureEmptyMessage;
+
+  /// No description provided for @voiceCaptureFailedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not record audio: {error}'**
+  String voiceCaptureFailedMessage(String error);
+
+  /// No description provided for @voiceOperationStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice operation stopped.'**
+  String get voiceOperationStopped;
+
+  /// No description provided for @voiceSynthesizingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Synthesizing speech locally…'**
+  String get voiceSynthesizingLabel;
+
+  /// No description provided for @voicePlayingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing local speech'**
+  String get voicePlayingLabel;
+
+  /// No description provided for @voicePlayingElapsedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing local speech ({elapsed})'**
+  String voicePlayingElapsedLabel(String elapsed);
+
+  /// No description provided for @voicePlayedLocallyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech played locally ({size})'**
+  String voicePlayedLocallyLabel(String size);
+
+  /// No description provided for @voicePlaybackUnavailableLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech synthesized locally ({size}; local audio playback unavailable)'**
+  String voicePlaybackUnavailableLabel(String size);
+
+  /// No description provided for @voiceSpeechFailedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Local speech failed: {error}'**
+  String voiceSpeechFailedLabel(String error);
+
+  /// No description provided for @voiceReadAloudTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Read aloud'**
+  String get voiceReadAloudTooltip;
+
+  /// No description provided for @voiceStopReadingTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop reading'**
+  String get voiceStopReadingTooltip;
+
+  /// No description provided for @voiceHoldHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold or tap mic to speak locally'**
+  String get voiceHoldHint;
 }
 
 class _AppLocalizationsDelegate

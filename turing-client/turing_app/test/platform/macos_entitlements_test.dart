@@ -18,7 +18,25 @@ void main() {
         ),
         reason: '$path must allow outbound backend connections',
       );
+      expect(
+        entitlements,
+        matches(
+          RegExp(
+            r'<key>com\.apple\.security\.device\.audio-input</key>\s*<true\s*/>',
+          ),
+        ),
+        reason: '$path must allow live microphone capture when granted by the user',
+      );
     }
+
+    final plist = File('macos/Runner/Info.plist').readAsStringSync();
+    expect(
+      plist,
+      matches(
+        RegExp(r'<key>NSMicrophoneUsageDescription</key>\s*<string>[^<]+</string>'),
+      ),
+      reason: 'macOS live voice capture requires NSMicrophoneUsageDescription',
+    );
   });
 
   test('macOS bundle identifiers and copyright use dev.turingagent.app', () {

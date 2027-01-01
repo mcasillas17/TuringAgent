@@ -39,6 +39,7 @@ type WorkerConfig struct {
 	// both are set. LocalEngineLabel is the engine the worker advertises.
 	OllamaBaseURL               string
 	LocalOpenAIBaseURL          string
+	LocalEngineAPIKey           string
 	LocalModel                  string
 	LocalEngineLabel            string
 	ContextWindowTokens         int
@@ -92,8 +93,12 @@ func RunWorker(ctx context.Context, cfg WorkerConfig) error {
 		turingv1.ModelProvider_MODEL_PROVIDER_OPENAI_COMPATIBLE: openAIProvider,
 	}
 	if engine, url := cfg.localEngine(); url != "" {
+		apiKey := ""
+		if engine == llm.LocalEngineOpenAI {
+			apiKey = cfg.LocalEngineAPIKey
+		}
 		local, err := llm.NewLocal(llm.LocalOptions{
-			Engine: engine, BaseURL: url, Client: http.DefaultClient,
+			Engine: engine, BaseURL: url, APIKey: apiKey, Client: http.DefaultClient,
 			ContextWindowTokens: cfg.contextWindowTokens(), MaxOutputTokens: cfg.maxOutputTokens(),
 		})
 		if err != nil {

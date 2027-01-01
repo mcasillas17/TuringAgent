@@ -4074,4 +4074,144 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get elicitationLoadError => 'This input request could not be loaded.';
+
+  @override
+  String get voiceButtonLocalInputLabel =>
+      'Record voice note (tap or hold to talk)';
+
+  @override
+  String get voiceButtonRecordingLabel => 'Stop voice recording';
+
+  @override
+  String get voiceButtonBusyLabel => 'Stop local voice';
+
+  @override
+  String get voiceButtonUnconfiguredLabel => 'Local voice not configured';
+
+  @override
+  String get voiceNotConfiguredDetail => 'Local voice is not configured.';
+
+  @override
+  String get voiceRequestingPermission => 'Checking microphone permission…';
+
+  @override
+  String get voiceRecordingLabel => 'Recording locally';
+
+  @override
+  String voiceRecordingTimer(String elapsed, String max) {
+    return '$elapsed / $max';
+  }
+
+  @override
+  String voiceRecordingSize(String recorded, String max) {
+    return '$recorded / $max';
+  }
+
+  @override
+  String get voiceCancelAction => 'Cancel';
+
+  @override
+  String get voiceStopAndTranscribeAction => 'Stop & transcribe';
+
+  @override
+  String get voiceImportAudioFallbackAction => 'Import audio file';
+
+  @override
+  String get voiceStopAction => 'Stop voice';
+
+  @override
+  String get voiceTranscribingLabel => 'Transcribing audio locally…';
+
+  @override
+  String voiceTranscribingAttachmentLabel(String name) {
+    return 'Transcribing $name locally…';
+  }
+
+  @override
+  String voiceTranscribedReviewBanner(int durationMs) {
+    return 'Transcribed locally ($durationMs ms) — review before sending.';
+  }
+
+  @override
+  String voiceTranscribedCappedReviewBanner(String capReason, int durationMs) {
+    return 'Recording reached the $capReason limit. Transcribed locally ($durationMs ms) — review before sending.';
+  }
+
+  @override
+  String get voiceCapReasonDuration => 'maximum duration';
+
+  @override
+  String get voiceCapReasonSize => '2 MB audio size';
+
+  @override
+  String get voiceNoSpeechDetected => 'No speech detected in audio clip.';
+
+  @override
+  String voiceTranscriptionFailed(String error) {
+    return 'Local transcription failed: $error';
+  }
+
+  @override
+  String get voicePermissionDeniedMessage =>
+      'Microphone permission was denied. Grant access in system settings to record live audio, or import an audio file instead.';
+
+  @override
+  String get voicePermissionPermanentlyDeniedMessage =>
+      'Microphone access is blocked in system settings. Enable microphone permission for Turing to record live audio, or import an audio file instead.';
+
+  @override
+  String get voiceCaptureUnavailableMessage =>
+      'Live microphone capture is unavailable on this device. You can still import a local audio clip for transcription.';
+
+  @override
+  String voiceCaptureOversizedMessage(String limit) {
+    return 'Recording exceeded the $limit attachment limit and was discarded.';
+  }
+
+  @override
+  String get voiceCaptureEmptyMessage =>
+      'No audio was captured. Try speaking while recording.';
+
+  @override
+  String voiceCaptureFailedMessage(String error) {
+    return 'Could not record audio: $error';
+  }
+
+  @override
+  String get voiceOperationStopped => 'Voice operation stopped.';
+
+  @override
+  String get voiceSynthesizingLabel => 'Synthesizing speech locally…';
+
+  @override
+  String get voicePlayingLabel => 'Playing local speech';
+
+  @override
+  String voicePlayingElapsedLabel(String elapsed) {
+    return 'Playing local speech ($elapsed)';
+  }
+
+  @override
+  String voicePlayedLocallyLabel(String size) {
+    return 'Speech played locally ($size)';
+  }
+
+  @override
+  String voicePlaybackUnavailableLabel(String size) {
+    return 'Speech synthesized locally ($size; local audio playback unavailable)';
+  }
+
+  @override
+  String voiceSpeechFailedLabel(String error) {
+    return 'Local speech failed: $error';
+  }
+
+  @override
+  String get voiceReadAloudTooltip => 'Read aloud';
+
+  @override
+  String get voiceStopReadingTooltip => 'Stop reading';
+
+  @override
+  String get voiceHoldHint => 'Hold or tap mic to speak locally';
 }

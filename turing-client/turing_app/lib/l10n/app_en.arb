@@ -2193,5 +2193,135 @@
   "elicitationRemoteOpWaitingBadge": "Waiting for input",
   "elicitationNeedsYouHeadline": "Input requested by MCP tool",
   "elicitationNeedsYouDetail": "A safe MCP tool is waiting for your form answers.",
-  "elicitationLoadError": "This input request could not be loaded."
+  "elicitationLoadError": "This input request could not be loaded.",
+  "voiceButtonLocalInputLabel": "Record voice note (tap or hold to talk)",
+  "voiceButtonRecordingLabel": "Stop voice recording",
+  "voiceButtonBusyLabel": "Stop local voice",
+  "voiceButtonUnconfiguredLabel": "Local voice not configured",
+  "voiceNotConfiguredDetail": "Local voice is not configured.",
+  "voiceRequestingPermission": "Checking microphone permission…",
+  "voiceRecordingLabel": "Recording locally",
+  "voiceRecordingTimer": "{elapsed} / {max}",
+  "@voiceRecordingTimer": {
+    "placeholders": {
+      "elapsed": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceRecordingSize": "{recorded} / {max}",
+  "@voiceRecordingSize": {
+    "placeholders": {
+      "recorded": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCancelAction": "Cancel",
+  "voiceStopAndTranscribeAction": "Stop & transcribe",
+  "voiceImportAudioFallbackAction": "Import audio file",
+  "voiceStopAction": "Stop voice",
+  "voiceTranscribingLabel": "Transcribing audio locally…",
+  "voiceTranscribingAttachmentLabel": "Transcribing {name} locally…",
+  "@voiceTranscribingAttachmentLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceTranscribedReviewBanner": "Transcribed locally ({durationMs} ms) — review before sending.",
+  "@voiceTranscribedReviewBanner": {
+    "placeholders": {
+      "durationMs": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceTranscribedCappedReviewBanner": "Recording reached the {capReason} limit. Transcribed locally ({durationMs} ms) — review before sending.",
+  "@voiceTranscribedCappedReviewBanner": {
+    "placeholders": {
+      "capReason": {
+        "type": "String"
+      },
+      "durationMs": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceCapReasonDuration": "maximum duration",
+  "voiceCapReasonSize": "2 MB audio size",
+  "voiceNoSpeechDetected": "No speech detected in audio clip.",
+  "voiceTranscriptionFailed": "Local transcription failed: {error}",
+  "@voiceTranscriptionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "voicePermissionDeniedMessage": "Microphone permission was denied. Grant access in system settings to record live audio, or import an audio file instead.",
+  "voicePermissionPermanentlyDeniedMessage": "Microphone access is blocked in system settings. Enable microphone permission for Turing to record live audio, or import an audio file instead.",
+  "voiceCaptureUnavailableMessage": "Live microphone capture is unavailable on this device. You can still import a local audio clip for transcription.",
+  "voiceCaptureOversizedMessage": "Recording exceeded the {limit} attachment limit and was discarded.",
+  "@voiceCaptureOversizedMessage": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCaptureEmptyMessage": "No audio was captured. Try speaking while recording.",
+  "voiceCaptureFailedMessage": "Could not record audio: {error}",
+  "@voiceCaptureFailedMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceOperationStopped": "Voice operation stopped.",
+  "voiceSynthesizingLabel": "Synthesizing speech locally…",
+  "voicePlayingLabel": "Playing local speech",
+  "voicePlayingElapsedLabel": "Playing local speech ({elapsed})",
+  "@voicePlayingElapsedLabel": {
+    "placeholders": {
+      "elapsed": {
+        "type": "String"
+      }
+    }
+  },
+  "voicePlayedLocallyLabel": "Speech played locally ({size})",
+  "@voicePlayedLocallyLabel": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voicePlaybackUnavailableLabel": "Speech synthesized locally ({size}; local audio playback unavailable)",
+  "@voicePlaybackUnavailableLabel": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceSpeechFailedLabel": "Local speech failed: {error}",
+  "@voiceSpeechFailedLabel": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceReadAloudTooltip": "Read aloud",
+  "voiceStopReadingTooltip": "Stop reading",
+  "voiceHoldHint": "Hold or tap mic to speak locally"
 }
