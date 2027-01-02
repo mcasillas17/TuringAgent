@@ -345,7 +345,7 @@ func TestAndroidDebugAPKWorkflowCoversBuildAndSafeRelease(t *testing.T) {
 	var metaScript string
 	wantValidateIf := "${{ github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.publish_release) }}"
 	for i, step := range buildJob.Steps {
-		if strings.Contains(step.Run, "android-debug-v${base_version}-b${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}") &&
+		if strings.Contains(step.Run, "android-debug-v${base_version}-b${build_number}-${GITHUB_SHA::7}") &&
 			step.Env["INPUT_RELEASE_TAG"] == "${{ inputs.release_tag }}" {
 			metaIdx = i
 			metaScript = step.Run
@@ -358,7 +358,10 @@ func TestAndroidDebugAPKWorkflowCoversBuildAndSafeRelease(t *testing.T) {
 		if step.Uses == "actions/setup-java@v6" && step.With["java-version"] == "17" {
 			setupJavaIdx = i
 		}
-		if strings.TrimSpace(step.Run) == "flutter build apk --debug" && step.WorkingDirectory == "turing-client/turing_app" {
+		if strings.TrimSpace(step.Run) == `flutter build apk --debug --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"` &&
+			step.WorkingDirectory == "turing-client/turing_app" &&
+			step.Env["BUILD_NAME"] == "${{ steps.meta.outputs.build_name }}" &&
+			step.Env["BUILD_NUMBER"] == "${{ steps.meta.outputs.build_number }}" {
 			buildAPKIdx = i
 		}
 		if step.Uses == "actions/upload-artifact@v7" && step.With["retention-days"] == 14 {
@@ -369,18 +372,21 @@ func TestAndroidDebugAPKWorkflowCoversBuildAndSafeRelease(t *testing.T) {
 		t.Fatalf("meta (%d) -> fail-fast validation (%d) must run before Java setup (%d)", metaIdx, validateIdx, setupJavaIdx)
 	}
 	if buildAPKIdx < 0 || uploadIdx < 0 || buildAPKIdx > uploadIdx {
-		t.Fatalf("flutter build apk --debug (%d) must run before upload-artifact (%d)", buildAPKIdx, uploadIdx)
+		t.Fatalf("flutter build apk --debug with --build-name/--build-number (%d) must run before upload-artifact (%d)", buildAPKIdx, uploadIdx)
 	}
 
-	// Execute the parsed meta step script against empty, custom, and multiline inputs.
-	runMeta := func(inputTag string) (map[string]string, error) {
+	// Execute the parsed meta step script against the live repo pubspec and
+	// fixture pubspecs (valid, pre-release, malformed, missing) with captured stderr.
+	runMetaInDir := func(dir, inputTag, runNumber string) (map[string]string, string, error) {
 		tmp := t.TempDir()
 		outFile := filepath.Join(tmp, "github_output")
 		cmd := exec.Command("bash", "-c", metaScript)
-		cmd.Dir = filepath.Join("..", "..")
+		cmd.Dir = dir
+		var stderr strings.Builder
+		cmd.Stderr = &stderr
 		cmd.Env = append(os.Environ(),
 			"GITHUB_OUTPUT="+outFile,
-			"GITHUB_RUN_NUMBER=42",
+			"GITHUB_RUN_NUMBER="+runNumber,
 			"GITHUB_SHA=1234567890abcdef1234567890abcdef12345678",
 			"INPUT_RELEASE_TAG="+inputTag,
 		)
@@ -392,16 +398,91 @@ func TestAndroidDebugAPKWorkflowCoversBuildAndSafeRelease(t *testing.T) {
 				parsed[k] = v
 			}
 		}
-		return parsed, err
+		return parsed, stderr.String(), err
 	}
-	if out, err := runMeta(""); err != nil || !strings.HasPrefix(out["release_tag"], "android-debug-v") || !strings.HasSuffix(out["release_tag"], "-b42-1234567") {
-		t.Fatalf("default meta output = %v err=%v, want android-debug-v*-b42-1234567", out, err)
+	makeFixtureDir := func(pubspecBody string) string {
+		dir := t.TempDir()
+		appDir := filepath.Join(dir, "turing-client", "turing_app")
+		if err := os.MkdirAll(appDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(appDir, "pubspec.yaml"), []byte(pubspecBody), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return dir
 	}
-	if out, err := runMeta("v1.0.0-debug.9"); err != nil || out["release_tag"] != "v1.0.0-debug.9" {
-		t.Fatalf("custom meta output = %v err=%v, want v1.0.0-debug.9", out, err)
+
+	repoRoot := filepath.Join("..", "..")
+	if out, stderr, err := runMetaInDir(repoRoot, "", "42"); err != nil ||
+		!strings.HasPrefix(out["release_tag"], "android-debug-v") ||
+		!strings.HasSuffix(out["release_tag"], "-b42-1234567") ||
+		out["build_number"] != "42" ||
+		!strings.HasSuffix(out["build_name"], "-debug.42") ||
+		out["app_version"] != out["build_name"]+"+42" {
+		t.Fatalf("live repo meta output = %v err=%v stderr=%q", out, err, stderr)
 	}
-	if _, err := runMeta("good\nrelease_tag=injected"); err == nil {
-		t.Fatal("expected multiline INPUT_RELEASE_TAG to fail closed")
+	if out, stderr, err := runMetaInDir(repoRoot, "v1.0.0-debug.9", "42"); err != nil ||
+		out["release_tag"] != "v1.0.0-debug.9" ||
+		out["build_number"] != "42" ||
+		out["app_version"] != out["build_name"]+"+42" {
+		t.Fatalf("custom meta output = %v err=%v stderr=%q", out, err, stderr)
+	}
+	for _, tc := range []struct {
+		name     string
+		pubspec  string
+		wantName string
+		wantTag  string
+		wantVer  string
+	}{
+		{
+			name:     "standard version with build number",
+			pubspec:  "name: turing_flutter_app\nversion: 1.0.0+1\n",
+			wantName: "1.0.0-debug.42",
+			wantTag:  "android-debug-v1.0.0-b42-1234567",
+			wantVer:  "1.0.0-debug.42+42",
+		},
+		{
+			name:     "standard version without build number",
+			pubspec:  "name: turing_flutter_app\nversion: 2.3.4\n",
+			wantName: "2.3.4-debug.42",
+			wantTag:  "android-debug-v2.3.4-b42-1234567",
+			wantVer:  "2.3.4-debug.42+42",
+		},
+		{
+			name:     "pre-release semver version",
+			pubspec:  "name: turing_flutter_app\nversion: 1.0.0-rc.1+1\n",
+			wantName: "1.0.0-rc.1-debug.42",
+			wantTag:  "android-debug-v1.0.0-rc.1-b42-1234567",
+			wantVer:  "1.0.0-rc.1-debug.42+42",
+		},
+	} {
+		out, stderr, err := runMetaInDir(makeFixtureDir(tc.pubspec), "", "42")
+		if err != nil || out["build_name"] != tc.wantName || out["build_number"] != "42" ||
+			out["release_tag"] != tc.wantTag || out["app_version"] != tc.wantVer {
+			t.Fatalf("%s: out=%v err=%v stderr=%q", tc.name, out, err, stderr)
+		}
+	}
+	if _, stderr, err := runMetaInDir(repoRoot, "good\nrelease_tag=injected", "42"); err == nil || !strings.Contains(stderr, "invalid release_tag") {
+		t.Fatalf("multiline tag: err=%v stderr=%q, want invalid release_tag", err, stderr)
+	}
+	if _, stderr, err := runMetaInDir(repoRoot, "", "0"); err == nil || !strings.Contains(stderr, "invalid GITHUB_RUN_NUMBER") {
+		t.Fatalf("zero run number: err=%v stderr=%q, want invalid GITHUB_RUN_NUMBER", err, stderr)
+	}
+	if _, stderr, err := runMetaInDir(makeFixtureDir("name: turing_flutter_app\nversion: 1.2+1\n"), "", "42"); err == nil || !strings.Contains(stderr, "invalid base version") {
+		t.Fatalf("malformed pubspec version: err=%v stderr=%q, want invalid base version", err, stderr)
+	}
+	if _, stderr, err := runMetaInDir(makeFixtureDir("name: turing_flutter_app\n"), "", "42"); err == nil || !strings.Contains(stderr, "failed to read version") {
+		t.Fatalf("missing pubspec version: err=%v stderr=%q, want failed to read version", err, stderr)
+	}
+
+	// Guard that Android Gradle continues forwarding Flutter's --build-name / --build-number flags.
+	gradleBytes, err := os.ReadFile(filepath.Join(repoRoot, "turing-client", "turing_app", "android", "app", "build.gradle.kts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	gradleSrc := string(gradleBytes)
+	if !strings.Contains(gradleSrc, "versionCode = flutter.versionCode") || !strings.Contains(gradleSrc, "versionName = flutter.versionName") {
+		t.Fatal("android/app/build.gradle.kts must forward flutter.versionCode and flutter.versionName")
 	}
 
 	releaseJob, ok := wf.Jobs["release"]

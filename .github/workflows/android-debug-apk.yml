@@ -59,11 +59,26 @@ jobs:
           INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
-          app_version="$(awk '/^version:[[:space:]]*/ { print $2; exit }' turing-client/turing_app/pubspec.yaml)"
-          if [ -z "$app_version" ]; then
+          pubspec_version="$(awk '/^version:[[:space:]]*/ { print $2; exit }' turing-client/turing_app/pubspec.yaml)"
+          if [ -z "$pubspec_version" ]; then
             echo "failed to read version from turing-client/turing_app/pubspec.yaml" >&2
             exit 1
           fi
+
+          base_version="${pubspec_version%%+*}"
+          if [[ ! "$base_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]]; then
+            echo "invalid base version in pubspec.yaml: ${pubspec_version}" >&2
+            exit 1
+          fi
+
+          if [[ ! "${GITHUB_RUN_NUMBER:-}" =~ ^[1-9][0-9]*$ ]]; then
+            echo "invalid GITHUB_RUN_NUMBER: ${GITHUB_RUN_NUMBER:-}" >&2
+            exit 1
+          fi
+
+          build_number="$GITHUB_RUN_NUMBER"
+          build_name="${base_version}-debug.${build_number}"
+          app_version="${build_name}+${build_number}"
 
           if [ -n "$INPUT_RELEASE_TAG" ]; then
             case "$INPUT_RELEASE_TAG" in
@@ -74,12 +89,15 @@ jobs:
             esac
             release_tag="$INPUT_RELEASE_TAG"
           else
-            base_version="${app_version%%+*}"
-            release_tag="android-debug-v${base_version}-b${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}"
+            release_tag="android-debug-v${base_version}-b${build_number}-${GITHUB_SHA::7}"
           fi
 
-          printf 'app_version=%s\n' "$app_version" >> "$GITHUB_OUTPUT"
-          printf 'release_tag=%s\n' "$release_tag" >> "$GITHUB_OUTPUT"
+          {
+            printf 'build_name=%s\n' "$build_name"
+            printf 'build_number=%s\n' "$build_number"
+            printf 'app_version=%s\n' "$app_version"
+            printf 'release_tag=%s\n' "$release_tag"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Validate release target before building
         if: ${{ github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.publish_release) }}
@@ -118,7 +136,10 @@ jobs:
 
       - name: Build Android debug APK
         working-directory: turing-client/turing_app
-        run: flutter build apk --debug
+        env:
+          BUILD_NAME: ${{ steps.meta.outputs.build_name }}
+          BUILD_NUMBER: ${{ steps.meta.outputs.build_number }}
+        run: flutter build apk --debug --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
 
       - name: Stage APK and SHA-256 checksum
         run: |
