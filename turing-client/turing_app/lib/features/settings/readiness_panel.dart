@@ -20,6 +20,8 @@ String componentHealthDisplayName(String id) {
       return 'Automation scheduler';
     case 'maintenance':
       return 'Maintenance loop';
+    case 'blind_relay':
+      return 'Private Relay';
     default:
       if (id.startsWith('watch:')) {
         return 'Watch · ${id.substring('watch:'.length)}';
@@ -127,11 +129,10 @@ class ReadinessPanel extends StatelessWidget {
                     IconButton(
                       key: const Key('readiness-refresh'),
                       tooltip: 'Refresh readiness',
-                      visualDensity: VisualDensity.compact,
                       onPressed: refreshing ? null : onRefresh,
                       icon: refreshing
                           ? SizedBox.square(
-                              dimension: 14,
+                              dimension: 16,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
                                 color: palette.cyan,
@@ -139,7 +140,7 @@ class ReadinessPanel extends StatelessWidget {
                             )
                           : Icon(
                               Icons.refresh,
-                              size: 16,
+                              size: 18,
                               color: palette.textMuted,
                             ),
                     ),
@@ -216,18 +217,19 @@ class _ComponentRow extends StatelessWidget {
         component.state != ComponentHealthState.ready &&
         component.summary.isNotEmpty;
 
+    final isDegradedOrError =
+        component.state == ComponentHealthState.error ||
+        component.state == ComponentHealthState.degraded;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: palette.raised,
+        color: isDegradedOrError
+            ? Color.alphaBlend(
+                tone.withValues(alpha: palette.isDark ? 0.14 : 0.09),
+                palette.raised,
+              )
+            : palette.raised,
         borderRadius: BorderRadius.circular(9),
-        border: Border.all(
-          color:
-              component.state == ComponentHealthState.error ||
-                  component.state == ComponentHealthState.degraded
-              ? tone.withValues(alpha: 0.45)
-              : palette.border.withValues(alpha: 0.6),
-        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -294,10 +296,15 @@ class _StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
+    final fill = Color.alphaBlend(
+      tone.withValues(alpha: palette.isDark ? 0.12 : 0.08),
+      palette.surface,
+    );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: tone.withValues(alpha: 0.14),
+        color: fill,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: tone.withValues(alpha: 0.35)),
       ),

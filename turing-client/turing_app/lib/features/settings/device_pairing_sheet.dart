@@ -5,52 +5,116 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
+import '../../models/blind_relay.dart';
 import '../../models/device.dart';
 import '../../networking/api_client.dart';
 import '../../networking/auth_storage.dart';
+import '../../networking/blind_relay_crypto.dart';
 import '../../networking/device_auth_controller.dart';
 import '../../networking/tls_config.dart';
+import '../setup/setup_widgets.dart';
 
 const int _maxPairingDeviceNameBytes = 128;
 
-/// Opens the mobile-friendly SEC-001 **Pair this device** dialog and returns
-/// the issued [PairedDeviceCredential] when pairing completes, or `null` if
+/// How [DevicePairingDialog] presents itself across form factors and wizard
+/// steps.
+enum DevicePairingPresentation {
+  /// Centered Material 3 dialog for desktop / wide viewports (`>= 840dp`).
+  dialog,
+
+  /// Full-screen Material 3 modal route for phones / compact viewports
+  /// (`< 840dp`) with a thumb-zone sticky action bar.
+  fullScreen,
+
+  /// Embedded inline inside a parent setup step or desktop split pane.
+  embedded,
+}
+
+/// Opens the adaptive SEC-001 **Pair this device** experience and returns the
+/// issued [PairedDeviceCredential] when pairing completes, or `null` if
 /// cancelled.
+///
+/// On compact viewports (`< 840dp`), presents a native full-screen Material 3
+/// route with edge-to-edge safe areas and a keyboard-safe sticky bottom action
+/// bar. On wide viewports (`>= 840dp`), presents a centered dialog.
 Future<PairedDeviceCredential?> showDevicePairingDialog(
   BuildContext context, {
   required ClientAuthStorage authStorage,
   String initialBackendUrl = '',
+  String initialDisplayName = '',
   TuringTlsConfig? initialTlsConfig,
+  BlindRelayConfig? activeRelayConfig,
+  bool isRevokedRepair = false,
   PairingApiFactory? apiFactory,
+  ValueChanged<BlindRelayPublicIdentity>? onRelayBundleDetected,
 }) {
+  final isCompact = MediaQuery.sizeOf(context).width < kSetupWideBreakpoint;
+  if (isCompact) {
+    return Navigator.of(context).push<PairedDeviceCredential>(
+      MaterialPageRoute<PairedDeviceCredential>(
+        fullscreenDialog: true,
+        builder: (_) => DevicePairingDialog(
+          authStorage: authStorage,
+          initialBackendUrl: initialBackendUrl,
+          initialDisplayName: initialDisplayName,
+          initialTlsConfig: initialTlsConfig,
+          activeRelayConfig: activeRelayConfig,
+          isRevokedRepair: isRevokedRepair,
+          apiFactory: apiFactory,
+          onRelayBundleDetected: onRelayBundleDetected,
+          presentation: DevicePairingPresentation.fullScreen,
+        ),
+      ),
+    );
+  }
   return showDialog<PairedDeviceCredential>(
     context: context,
     barrierDismissible: false,
     builder: (_) => DevicePairingDialog(
       authStorage: authStorage,
       initialBackendUrl: initialBackendUrl,
+      initialDisplayName: initialDisplayName,
       initialTlsConfig: initialTlsConfig,
+      activeRelayConfig: activeRelayConfig,
+      isRevokedRepair: isRevokedRepair,
       apiFactory: apiFactory,
+      onRelayBundleDetected: onRelayBundleDetected,
+      presentation: DevicePairingPresentation.dialog,
     ),
   );
 }
 
-/// Interactive SEC-001 device pairing dialog: accepts a pasted JSON pairing
-/// bundle or manual entry of hub URL, challenge ID, pairing code, nonce,
-/// display name, and optional server TLS CA PEM / SHA-256 fingerprint pin.
+/// Interactive SEC-001 device pairing experience: supports one-tap smart
+/// clipboard bundle paste, manual JSON paste, progressive-disclosure manual
+/// entry (hub URL, challenge ID, pairing code, nonce), device display name,
+/// and optional server TLS CA PEM / SHA-256 fingerprint pinning.
 class DevicePairingDialog extends StatefulWidget {
   const DevicePairingDialog({
     super.key,
     required this.authStorage,
     this.initialBackendUrl = '',
+    this.initialDisplayName = '',
     this.initialTlsConfig,
+    this.activeRelayConfig,
+    this.isRevokedRepair = false,
     this.apiFactory,
+    this.onRelayBundleDetected,
+    this.onPaired,
+    this.onBusyChanged,
+    this.presentation = DevicePairingPresentation.dialog,
   });
 
   final ClientAuthStorage authStorage;
   final String initialBackendUrl;
+  final String initialDisplayName;
   final TuringTlsConfig? initialTlsConfig;
+  final BlindRelayConfig? activeRelayConfig;
+  final bool isRevokedRepair;
   final PairingApiFactory? apiFactory;
+  final ValueChanged<BlindRelayPublicIdentity>? onRelayBundleDetected;
+  final ValueChanged<PairedDeviceCredential>? onPaired;
+  final ValueChanged<bool>? onBusyChanged;
+  final DevicePairingPresentation presentation;
 
   @override
   State<DevicePairingDialog> createState() => _DevicePairingDialogState();
@@ -59,7 +123,7 @@ class DevicePairingDialog extends StatefulWidget {
 class _DevicePairingDialogState extends State<DevicePairingDialog> {
   final TextEditingController _bundle = TextEditingController();
   late final TextEditingController _backendUrl;
-  final TextEditingController _displayName = TextEditingController();
+  late final TextEditingController _displayName;
   final TextEditingController _challengeId = TextEditingController();
   final TextEditingController _pairingCode = TextEditingController();
   final TextEditingController _challengeNonce = TextEditingController();
@@ -67,15 +131,25 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
   late final TextEditingController _tlsCaPem;
 
   bool _obscureCode = true;
+  bool _manualExpanded = false;
   bool _tlsExpanded = false;
+  bool _bundleLoaded = false;
+  bool _needsDedicatedHubUrl = false;
+  bool _deviceNameEditedByUser = false;
   bool _pairing = false;
   String? _error;
   String? _bundleFeedback;
+  BlindRelayPublicIdentity? _detectedRelayHubBundle;
+
+  bool get _nestedInBorderedSurface =>
+      widget.presentation != DevicePairingPresentation.fullScreen;
 
   @override
   void initState() {
     super.initState();
     _backendUrl = TextEditingController(text: widget.initialBackendUrl);
+    _displayName = TextEditingController(text: widget.initialDisplayName);
+    _deviceNameEditedByUser = widget.initialDisplayName.trim().isNotEmpty;
     _tlsFingerprint = TextEditingController(
       text: widget.initialTlsConfig?.certificateFingerprintSha256 ?? '',
     );
@@ -100,34 +174,75 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
     super.dispose();
   }
 
+  bool get _hasActiveRelay => widget.activeRelayConfig?.enabled == true;
+
+  bool get _hasTlsTrust =>
+      _tlsFingerprint.text.trim().isNotEmpty ||
+      _tlsCaPem.text.trim().isNotEmpty;
+
+  bool get _showDedicatedHubUrlField =>
+      _bundleLoaded && _needsDedicatedHubUrl && !_manualExpanded;
+
+  Future<void> _pasteFromClipboard() async {
+    if (_pairing) return;
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    if (!mounted) return;
+    final raw = data?.text?.trim() ?? '';
+    if (raw.isEmpty) {
+      HapticFeedback.lightImpact();
+      setState(() {
+        _error =
+            'Clipboard is empty. Copy the pairing bundle on your desktop hub '
+            'first, or enter details manually below.';
+        _bundleFeedback = null;
+        _detectedRelayHubBundle = null;
+      });
+      return;
+    }
+    _bundle.text = raw;
+    _applyBundleText(raw);
+  }
+
   void _applyBundle() {
     final raw = _bundle.text.trim();
     if (raw.isEmpty) {
       setState(() {
         _error = 'Paste a JSON pairing bundle from your hub first.';
         _bundleFeedback = null;
+        _detectedRelayHubBundle = null;
       });
       return;
     }
+    _applyBundleText(raw);
+  }
+
+  void _applyBundleText(String raw) {
+    final mobile = isMobilePlatform(Theme.of(context).platform);
     try {
       final parsed = DevicePairingBundle.parseJsonString(raw);
+      HapticFeedback.mediumImpact();
       setState(() {
         if (parsed.backendUrl != null) {
           final bundleUri = Uri.tryParse(parsed.backendUrl!);
           final isBundleLoopback =
               bundleUri != null &&
               TuringTlsConfig.isLoopbackHost(bundleUri.host);
-          // Never overwrite an already-typed remote URL with a desktop
-          // loopback address from the bundle.
-          if (!isBundleLoopback || _backendUrl.text.trim().isEmpty) {
+          // On Android/iOS, never import a desktop loopback address from the
+          // bundle even when the field is empty. On desktop, preserve an
+          // already-typed remote URL rather than clobbering it with localhost.
+          final allowImportUrl =
+              !isBundleLoopback || (!mobile && _backendUrl.text.trim().isEmpty);
+          if (allowImportUrl) {
             _backendUrl.text = parsed.backendUrl!;
           }
         }
         _challengeId.text = parsed.challengeId;
         _pairingCode.text = parsed.pairingCode;
         _challengeNonce.text = parsed.challengeNonceBase64Url;
-        if (parsed.displayName != null && _displayName.text.trim().isEmpty) {
+        if (parsed.displayName != null &&
+            (!_deviceNameEditedByUser || _displayName.text.trim().isEmpty)) {
           _displayName.text = parsed.displayName!;
+          _deviceNameEditedByUser = false;
         }
         if (parsed.tlsFingerprintSha256 != null) {
           _tlsFingerprint.text = parsed.tlsFingerprintSha256!;
@@ -137,22 +252,62 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
           _tlsCaPem.text = parsed.tlsCaPem!;
           _tlsExpanded = true;
         }
+        _bundleLoaded = true;
+        _needsDedicatedHubUrl = _backendUrl.text.trim().isEmpty;
         _error = null;
-        _bundleFeedback = 'Pairing bundle loaded. Review and tap Pair device.';
+        _detectedRelayHubBundle = null;
+        _bundleFeedback = _needsDedicatedHubUrl
+            ? 'Pairing bundle loaded. Add your hub HTTPS URL, then tap Pair device.'
+            : 'Pairing bundle loaded. Review and tap Pair device.';
       });
     } on FormatException catch (error) {
+      // Check if the user pasted a `turing-relay export-pub` hub bundle by
+      // mistake so we can offer a one-tap handoff to Private Relay setup.
+      BlindRelayPublicIdentity? relayBundle;
+      try {
+        relayBundle = BlindRelayCrypto.parsePublicIdentityJson(raw);
+      } on BlindRelayCryptoException {
+        relayBundle = null;
+      }
+      HapticFeedback.lightImpact();
       setState(() {
-        _error = error.message;
         _bundleFeedback = null;
+        _detectedRelayHubBundle = relayBundle;
+        _error = relayBundle != null
+            ? 'That looks like a Private Relay hub bundle, not a device '
+                  'pairing bundle.'
+            : error.message;
       });
     }
   }
 
+  void _resetBundleToPasteAgain() {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _bundleLoaded = false;
+      _needsDedicatedHubUrl = false;
+      _bundleFeedback = null;
+      _error = null;
+      _detectedRelayHubBundle = null;
+    });
+  }
+
+  void _setPairing(bool value) {
+    _pairing = value;
+    widget.onBusyChanged?.call(value);
+  }
+
   Future<void> _submit() async {
     if (_pairing) return;
+    final platform = Theme.of(context).platform;
+    final effectiveDisplayName = _displayName.text.trim().isNotEmpty
+        ? _displayName.text.trim()
+        : defaultDeviceNameForPlatform(platform);
+
     setState(() {
-      _pairing = true;
+      _setPairing(true);
       _error = null;
+      _detectedRelayHubBundle = null;
     });
     try {
       final nonce = DevicePairingBundle.decodeNonceBase64Url(
@@ -167,24 +322,60 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
         challengeId: _challengeId.text,
         pairingCode: _pairingCode.text,
         challengeNonce: nonce,
-        displayName: _displayName.text,
+        displayName: effectiveDisplayName,
         authStorage: widget.authStorage,
         tlsConfig: tlsConfig,
         apiFactory: widget.apiFactory,
       );
       if (!mounted) return;
-      Navigator.of(context).pop(credential);
+      HapticFeedback.heavyImpact();
+      if (widget.onPaired != null) {
+        widget.onPaired!(credential);
+      } else {
+        Navigator.of(context).pop(credential);
+      }
     } on FormatException catch (error) {
       if (!mounted) return;
-      setState(() => _error = error.message);
+      HapticFeedback.lightImpact();
+      setState(() {
+        _error = error.message;
+        _revealFieldForValidationError(error.message);
+      });
     } on TuringApiException catch (error) {
       if (!mounted) return;
-      setState(() => _error = _describePairingError(error));
+      HapticFeedback.lightImpact();
+      setState(() {
+        _error = _describePairingError(error);
+        if ((error.code == 'unavailable' ||
+                error.code == 'deadline_exceeded') &&
+            !_needsDedicatedHubUrl) {
+          _manualExpanded = true;
+        }
+      });
     } catch (error) {
       if (!mounted) return;
+      HapticFeedback.lightImpact();
       setState(() => _error = 'Could not pair this device: $error');
     } finally {
-      if (mounted) setState(() => _pairing = false);
+      if (mounted) {
+        setState(() => _setPairing(false));
+      }
+    }
+  }
+
+  void _revealFieldForValidationError(String message) {
+    final lower = message.toLowerCase();
+    if (lower.contains('certificate') ||
+        lower.contains('pem') ||
+        lower.contains('fingerprint')) {
+      _tlsExpanded = true;
+      return;
+    }
+    if (lower.contains('hub url') ||
+        lower.contains('challenge') ||
+        lower.contains('pairing code') ||
+        lower.contains('nonce')) {
+      _manualExpanded = true;
     }
   }
 
@@ -197,173 +388,429 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
         'Invalid pairing input: ${error.message}. Make sure the device name '
             'and challenge ID are filled in.',
       'unavailable' || 'deadline_exceeded' =>
-        'Could not reach the hub over TLS. Check the URL, network '
+        'Could not reach the hub over HTTPS. Check the URL, network '
             'reachability, and server TLS certificate settings.',
       _ => 'Pairing failed: ${error.message}',
     };
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppColors.of(context);
-    final viewportWidth = MediaQuery.sizeOf(context).width;
-    final dialogWidth = viewportWidth < 520 ? viewportWidth - 48 : 480.0;
+  String _summarizeHubHost() {
+    final raw = _backendUrl.text.trim();
+    if (raw.isEmpty) {
+      return _hasActiveRelay
+          ? 'Enter hub HTTPS identity below'
+          : 'Enter hub HTTPS address below';
+    }
+    final uri = Uri.tryParse(raw);
+    if (uri != null && uri.host.isNotEmpty) {
+      return uri.hasPort ? '${uri.host}:${uri.port}' : uri.host;
+    }
+    return raw;
+  }
 
-    return AlertDialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      title: Row(
+  String _shortChallengePreview() {
+    final id = _challengeId.text.trim();
+    if (id.length <= 22) return id;
+    return '${id.substring(0, 18)}…';
+  }
+
+  String? _tlsSummaryLabel() {
+    final pin = _tlsFingerprint.text.trim();
+    if (pin.isNotEmpty) {
+      return 'Certificate pinned (${TuringTlsConfig.formatShortFingerprint(pin.replaceFirst(RegExp(r'^sha-?256\s*[:=]\s*', caseSensitive: false), ''))})';
+    }
+    if (_tlsCaPem.text.trim().isNotEmpty) {
+      return 'Custom CA certificate included';
+    }
+    return null;
+  }
+
+  Widget? _buildErrorAction(BuildContext context) {
+    final relayBundle = _detectedRelayHubBundle;
+    final callback = widget.onRelayBundleDetected;
+    if (relayBundle == null || callback == null) return null;
+    return TextButton.icon(
+      key: const Key('pair-handoff-relay'),
+      onPressed: () {
+        if (widget.presentation != DevicePairingPresentation.embedded &&
+            Navigator.of(context).canPop()) {
+          Navigator.of(context).pop(null);
+        }
+        callback(relayBundle);
+      },
+      icon: const Icon(Icons.vpn_lock_outlined, size: 16),
+      label: const Text('Open Private Relay'),
+    );
+  }
+
+  Widget _buildBundleCard(BuildContext context, AppPalette palette) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final duration = disableAnimations
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
+
+    return AnimatedSwitcher(
+      duration: duration,
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeOutCubic,
+      child: _bundleLoaded
+          ? _buildLoadedBundleSummary(context, palette)
+          : _buildPasteBundlePrompt(context, palette),
+    );
+  }
+
+  Widget _buildPasteBundlePrompt(BuildContext context, AppPalette palette) {
+    final borderless = _nestedInBorderedSurface;
+    return SetupSurfaceGroup(
+      key: const ValueKey('pair-bundle-prompt'),
+      borderless: borderless,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(Icons.phonelink_lock_outlined, size: 20, color: palette.brand),
-          const SizedBox(width: 8),
-          const Expanded(child: Text('Pair this device')),
+          Row(
+            children: [
+              Icon(
+                Icons.content_paste_go_rounded,
+                size: 19,
+                color: palette.cyan,
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  'Quick fill from pairing bundle',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Copy the one-time bundle in Turing → Settings → Paired devices on '
+            'your computer, then paste it here.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const Key('pair-paste-clipboard'),
+            onPressed: _pairing ? null : _pasteFromClipboard,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              side: BorderSide(
+                color: palette.cyan.withValues(alpha: 0.55),
+                width: 1.25,
+              ),
+              foregroundColor: palette.cyan,
+            ),
+            icon: const Icon(Icons.content_paste_go_rounded, size: 18),
+            label: const Text('Paste from clipboard'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('pair-bundle-input'),
+            controller: _bundle,
+            enabled: !_pairing,
+            autocorrect: false,
+            enableSuggestions: false,
+            textInputAction: TextInputAction.done,
+            minLines: 1,
+            maxLines: 3,
+            style: kSetupMonoStyle.copyWith(color: palette.text),
+            decoration: InputDecoration(
+              fillColor: borderless ? palette.surface : palette.raised,
+              hintText: '{"v":1,"challengeId":...}',
+              hintStyle: kSetupMonoStyle.copyWith(color: palette.textMuted),
+            ),
+            onSubmitted: _pairing ? null : (_) => _applyBundle(),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const Key('pair-apply-bundle'),
+              onPressed: _pairing ? null : _applyBundle,
+              icon: const Icon(Icons.check_circle_outline, size: 17),
+              label: const Text('Apply bundle'),
+            ),
+          ),
         ],
       ),
-      content: SingleChildScrollView(
-        child: SizedBox(
-          width: dialogWidth,
+    );
+  }
+
+  Widget _buildLoadedBundleSummary(BuildContext context, AppPalette palette) {
+    final tlsSummary = _tlsSummaryLabel();
+    final hubMissing = _backendUrl.text.trim().isEmpty;
+    final borderless = _nestedInBorderedSurface;
+
+    return SetupSurfaceGroup(
+      key: const ValueKey('pair-bundle-loaded'),
+      borderless: borderless,
+      borderColor: palette.success.withValues(alpha: 0.55),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.check_circle_outline,
+                size: 19,
+                color: palette.success,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  _bundleFeedback ?? 'Pairing bundle loaded.',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: palette.success,
+                  ),
+                ),
+              ),
+              TextButton(
+                key: const Key('pair-paste-again'),
+                onPressed: _pairing ? null : _resetBundleToPasteAgain,
+                child: const Text('Paste again'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          // Borderless tonal summary well (respects DESIGN.md Zero-Nesting Rule).
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: borderless ? palette.surface : palette.raised,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _SummaryRow(
+                  label: 'Hub',
+                  value: _summarizeHubHost(),
+                  valueColor: hubMissing ? palette.warning : palette.text,
+                  palette: palette,
+                ),
+                const SizedBox(height: 6),
+                _SummaryRow(
+                  label: 'Challenge',
+                  value: _shortChallengePreview(),
+                  monospace: true,
+                  palette: palette,
+                ),
+                if (tlsSummary != null) ...[
+                  const SizedBox(height: 6),
+                  _SummaryRow(
+                    label: 'TLS',
+                    value: tlsSummary,
+                    valueColor: palette.success,
+                    palette: palette,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFormFields(BuildContext context, AppPalette palette) {
+    final platform = Theme.of(context).platform;
+    final relay = widget.activeRelayConfig;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.isRevokedRepair) ...[
+          const SetupInlineBanner(
+            message:
+                'This device was revoked on your hub. Paste a fresh one-time '
+                'pairing bundle to reconnect.',
+            tone: SetupBannerTone.error,
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (_hasActiveRelay && relay != null) ...[
+          SetupInlineBanner(
+            message: 'Pairing over Private Relay · ${relay.hubId}',
+            tone: SetupBannerTone.info,
+            icon: Icons.vpn_lock_outlined,
+          ),
+          const SizedBox(height: 12),
+        ],
+        _buildBundleCard(context, palette),
+        const SizedBox(height: 14),
+        TextField(
+          key: const Key('pair-device-name'),
+          controller: _displayName,
+          enabled: !_pairing,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: _showDedicatedHubUrlField
+              ? TextInputAction.next
+              : TextInputAction.done,
+          onChanged: (value) {
+            _deviceNameEditedByUser = value.trim().isNotEmpty;
+          },
+          onSubmitted: _pairing || _showDedicatedHubUrlField
+              ? null
+              : (_) => unawaited(_submit()),
+          decoration: InputDecoration(
+            labelText: 'Device name',
+            hintText: defaultDeviceNameForPlatform(platform),
+          ),
+          inputFormatters: const [
+            _Utf8ByteLengthFormatter(_maxPairingDeviceNameBytes),
+          ],
+        ),
+        if (_showDedicatedHubUrlField) ...[
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('pair-hub-url'),
+            controller: _backendUrl,
+            enabled: !_pairing,
+            keyboardType: TextInputType.url,
+            autocorrect: false,
+            enableSuggestions: false,
+            textInputAction: TextInputAction.done,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: _pairing ? null : (_) => unawaited(_submit()),
+            style: kSetupMonoStyle.copyWith(color: palette.text),
+            decoration: InputDecoration(
+              labelText: 'Hub URL',
+              hintText: 'https://turing.example:3000',
+              helperText: _hasActiveRelay
+                  ? 'Enter your hub\'s HTTPS identity; requests route over '
+                        'Private Relay.'
+                  : 'Your desktop was on localhost. Enter the HTTPS address '
+                        'this device can reach (such as your Tailscale URL).',
+              helperMaxLines: 3,
+            ),
+          ),
+        ],
+        const SizedBox(height: 14),
+        SetupSurfaceGroup(
+          borderless: _nestedInBorderedSurface,
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Generate a fresh Ed25519 identity on this device and pair it '
-                'using a one-time challenge from your desktop hub '
-                '(Settings → Paired devices).',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: palette.raised,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: palette.border),
-                ),
+              SetupDisclosureTile(
+                tileKey: const Key('pair-manual-expansion'),
+                title: 'Enter details manually',
+                icon: Icons.edit_note_outlined,
+                iconColor: palette.violet,
+                expanded: _manualExpanded,
+                onToggle: () =>
+                    setState(() => _manualExpanded = !_manualExpanded),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      'Quick fill from pairing bundle',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 6),
                     TextField(
-                      key: const Key('pair-bundle-input'),
-                      controller: _bundle,
+                      key: const Key('pair-hub-url'),
+                      controller: _backendUrl,
                       enabled: !_pairing,
-                      minLines: 2,
-                      maxLines: 3,
-                      decoration: const InputDecoration(
-                        hintText: '{"v":1,"challengeId":...}',
+                      keyboardType: TextInputType.url,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      textInputAction: TextInputAction.next,
+                      onChanged: (_) {
+                        if (_bundleLoaded) setState(() {});
+                      },
+                      style: kSetupMonoStyle.copyWith(color: palette.text),
+                      decoration: InputDecoration(
+                        fillColor: _nestedInBorderedSurface
+                            ? palette.surface
+                            : palette.raised,
+                        labelText: 'Hub URL',
+                        hintText: 'https://turing.example:3000',
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: OutlinedButton.icon(
-                        key: const Key('pair-apply-bundle'),
-                        onPressed: _pairing ? null : _applyBundle,
-                        icon: const Icon(Icons.paste_outlined, size: 15),
-                        label: const Text('Apply bundle'),
+                    const SizedBox(height: 10),
+                    TextField(
+                      key: const Key('pair-challenge-id'),
+                      controller: _challengeId,
+                      enabled: !_pairing,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      textInputAction: TextInputAction.next,
+                      style: kSetupMonoStyle.copyWith(color: palette.text),
+                      decoration: InputDecoration(
+                        fillColor: _nestedInBorderedSurface
+                            ? palette.surface
+                            : palette.raised,
+                        labelText: 'Challenge ID',
+                        hintText: 'dch_...',
                       ),
                     ),
-                    if (_bundleFeedback != null) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        _bundleFeedback!,
-                        style: TextStyle(fontSize: 12, color: palette.success),
+                    const SizedBox(height: 10),
+                    TextField(
+                      key: const Key('pair-pairing-code'),
+                      controller: _pairingCode,
+                      enabled: !_pairing,
+                      obscureText: _obscureCode,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      textInputAction: TextInputAction.next,
+                      style: kSetupMonoStyle.copyWith(color: palette.text),
+                      decoration: InputDecoration(
+                        fillColor: _nestedInBorderedSurface
+                            ? palette.surface
+                            : palette.raised,
+                        labelText: 'Pairing code',
+                        hintText: 'tpc_...',
+                        suffixIcon: IconButton(
+                          tooltip: _obscureCode
+                              ? 'Show pairing code'
+                              : 'Hide pairing code',
+                          icon: Icon(
+                            _obscureCode
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                            size: 19,
+                          ),
+                          onPressed: () =>
+                              setState(() => _obscureCode = !_obscureCode),
+                        ),
                       ),
-                    ],
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      key: const Key('pair-challenge-nonce'),
+                      controller: _challengeNonce,
+                      enabled: !_pairing,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: _pairing
+                          ? null
+                          : (_) => unawaited(_submit()),
+                      style: kSetupMonoStyle.copyWith(color: palette.text),
+                      decoration: InputDecoration(
+                        fillColor: _nestedInBorderedSurface
+                            ? palette.surface
+                            : palette.raised,
+                        labelText: 'Challenge nonce (base64url)',
+                      ),
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
-              TextField(
-                key: const Key('pair-hub-url'),
-                controller: _backendUrl,
-                enabled: !_pairing,
-                keyboardType: TextInputType.url,
-                decoration: const InputDecoration(
-                  labelText: 'Hub URL',
-                  hintText: 'https://turing.example:3000',
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                key: const Key('pair-device-name'),
-                controller: _displayName,
-                enabled: !_pairing,
-                decoration: const InputDecoration(
-                  labelText: 'Device name',
-                  hintText: 'My iPhone, Pixel 9, etc.',
-                ),
-                inputFormatters: const [
-                  _Utf8ByteLengthFormatter(_maxPairingDeviceNameBytes),
-                ],
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                key: const Key('pair-challenge-id'),
-                controller: _challengeId,
-                enabled: !_pairing,
-                decoration: const InputDecoration(
-                  labelText: 'Challenge ID',
-                  hintText: 'dch_...',
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                key: const Key('pair-pairing-code'),
-                controller: _pairingCode,
-                enabled: !_pairing,
-                obscureText: _obscureCode,
-                decoration: InputDecoration(
-                  labelText: 'Pairing code',
-                  hintText: 'tpc_...',
-                  suffixIcon: IconButton(
-                    tooltip: _obscureCode
-                        ? 'Show pairing code'
-                        : 'Hide pairing code',
-                    icon: Icon(
-                      _obscureCode
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                      size: 18,
-                    ),
-                    onPressed: () =>
-                        setState(() => _obscureCode = !_obscureCode),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                key: const Key('pair-challenge-nonce'),
-                controller: _challengeNonce,
-                enabled: !_pairing,
-                decoration: const InputDecoration(
-                  labelText: 'Challenge nonce (base64url)',
-                ),
-              ),
-              const SizedBox(height: 10),
-              Material(
-                type: MaterialType.transparency,
-                child: ExpansionTile(
-                  key: const Key('pair-tls-expansion'),
-                  tilePadding: EdgeInsets.zero,
-                  initiallyExpanded: _tlsExpanded,
-                  onExpansionChanged: (expanded) =>
-                      setState(() => _tlsExpanded = expanded),
-                  leading: Icon(
-                    Icons.verified_user_outlined,
-                    size: 17,
-                    color: palette.cyan,
-                  ),
-                  title: Text(
-                    'Server TLS certificate (optional)',
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
+              Divider(height: 1, color: palette.border),
+              SetupDisclosureTile(
+                tileKey: const Key('pair-tls-expansion'),
+                title: 'Server TLS certificate (optional)',
+                icon: Icons.verified_user_outlined,
+                iconColor: palette.cyan,
+                statusLabel: _hasTlsTrust ? 'Pinned' : null,
+                statusColor: palette.success,
+                expanded: _tlsExpanded,
+                onToggle: () => setState(() => _tlsExpanded = !_tlsExpanded),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SizedBox(height: 6),
                     Text(
                       'For a home hub using a private CA or self-signed TLS '
                       'certificate, pin its SHA-256 fingerprint or paste its '
@@ -375,7 +822,14 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
                       key: const Key('pair-tls-fingerprint'),
                       controller: _tlsFingerprint,
                       enabled: !_pairing,
-                      decoration: const InputDecoration(
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      textInputAction: TextInputAction.next,
+                      style: kSetupMonoStyle.copyWith(color: palette.text),
+                      decoration: InputDecoration(
+                        fillColor: _nestedInBorderedSurface
+                            ? palette.surface
+                            : palette.raised,
                         labelText: 'Certificate SHA-256 fingerprint',
                         hintText: 'sha256:aa:bb:cc:...',
                       ),
@@ -385,50 +839,178 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
                       key: const Key('pair-tls-ca-pem'),
                       controller: _tlsCaPem,
                       enabled: !_pairing,
+                      autocorrect: false,
+                      enableSuggestions: false,
                       minLines: 3,
                       maxLines: 5,
-                      decoration: const InputDecoration(
+                      style: kSetupMonoStyle.copyWith(color: palette.text),
+                      decoration: InputDecoration(
+                        fillColor: _nestedInBorderedSurface
+                            ? palette.surface
+                            : palette.raised,
                         labelText: 'Trusted server CA PEM',
                         hintText: '-----BEGIN CERTIFICATE-----',
                       ),
                     ),
-                    const SizedBox(height: 8),
                   ],
                 ),
               ),
-              if (_error != null) ...[
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: palette.errorContainer,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: palette.danger.withValues(alpha: 0.45),
-                    ),
-                  ),
-                  child: Text(
-                    _error!,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: palette.onErrorContainer,
-                    ),
-                  ),
-                ),
-              ],
             ],
           ),
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _pairing ? null : () => Navigator.of(context).pop(null),
-          child: const Text('Cancel'),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
+    final primaryLabel = _hasActiveRelay ? 'Pair over relay' : 'Pair device';
+
+    if (widget.presentation == DevicePairingPresentation.fullScreen) {
+      return PopScope(
+        canPop: !_pairing,
+        child: Scaffold(
+          backgroundColor: palette.background,
+          appBar: AppBar(
+            backgroundColor: palette.background,
+            shape: const Border(),
+            leading: IconButton(
+              tooltip: 'Close',
+              onPressed: _pairing
+                  ? null
+                  : () => Navigator.of(context).pop(null),
+              icon: const Icon(Icons.close),
+            ),
+            title: const Text('Pair this device'),
+          ),
+          body: SetupKeyboardSafeBody(
+            bottomBar: SetupBottomBar(
+              primaryKey: const Key('pair-submit'),
+              primaryLabel: primaryLabel,
+              primaryIcon: Icons.phonelink_lock_outlined,
+              busy: _pairing,
+              busyLabel: 'Pairing device…',
+              errorMessage: _error,
+              errorAction: _buildErrorAction(context),
+              onPrimaryPressed: _submit,
+            ),
+            child: _buildFormFields(context, palette),
+          ),
         ),
-        FilledButton(
-          key: const Key('pair-submit'),
-          onPressed: _pairing ? null : _submit,
-          child: Text(_pairing ? 'Pairing...' : 'Pair device'),
+      );
+    }
+
+    if (widget.presentation == DevicePairingPresentation.embedded) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildFormFields(context, palette),
+          SetupBottomBar(
+            primaryKey: const Key('pair-submit'),
+            primaryLabel: primaryLabel,
+            primaryIcon: Icons.phonelink_lock_outlined,
+            busy: _pairing,
+            busyLabel: 'Pairing device…',
+            errorMessage: _error,
+            errorAction: _buildErrorAction(context),
+            onPrimaryPressed: _submit,
+            embedded: true,
+          ),
+        ],
+      );
+    }
+
+    // Wide desktop dialog presentation.
+    final viewportWidth = MediaQuery.sizeOf(context).width;
+    final dialogWidth = viewportWidth < 540 ? viewportWidth - 48 : 500.0;
+
+    return PopScope(
+      canPop: !_pairing,
+      child: AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+        title: Row(
+          children: [
+            Icon(Icons.phonelink_lock_outlined, size: 20, color: palette.brand),
+            const SizedBox(width: 8),
+            const Expanded(child: Text('Pair this device')),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: SizedBox(
+            width: dialogWidth,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildFormFields(context, palette),
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  SetupInlineBanner(
+                    message: _error!,
+                    tone: SetupBannerTone.error,
+                    action: _buildErrorAction(context),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: _pairing ? null : () => Navigator.of(context).pop(null),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('pair-submit'),
+            onPressed: _pairing ? null : _submit,
+            child: Text(_pairing ? 'Pairing device…' : primaryLabel),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryRow extends StatelessWidget {
+  const _SummaryRow({
+    required this.label,
+    required this.value,
+    required this.palette,
+    this.valueColor,
+    this.monospace = false,
+  });
+
+  final String label;
+  final String value;
+  final AppPalette palette;
+  final Color? valueColor;
+  final bool monospace;
+
+  @override
+  Widget build(BuildContext context) {
+    final labelWidth = MediaQuery.textScalerOf(context).scale(84);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: labelWidth,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: palette.textMuted,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: (monospace ? kSetupMonoStyle : const TextStyle(fontSize: 13))
+                .copyWith(color: valueColor ?? palette.text),
+          ),
         ),
       ],
     );

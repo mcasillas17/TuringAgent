@@ -10,6 +10,8 @@ import '../../models/blind_relay.dart';
 import '../../networking/auth_storage.dart';
 import '../../networking/blind_relay_crypto.dart';
 import '../../networking/tls_config.dart';
+import '../setup/setup_relay_screen.dart';
+import '../setup/setup_widgets.dart';
 
 /// Settings card for configuring the MOB-002 end-to-end encrypted opaque-envelope
 /// blind relay client transport.
@@ -338,6 +340,23 @@ class _PrivateRelaySectionState extends State<PrivateRelaySection> {
     }
   }
 
+  Future<void> _openCompactWizard() async {
+    final result = await Navigator.of(context).push<RelayWizardResult>(
+      MaterialPageRoute<RelayWizardResult>(
+        builder: (_) => SetupRelayScreen(
+          storage: widget.storage,
+          continueToPairing: false,
+          allowInsecureLoopback: widget.allowInsecureLoopback,
+          random: widget.random,
+        ),
+      ),
+    );
+    if (!mounted || result == null) return;
+    await _loadSavedConfig();
+    if (!mounted) return;
+    widget.onConfigChanged?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
@@ -347,6 +366,7 @@ class _PrivateRelaySectionState extends State<PrivateRelaySection> {
         _savedConfig?.enabled == true &&
         status != null &&
         status.needsBanner;
+    final isCompact = MediaQuery.sizeOf(context).width < kSetupWideBreakpoint;
 
     return Container(
       key: const Key('settings-private-relay-card'),
@@ -381,12 +401,14 @@ class _PrivateRelaySectionState extends State<PrivateRelaySection> {
                     color: palette.cyan,
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    'Private relay (MOB-002)',
-                    style: TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w600,
-                      color: palette.text,
+                  Flexible(
+                    child: Text(
+                      'Private relay (MOB-002)',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                        color: palette.text,
+                      ),
                     ),
                   ),
                 ],
@@ -421,78 +443,114 @@ class _PrivateRelaySectionState extends State<PrivateRelaySection> {
           ),
           if (!widget.isPairedDevice && _enabled) ...[
             const SizedBox(height: 10),
-            Container(
-              key: const Key('relay-pairing-note'),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: palette.raised,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: palette.warning.withValues(alpha: 0.5)),
-              ),
-              child: Text(
-                'Pair this device first (or complete pairing over the relay). '
-                'The loopback desktop API key is never accepted over the blind relay.',
-                style: TextStyle(fontSize: 12.5, color: palette.text),
-              ),
+            const SetupInlineBanner(
+              key: Key('relay-pairing-note'),
+              message:
+                  'Pair this device first (or complete pairing over the relay). '
+                  'The loopback desktop API key is never accepted over the blind relay.',
+              tone: SetupBannerTone.warning,
             ),
           ],
           if (showStatusAlert) ...[
             const SizedBox(height: 10),
-            Container(
+            SetupInlineBanner(
               key: const Key('relay-status-alert'),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: status.state == BlindRelayConnectionState.degraded
-                    ? palette.raised
-                    : palette.errorContainer,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: status.state == BlindRelayConnectionState.degraded
-                      ? palette.warning.withValues(alpha: 0.55)
-                      : palette.danger.withValues(alpha: 0.55),
-                ),
-              ),
-              child: Text(
-                _describeAlert(status),
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: status.state == BlindRelayConnectionState.degraded
-                      ? palette.text
-                      : palette.onErrorContainer,
-                ),
-              ),
+              message: _describeAlert(status),
+              tone: status.state == BlindRelayConnectionState.degraded
+                  ? SetupBannerTone.warning
+                  : SetupBannerTone.error,
             ),
           ],
           if (_loading) ...[
             const SizedBox(height: 12),
             const LinearProgressIndicator(),
+          ] else if (isCompact) ...[
+            if (_savedConfig != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: palette.raised,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Hub ${_savedConfig!.hubId} · Peer ${_savedConfig!.peerId}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: palette.text,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      _savedConfig!.relayUrl,
+                      style: kSetupMonoStyle.copyWith(
+                        fontSize: 12,
+                        color: palette.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              key: const Key('relay-open-wizard'),
+              onPressed: _openCompactWizard,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+              icon: const Icon(Icons.vpn_lock_outlined, size: 17),
+              label: Text(
+                _savedConfig == null
+                    ? 'Set up Private Relay'
+                    : 'Manage Private Relay',
+              ),
+            ),
           ] else ...[
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Route paired-device RPCs through private blind relay',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w500,
-                      color: palette.text,
-                    ),
+            MergeSemantics(
+              child: InkWell(
+                onTap: _saving
+                    ? null
+                    : () => setState(() => _enabled = !_enabled),
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Route paired-device RPCs through private blind relay',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            color: palette.text,
+                          ),
+                        ),
+                      ),
+                      Switch(
+                        key: const Key('relay-enabled-switch'),
+                        value: _enabled,
+                        onChanged: _saving
+                            ? null
+                            : (value) => setState(() => _enabled = value),
+                      ),
+                    ],
                   ),
                 ),
-                Switch(
-                  key: const Key('relay-enabled-switch'),
-                  value: _enabled,
-                  onChanged: _saving
-                      ? null
-                      : (value) => setState(() => _enabled = value),
-                ),
-              ],
+              ),
             ),
             const SizedBox(height: 10),
             TextField(
               key: const Key('relay-url-field'),
               controller: _relayUrl,
+              autocorrect: false,
+              enableSuggestions: false,
+              style: kSetupMonoStyle.copyWith(color: palette.text),
               decoration: const InputDecoration(
                 labelText: 'Blind relay URL',
                 hintText: 'https://relay.yourdomain.example',
@@ -508,6 +566,11 @@ class _PrivateRelaySectionState extends State<PrivateRelaySection> {
             TextField(
               key: const Key('relay-hub-bundle-field'),
               controller: _hubBundleInput,
+              autocorrect: false,
+              enableSuggestions: false,
+              textInputAction: TextInputAction.done,
+              onSubmitted: _saving ? null : (_) => _importHubBundle(),
+              style: kSetupMonoStyle.copyWith(color: palette.text),
               minLines: 2,
               maxLines: 4,
               decoration: const InputDecoration(
@@ -529,6 +592,9 @@ class _PrivateRelaySectionState extends State<PrivateRelaySection> {
             TextField(
               key: const Key('relay-hub-id-field'),
               controller: _hubId,
+              autocorrect: false,
+              enableSuggestions: false,
+              style: kSetupMonoStyle.copyWith(color: palette.text),
               decoration: const InputDecoration(
                 labelText: 'Hub ID',
                 hintText: 'hub-home',
@@ -538,6 +604,9 @@ class _PrivateRelaySectionState extends State<PrivateRelaySection> {
             TextField(
               key: const Key('relay-hub-ed25519-field'),
               controller: _hubEd25519Pub,
+              autocorrect: false,
+              enableSuggestions: false,
+              style: kSetupMonoStyle.copyWith(color: palette.text),
               decoration: const InputDecoration(
                 labelText: 'Hub Ed25519 public key (base64)',
               ),
@@ -546,6 +615,9 @@ class _PrivateRelaySectionState extends State<PrivateRelaySection> {
             TextField(
               key: const Key('relay-hub-x25519-field'),
               controller: _hubX25519Pub,
+              autocorrect: false,
+              enableSuggestions: false,
+              style: kSetupMonoStyle.copyWith(color: palette.text),
               decoration: const InputDecoration(
                 labelText: 'Hub X25519 public key (base64)',
               ),
@@ -559,6 +631,9 @@ class _PrivateRelaySectionState extends State<PrivateRelaySection> {
             TextField(
               key: const Key('relay-peer-id-field'),
               controller: _peerId,
+              autocorrect: false,
+              enableSuggestions: false,
+              style: kSetupMonoStyle.copyWith(color: palette.text),
               decoration: const InputDecoration(
                 labelText: 'Peer ID',
                 hintText: 'mobile-phone-1',

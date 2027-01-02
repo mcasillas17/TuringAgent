@@ -691,7 +691,7 @@ void main() {
       expect(find.byType(DevicePairingDialog), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.text('Cancel'));
+      await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       await tester.pumpWidget(const SizedBox.shrink());
     },

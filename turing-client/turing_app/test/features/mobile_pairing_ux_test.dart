@@ -361,22 +361,33 @@ void main() {
       await tester.tap(find.byKey(const Key('settings-pair-this-device')));
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(
+        find.byKey(const Key('pair-manual-expansion')),
+      );
+      await tester.tap(find.byKey(const Key('pair-manual-expansion')));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byKey(const Key('pair-hub-url')));
       await tester.enterText(
         find.byKey(const Key('pair-hub-url')),
         'http://192.168.1.99:3000',
       );
+      await tester.ensureVisible(find.byKey(const Key('pair-device-name')));
       await tester.enterText(
         find.byKey(const Key('pair-device-name')),
         'Phone',
       );
+      await tester.ensureVisible(find.byKey(const Key('pair-challenge-id')));
       await tester.enterText(
         find.byKey(const Key('pair-challenge-id')),
         'dch_1',
       );
+      await tester.ensureVisible(find.byKey(const Key('pair-pairing-code')));
       await tester.enterText(
         find.byKey(const Key('pair-pairing-code')),
         'tpc_1',
       );
+      await tester.ensureVisible(find.byKey(const Key('pair-challenge-nonce')));
       await tester.enterText(
         find.byKey(const Key('pair-challenge-nonce')),
         nonce,
@@ -579,6 +590,12 @@ void main() {
       await tester.tap(find.byKey(const Key('settings-pair-this-device')));
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(
+        find.byKey(const Key('pair-manual-expansion')),
+      );
+      await tester.tap(find.byKey(const Key('pair-manual-expansion')));
+      await tester.pumpAndSettle();
+
       await tester.ensureVisible(find.byKey(const Key('pair-hub-url')));
       await tester.enterText(
         find.byKey(const Key('pair-hub-url')),
@@ -599,6 +616,7 @@ void main() {
       await tester.tap(find.byKey(const Key('pair-apply-bundle')));
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(find.byKey(const Key('pair-hub-url')));
       final urlField = tester.widget<TextField>(
         find.byKey(const Key('pair-hub-url')),
       );

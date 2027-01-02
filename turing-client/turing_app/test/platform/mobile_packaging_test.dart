@@ -88,6 +88,57 @@ void main() {
         isFalse,
       );
     });
+
+    test(
+      'AndroidManifest enables predictive back and splash resources match Beyond Void / Earth-1610 palettes',
+      () {
+        final manifest = File(
+          'android/app/src/main/AndroidManifest.xml',
+        ).readAsStringSync();
+        expect(
+          manifest,
+          contains('android:enableOnBackInvokedCallback="true"'),
+        );
+
+        final lightColors = File(
+          'android/app/src/main/res/values/colors.xml',
+        ).readAsStringSync();
+        final darkColors = File(
+          'android/app/src/main/res/values-night/colors.xml',
+        ).readAsStringSync();
+        expect(lightColors, contains('#F4F3FC'));
+        expect(darkColors, contains('#06070F'));
+
+        for (final path in [
+          'android/app/src/main/res/drawable/launch_background.xml',
+          'android/app/src/main/res/drawable-v21/launch_background.xml',
+        ]) {
+          expect(
+            File(path).readAsStringSync(),
+            contains('@color/turing_launch_background'),
+          );
+        }
+
+        for (final path in [
+          'android/app/src/main/res/values-v31/styles.xml',
+          'android/app/src/main/res/values-night-v31/styles.xml',
+        ]) {
+          final xml = File(path).readAsStringSync();
+          expect(
+            xml,
+            contains(
+              '<item name="android:windowSplashScreenBackground">@color/turing_launch_background</item>',
+            ),
+          );
+          expect(
+            xml,
+            contains(
+              '<item name="android:windowSplashScreenAnimatedIcon">@mipmap/launcher_icon</item>',
+            ),
+          );
+        }
+      },
+    );
   });
 
   group('iOS production packaging', () {

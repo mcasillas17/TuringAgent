@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart'
     show GlobalMaterialLocalizations, MaterialLocalizations;
 
 import 'package:turing_flutter_app/app.dart';
+import 'package:turing_flutter_app/features/setup/setup_flow_screen.dart';
 import 'package:turing_flutter_app/models/agent_descriptor.dart';
 import 'package:turing_flutter_app/models/message.dart';
 import 'package:turing_flutter_app/models/search_hit.dart';
@@ -25,13 +26,14 @@ import 'support/no_skills_api.dart';
 import 'support/no_telemetry_api.dart';
 
 void main() {
-  testWidgets('Turing app renders settings when credentials are missing', (
+  testWidgets('Turing app renders setup flow when credentials are missing', (
     tester,
   ) async {
     await tester.pumpWidget(TuringApp(authStorage: _FakeAuthStorage()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Project Turing Settings'), findsOneWidget);
+    expect(find.byType(SetupFlowScreen), findsOneWidget);
+    expect(find.text('Connect to your Turing hub'), findsOneWidget);
   });
 
   testWidgets('Turing app localizes material_ui widgets with its delegates', (
@@ -44,7 +46,7 @@ void main() {
     // English-only defaults.
     expect(
       MaterialLocalizations.of(
-        tester.element(find.text('Project Turing Settings')),
+        tester.element(find.byType(SetupFlowScreen)),
       ),
       isA<GlobalMaterialLocalizations>(),
     );

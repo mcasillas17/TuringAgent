@@ -1,4 +1,4 @@
-name: Android Debug APK
+name: Android Sideload APKs
 
 on:
   push:
@@ -39,7 +39,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Android debug APK
+    name: Build Android sideload APKs (release, debug-signed)
     runs-on: ubuntu-latest
     concurrency:
       group: android-debug-apk-build-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
@@ -134,33 +134,35 @@ jobs:
         working-directory: turing-client/turing_app
         run: flutter pub get
 
-      - name: Build Android debug APK
+      - name: Build Android split-per-ABI release APKs (debug-signed)
         working-directory: turing-client/turing_app
         env:
           BUILD_NAME: ${{ steps.meta.outputs.build_name }}
           BUILD_NUMBER: ${{ steps.meta.outputs.build_number }}
-        run: flutter build apk --debug --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
+        run: flutter build apk --release --split-per-abi --android-project-arg=force-version-code-ignoring-abi=true --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
 
-      - name: Stage APK and SHA-256 checksum
+      - name: Stage split APKs and SHA-256 checksums
         run: |
           set -euo pipefail
-          apk_src="turing-client/turing_app/build/app/outputs/flutter-apk/app-debug.apk"
-          test -s "$apk_src"
-
+          apk_dir="turing-client/turing_app/build/app/outputs/flutter-apk"
           mkdir -p dist
-          cp "$apk_src" dist/turing-agent-android-debug.apk
-          (cd dist && sha256sum turing-agent-android-debug.apk > turing-agent-android-debug.apk.sha256)
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            apk_src="${apk_dir}/app-${abi}-release.apk"
+            test -s "$apk_src"
+            cp "$apk_src" "dist/turing-agent-android-${abi}.apk"
+            (cd dist && sha256sum "turing-agent-android-${abi}.apk" > "turing-agent-android-${abi}.apk.sha256")
+          done
 
-      - name: Upload debug APK artifact
+      - name: Upload sideload APK artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: turing-agent-android-debug-apk
+          name: turing-agent-android-apks
           path: dist/
           retention-days: 14
           if-no-files-found: error
 
   release:
-    name: Publish Android debug APK pre-release
+    name: Publish Android sideload APKs pre-release
     needs: build
     if: ${{ success() && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.publish_release) }}
     runs-on: ubuntu-latest
@@ -176,13 +178,13 @@ jobs:
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: false
 
-      - name: Download debug APK artifact
+      - name: Download sideload APK artifacts
         uses: actions/download-artifact@v8
         with:
-          name: turing-agent-android-debug-apk
+          name: turing-agent-android-apks
           path: dist
 
-      - name: Verify APK checksum and publish pre-release
+      - name: Verify APK checksums and publish pre-release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.build.outputs.release_tag }}
