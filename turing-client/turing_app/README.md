@@ -56,7 +56,8 @@ Implemented in the client:
   background-resume resync for active chats, sessions, and Needs-you attention.
   Android release builds still use debug signing keys in `build.gradle.kts`
   until distribution keys are configured; `.github/workflows/android-debug-apk.yml`
-  builds and publishes a new per-build debug APK pre-release
+  builds with per-build `--build-name`/`--build-number` versioning
+  (`<base>-debug.<run>+<run>`) and publishes a new per-build debug APK pre-release
   (`android-debug-v<version>-b<run>-<sha>`) on each matching `main` build while
   `ci.yml` builds Linux desktop alongside Flutter unit/widget tests.
 - Backend URL, API key, live `HealthService` connection test, TLS trust
