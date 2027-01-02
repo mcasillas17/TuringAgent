@@ -76,7 +76,7 @@ final class DeviceRefreshOutcome {
 }
 
 typedef PairingApiFactory =
-    TuringApi Function({
+    FutureOr<TuringApi> Function({
       required String baseUrl,
       TuringTlsConfig? tlsConfig,
     });
@@ -137,13 +137,13 @@ final class DeviceAuthController {
     final signature = Ed25519.sign(seed: keyPair.seed, message: transcript);
 
     final canonicalUrl = uri.toString();
-    final api =
-        apiFactory?.call(baseUrl: canonicalUrl, tlsConfig: validatedTls) ??
-        TuringGrpcApi(
-          baseUrl: canonicalUrl,
-          apiKey: '',
-          tlsConfig: validatedTls,
-        );
+    final api = apiFactory != null
+        ? await apiFactory(baseUrl: canonicalUrl, tlsConfig: validatedTls)
+        : TuringGrpcApi(
+            baseUrl: canonicalUrl,
+            apiKey: '',
+            tlsConfig: validatedTls,
+          );
     try {
       final credential = await api.completePairing(
         challengeId: trimmedChallengeId,

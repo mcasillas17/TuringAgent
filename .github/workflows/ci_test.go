@@ -341,7 +341,7 @@ func TestAndroidDebugAPKWorkflowCoversBuildAndSafeRelease(t *testing.T) {
 		t.Fatalf("build outputs = %v, want exact meta step outputs", buildJob.Outputs)
 	}
 
-	var metaIdx, validateIdx, setupJavaIdx, buildAPKIdx, uploadIdx = -1, -1, -1, -1, -1
+	var metaIdx, validateIdx, setupJavaIdx, buildAPKIdx, stageIdx, uploadIdx = -1, -1, -1, -1, -1, -1
 	var metaScript string
 	wantValidateIf := "${{ github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.publish_release) }}"
 	for i, step := range buildJob.Steps {
@@ -358,21 +358,28 @@ func TestAndroidDebugAPKWorkflowCoversBuildAndSafeRelease(t *testing.T) {
 		if step.Uses == "actions/setup-java@v6" && step.With["java-version"] == "17" {
 			setupJavaIdx = i
 		}
-		if strings.TrimSpace(step.Run) == `flutter build apk --debug --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"` &&
+		if strings.TrimSpace(step.Run) == `flutter build apk --release --split-per-abi --android-project-arg=force-version-code-ignoring-abi=true --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"` &&
 			step.WorkingDirectory == "turing-client/turing_app" &&
 			step.Env["BUILD_NAME"] == "${{ steps.meta.outputs.build_name }}" &&
 			step.Env["BUILD_NUMBER"] == "${{ steps.meta.outputs.build_number }}" {
 			buildAPKIdx = i
 		}
-		if step.Uses == "actions/upload-artifact@v7" && step.With["retention-days"] == 14 {
+		if strings.Contains(step.Run, "arm64-v8a armeabi-v7a x86_64") &&
+			strings.Contains(step.Run, "app-${abi}-release.apk") &&
+			strings.Contains(step.Run, "turing-agent-android-${abi}.apk") {
+			stageIdx = i
+		}
+		if step.Uses == "actions/upload-artifact@v7" &&
+			step.With["name"] == "turing-agent-android-apks" &&
+			step.With["retention-days"] == 14 {
 			uploadIdx = i
 		}
 	}
 	if metaIdx < 0 || validateIdx < 0 || setupJavaIdx < 0 || metaIdx > validateIdx || validateIdx > setupJavaIdx {
 		t.Fatalf("meta (%d) -> fail-fast validation (%d) must run before Java setup (%d)", metaIdx, validateIdx, setupJavaIdx)
 	}
-	if buildAPKIdx < 0 || uploadIdx < 0 || buildAPKIdx > uploadIdx {
-		t.Fatalf("flutter build apk --debug with --build-name/--build-number (%d) must run before upload-artifact (%d)", buildAPKIdx, uploadIdx)
+	if buildAPKIdx < 0 || stageIdx < 0 || uploadIdx < 0 || buildAPKIdx > stageIdx || stageIdx > uploadIdx {
+		t.Fatalf("flutter build apk --release --split-per-abi (%d) -> stage (%d) -> upload-artifact (%d) out of order or missing", buildAPKIdx, stageIdx, uploadIdx)
 	}
 
 	// Execute the parsed meta step script against the live repo pubspec and
@@ -506,13 +513,21 @@ func TestAndroidDebugAPKWorkflowCoversBuildAndSafeRelease(t *testing.T) {
 		releaseJob.Concurrency.CancelInProgress != false {
 		t.Fatalf("release concurrency = %+v, want non-cancelling tag-scoped group", releaseJob.Concurrency)
 	}
+	foundDownload := false
 	foundPublish := false
 	for _, step := range releaseJob.Steps {
+		if step.Uses == "actions/download-artifact@v8" &&
+			step.With["name"] == "turing-agent-android-apks" {
+			foundDownload = true
+		}
 		if strings.TrimSpace(step.Run) == "bash .github/scripts/publish-android-debug.sh" &&
 			step.Env["RELEASE_TAG"] == "${{ needs.build.outputs.release_tag }}" &&
 			step.Env["APP_VERSION"] == "${{ needs.build.outputs.app_version }}" {
 			foundPublish = true
 		}
+	}
+	if !foundDownload {
+		t.Fatal("release job missing matching download-artifact step for turing-agent-android-apks")
 	}
 	if !foundPublish {
 		t.Fatal("release job missing publish-android-debug.sh invocation with RELEASE_TAG and APP_VERSION env")
@@ -520,7 +535,7 @@ func TestAndroidDebugAPKWorkflowCoversBuildAndSafeRelease(t *testing.T) {
 }
 
 func TestPublishAndroidDebugScriptEnforcesTagRefChecksumAndReleaseLifecycle(t *testing.T) {
-	runScript := func(t *testing.T, args []string, extraEnv []string, ghScript string, corruptChecksum bool) (string, string, string, error) {
+	runScript := func(t *testing.T, args []string, extraEnv []string, ghScript string, corruptABI string, omitABI string) (string, string, string, error) {
 		t.Helper()
 		tmp := t.TempDir()
 		fakeBin := filepath.Join(tmp, "bin")
@@ -532,17 +547,23 @@ func TestPublishAndroidDebugScriptEnforcesTagRefChecksumAndReleaseLifecycle(t *t
 		if err := os.MkdirAll(distDir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		apkBytes := []byte("fake-android-debug-apk-payload")
-		if err := os.WriteFile(filepath.Join(distDir, "turing-agent-android-debug.apk"), apkBytes, 0o644); err != nil {
-			t.Fatal(err)
-		}
-		sum := sha256.Sum256(apkBytes)
-		sumHex := hex.EncodeToString(sum[:])
-		if corruptChecksum {
-			sumHex = strings.Repeat("0", 64)
-		}
-		if err := os.WriteFile(filepath.Join(distDir, "turing-agent-android-debug.apk.sha256"), []byte(sumHex+"  turing-agent-android-debug.apk\n"), 0o644); err != nil {
-			t.Fatal(err)
+		for _, abi := range []string{"arm64-v8a", "armeabi-v7a", "x86_64"} {
+			if abi == omitABI {
+				continue
+			}
+			apkName := "turing-agent-android-" + abi + ".apk"
+			apkBytes := []byte("fake-android-release-apk-payload-" + abi)
+			if err := os.WriteFile(filepath.Join(distDir, apkName), apkBytes, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			sum := sha256.Sum256(apkBytes)
+			sumHex := hex.EncodeToString(sum[:])
+			if abi == corruptABI {
+				sumHex = strings.Repeat("0", 64)
+			}
+			if err := os.WriteFile(filepath.Join(distDir, apkName+".sha256"), []byte(sumHex+"  "+apkName+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
 		}
 		ghPath := filepath.Join(fakeBin, "gh")
 		if err := os.WriteFile(ghPath, []byte(ghScript), 0o755); err != nil {
@@ -586,7 +607,7 @@ esac`
 
 	for _, badTag := range []string{".", "..", "v1..2", "v1.lock", "v1.", "-leading", "bad tag"} {
 		t.Run("rejects invalid tag "+badTag, func(t *testing.T) {
-			_, stderr, log, err := runScript(t, []string{"--validate-only"}, []string{"RELEASE_TAG=" + badTag}, absentGH, false)
+			_, stderr, log, err := runScript(t, []string{"--validate-only"}, []string{"RELEASE_TAG=" + badTag}, absentGH, "", "")
 			if err == nil {
 				t.Fatalf("expected error for invalid tag %q", badTag)
 			}
@@ -604,7 +625,7 @@ esac`
 			_, stderr, log, err := runScript(t, []string{"--validate-only"}, []string{
 				"GITHUB_REF=refs/heads/feature-branch",
 				"RELEASE_TAG=" + tag,
-			}, absentGH, false)
+			}, absentGH, "", "")
 			if err == nil {
 				t.Fatalf("expected non-main refusal for tag %q", tag)
 			}
@@ -623,7 +644,7 @@ esac`
 printf '%s\n' "$*" >> "$GH_LOG"
 printf 'HTTP/2.0 200 OK\n\n{}\n'
 exit 0`
-			_, stderr, log, err := runScript(t, nil, []string{"RELEASE_TAG=" + tag}, gh, false)
+			_, stderr, log, err := runScript(t, nil, []string{"RELEASE_TAG=" + tag}, gh, "", "")
 			if err == nil || !strings.Contains(stderr, "refusing to overwrite an existing release") {
 				t.Fatalf("tag=%q err=%v stderr=%q, want existing release refusal", tag, err, stderr)
 			}
@@ -641,7 +662,7 @@ case "$*" in
   *"git/ref/tags/v1.0.0-debug.2"*) printf 'HTTP/2.0 200 OK\n\n{}\n'; exit 0 ;;
   *) exit 1 ;;
 esac`
-		_, stderr, log, err := runScript(t, nil, []string{"RELEASE_TAG=v1.0.0-debug.2"}, gh, false)
+		_, stderr, log, err := runScript(t, nil, []string{"RELEASE_TAG=v1.0.0-debug.2"}, gh, "", "")
 		if err == nil || !strings.Contains(stderr, "refusing to attach a release to an existing tag") {
 			t.Fatalf("err=%v stderr=%q, want existing git tag refusal", err, stderr)
 		}
@@ -655,7 +676,7 @@ esac`
 printf '%s\n' "$*" >> "$GH_LOG"
 printf 'HTTP/2.0 500 Internal Server Error\n\n{"message":"boom"}\n'
 exit 1`
-		_, stderr, log, err := runScript(t, []string{"--validate-only"}, []string{"RELEASE_TAG=v1.0.0-debug.3"}, gh, false)
+		_, stderr, log, err := runScript(t, []string{"--validate-only"}, []string{"RELEASE_TAG=v1.0.0-debug.3"}, gh, "", "")
 		if err == nil || !strings.Contains(stderr, "failed to inspect") {
 			t.Fatalf("err=%v stderr=%q, want fail-closed API error", err, stderr)
 		}
@@ -665,7 +686,7 @@ exit 1`
 	})
 
 	t.Run("validate-only succeeds without publishing when tag is absent", func(t *testing.T) {
-		_, stderr, log, err := runScript(t, []string{"--validate-only"}, []string{"RELEASE_TAG=v1.0.0-debug.4"}, absentGH, false)
+		_, stderr, log, err := runScript(t, []string{"--validate-only"}, []string{"RELEASE_TAG=v1.0.0-debug.4"}, absentGH, "", "")
 		if err != nil {
 			t.Fatalf("validate-only failed: %v\nstderr: %s", err, stderr)
 		}
@@ -674,17 +695,29 @@ exit 1`
 		}
 	})
 
-	t.Run("fails closed on checksum mismatch before publishing", func(t *testing.T) {
-		_, _, log, err := runScript(t, nil, []string{"RELEASE_TAG=android-debug-v1.0.0-b42-1234567"}, absentGH, true)
-		if err == nil {
-			t.Fatal("expected checksum verification failure")
-		}
-		if strings.Contains(log, "release create") {
-			t.Fatalf("must not publish when checksum mismatches: %s", log)
+	t.Run("fails closed on checksum mismatch for any ABI before publishing", func(t *testing.T) {
+		for _, corruptABI := range []string{"arm64-v8a", "x86_64"} {
+			_, _, log, err := runScript(t, nil, []string{"RELEASE_TAG=android-debug-v1.0.0-b42-1234567"}, absentGH, corruptABI, "")
+			if err == nil {
+				t.Fatalf("expected checksum verification failure for %s", corruptABI)
+			}
+			if strings.Contains(log, "release create") {
+				t.Fatalf("must not publish when %s checksum mismatches: %s", corruptABI, log)
+			}
 		}
 	})
 
-	t.Run("creates fresh immutable pre-release with honest ephemeral-keystore notes", func(t *testing.T) {
+	t.Run("fails closed when any ABI APK is missing", func(t *testing.T) {
+		_, _, log, err := runScript(t, nil, []string{"RELEASE_TAG=android-debug-v1.0.0-b42-1234567"}, absentGH, "", "armeabi-v7a")
+		if err == nil {
+			t.Fatal("expected missing ABI failure")
+		}
+		if strings.Contains(log, "release create") {
+			t.Fatalf("must not publish when an ABI APK is missing: %s", log)
+		}
+	})
+
+	t.Run("creates fresh immutable pre-release with all split ABIs and honest debug-signed notes", func(t *testing.T) {
 		gh := `#!/usr/bin/env bash
 printf '%s\n' "$*" >> "$GH_LOG"
 case "$1 $2" in
@@ -703,17 +736,22 @@ case "$1 $2" in
     ;;
   *) exit 1 ;;
 esac`
-		_, stderr, log, err := runScript(t, nil, []string{"RELEASE_TAG=android-debug-v1.0.0-b42-1234567"}, gh, false)
+		_, stderr, log, err := runScript(t, nil, []string{"RELEASE_TAG=android-debug-v1.0.0-b42-1234567"}, gh, "", "")
 		if err != nil {
 			t.Fatalf("publish failed: %v\nstderr: %s", err, stderr)
 		}
 		for _, want := range []string{
 			"release create --repo mcasillas17/TuringAgent android-debug-v1.0.0-b42-1234567",
-			"/turing-agent-android-debug.apk ",
-			"/turing-agent-android-debug.apk.sha256 ",
+			"/turing-agent-android-arm64-v8a.apk ",
+			"/turing-agent-android-arm64-v8a.apk.sha256 ",
+			"/turing-agent-android-armeabi-v7a.apk ",
+			"/turing-agent-android-armeabi-v7a.apk.sha256 ",
+			"/turing-agent-android-x86_64.apk ",
+			"/turing-agent-android-x86_64.apk.sha256 ",
 			"--target 1234567890abcdef1234567890abcdef12345678",
 			"--prerelease",
-			"Turing Agent Android Debug APK (android-debug-v1.0.0-b42-1234567 — v1.0.0+1, 1234567)",
+			"Turing Agent Android Sideload APKs (android-debug-v1.0.0-b42-1234567 — v1.0.0+1, 1234567)",
+			"flutter build apk --release --split-per-abi",
 			"adb uninstall dev.turingagent.app",
 			"ephemeral per-runner Android debug keystore",
 		} {
@@ -737,7 +775,7 @@ case "$1 $2" in
     ;;
   *) exit 1 ;;
 esac`
-		_, stderr, _, err := runScript(t, nil, []string{"RELEASE_TAG=android-debug-v1.0.0-b43-1234567"}, gh, false)
+		_, stderr, _, err := runScript(t, nil, []string{"RELEASE_TAG=android-debug-v1.0.0-b43-1234567"}, gh, "", "")
 		if err == nil || !strings.Contains(stderr, "release create failed") {
 			t.Fatalf("err=%v stderr=%q, want non-zero release create failure", err, stderr)
 		}

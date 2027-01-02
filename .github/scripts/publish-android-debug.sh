@@ -64,50 +64,70 @@ fi
 
 : "${APP_VERSION:?APP_VERSION is required}"
 DIST_DIR="${DIST_DIR:-dist}"
-apk_file="${DIST_DIR}/turing-agent-android-debug.apk"
-sha_file="${DIST_DIR}/turing-agent-android-debug.apk.sha256"
+abis=(arm64-v8a armeabi-v7a x86_64)
 
-test -s "$apk_file"
-test -s "$sha_file"
+release_assets=()
+table_rows=""
+for abi in "${abis[@]}"; do
+  apk_name="turing-agent-android-${abi}.apk"
+  sha_name="${apk_name}.sha256"
+  apk_file="${DIST_DIR}/${apk_name}"
+  sha_file="${DIST_DIR}/${sha_name}"
 
-if command -v sha256sum >/dev/null 2>&1; then
-  (cd "$DIST_DIR" && sha256sum -c turing-agent-android-debug.apk.sha256)
-else
-  (cd "$DIST_DIR" && shasum -a 256 -c turing-agent-android-debug.apk.sha256)
-fi
+  test -s "$apk_file"
+  test -s "$sha_file"
+
+  if command -v sha256sum >/dev/null 2>&1; then
+    (cd "$DIST_DIR" && sha256sum -c "$sha_name")
+  else
+    (cd "$DIST_DIR" && shasum -a 256 -c "$sha_name")
+  fi
+
+  apk_sha256="$(awk '{ print $1; exit }' "$sha_file")"
+  apk_size_bytes="$(wc -c < "$apk_file" | tr -d '[:space:]')"
+  apk_size_mib="$(awk -v b="$apk_size_bytes" 'BEGIN { printf "%.1f", b / 1048576 }')"
+
+  abi_note=""
+  case "$abi" in
+    arm64-v8a) abi_note="Recommended (Pixel & modern 64-bit ARM phones)" ;;
+    armeabi-v7a) abi_note="Legacy 32-bit ARM devices" ;;
+    x86_64) abi_note="x86_64 emulators / tablets" ;;
+  esac
+
+  table_rows+=$'\n'"| \`${apk_name}\` | ${abi_note} | ${apk_size_mib} MiB (${apk_size_bytes} bytes) | \`${apk_sha256}\` |"
+  release_assets+=("$apk_file" "$sha_file")
+done
 
 short_sha="${GITHUB_SHA::7}"
-apk_sha256="$(awk '{ print $1; exit }' "$sha_file")"
-apk_size_bytes="$(wc -c < "$apk_file" | tr -d '[:space:]')"
-apk_size_mib="$(awk -v b="$apk_size_bytes" 'BEGIN { printf "%.1f", b / 1048576 }')"
-
-release_title="Turing Agent Android Debug APK (${RELEASE_TAG} — v${APP_VERSION}, ${short_sha})"
+release_title="Turing Agent Android Sideload APKs (${RELEASE_TAG} — v${APP_VERSION}, ${short_sha})"
 
 notes_file="${DIST_DIR}/release-notes.md"
 cat <<EOF > "$notes_file"
-Debug build of the Turing Agent Android client (\`dev.turingagent.app\`).
+AOT-compiled release sideload builds of the Turing Agent Android client (\`dev.turingagent.app\`), split per CPU ABI.
 
-> **Debug APK notice:** Built with \`flutter build apk --debug\` and signed with an ephemeral per-runner Android debug keystore. Intended for testing and sideloading only — not Play Store distribution. Because consecutive CI builds use different debug signing keys, upgrading over a prior CI debug build requires uninstalling first (\`adb uninstall dev.turingagent.app\`), which removes local app data and paired device credentials.
+> **Debug-signed sideload notice:** Built with \`flutter build apk --release --split-per-abi\` (AOT compiled, R8-minified, icon tree-shaken) and signed with an ephemeral per-runner Android debug keystore. Intended for testing and sideloading only — not Play Store distribution. Because consecutive CI builds use different debug signing keys, upgrading over a prior CI build requires uninstalling first (\`adb uninstall dev.turingagent.app\`), which removes local app data and paired device credentials.
 
 - **App version:** \`${APP_VERSION}\`
 - **Commit:** \`${GITHUB_SHA}\`
-- **APK size:** ${apk_size_mib} MiB (${apk_size_bytes} bytes)
-- **SHA-256:** \`${apk_sha256}\`
+
+| APK | Target devices | Size | SHA-256 |
+| --- | --- | --- | --- |${table_rows}
 
 ### Sideloading / verification
 
+Check your device ABI with \`adb shell getprop ro.product.cpu.abilist\` (Pixel and modern Android phones use \`arm64-v8a\`):
+
 \`\`\`bash
-sha256sum -c turing-agent-android-debug.apk.sha256
+sha256sum -c turing-agent-android-arm64-v8a.apk.sha256
 # First install:
-adb install turing-agent-android-debug.apk
-# Updating over an earlier CI debug APK (removes local app data & pairing):
-adb uninstall dev.turingagent.app && adb install turing-agent-android-debug.apk
+adb install turing-agent-android-arm64-v8a.apk
+# Updating over an earlier CI sideload APK (removes local app data & pairing):
+adb uninstall dev.turingagent.app && adb install turing-agent-android-arm64-v8a.apk
 \`\`\`
 EOF
 
 gh release create --repo "$GITHUB_REPOSITORY" "$RELEASE_TAG" \
-  "$apk_file" \
-  "$sha_file" \
+  "${release_assets[@]}" \
   --target "$GITHUB_SHA" \
   --prerelease \
   --title "$release_title" \

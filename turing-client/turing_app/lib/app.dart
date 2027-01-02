@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'constants/app_colors.dart';
 import 'features/settings/device_pairing_sheet.dart';
 import 'features/settings/settings_screen.dart';
+import 'features/setup/setup_flow_screen.dart';
 import 'logic/theme_logic.dart';
 import 'l10n/app_localizations_delegates.dart';
 import 'l10n/generated/app_localizations.dart';
@@ -21,6 +23,7 @@ import 'networking/grpc_event_source.dart';
 import 'networking/event_source.dart';
 import 'networking/tls_config.dart';
 import 'ui/shell/responsive_shell.dart';
+import 'ui/widgets/turing_mark.dart';
 
 typedef TuringApiFactory =
     TuringApi Function({required String baseUrl, required String apiKey});
@@ -51,8 +54,8 @@ class TuringApp extends StatefulWidget {
 
 class _TuringAppState extends State<TuringApp> {
   _ClientConfig? _config;
-  BlindRelayConfig? _cachedBlindRelay;
   BlindRelayClient? _activeRelayClient;
+  BlindRelayConfig? _activeRelayConfig;
   bool _initialLoadComplete = false;
   int _configLoadGeneration = 0;
 
@@ -89,6 +92,19 @@ class _TuringAppState extends State<TuringApp> {
     });
   }
 
+  static SystemUiOverlayStyle _systemOverlayStyle(AppPalette palette) {
+    final iconBrightness = palette.isDark ? Brightness.light : Brightness.dark;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: iconBrightness,
+      statusBarBrightness: palette.isDark ? Brightness.dark : Brightness.light,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarIconBrightness: iconBrightness,
+      systemNavigationBarContrastEnforced: false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<ThemeMode>(
@@ -103,24 +119,32 @@ class _TuringAppState extends State<TuringApp> {
           theme: _buildTheme(Brightness.light),
           darkTheme: _buildTheme(Brightness.dark),
           themeMode: currentMode,
+          builder: (context, child) {
+            final palette = AppColors.of(context);
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: _systemOverlayStyle(palette),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
           home: !_initialLoadComplete
-              ? const Scaffold(
-                  body: Center(child: CircularProgressIndicator()),
-                )
+              ? const _LaunchSplashScaffold()
               : config == null
-              ? SettingsScreen(
+              ? SetupFlowScreen(
                   authStorage: widget.authStorage,
-                  onSaved: _reloadConfig,
+                  onSetupCompleted: _refreshConfig,
                   testConnection: _probeBackendHealth,
                   testConnectionWithTls: _probeBackendHealthWithTls,
                   pairingApiFactory: _buildPairingApi,
+                  blindRelayClientFactory: widget.blindRelayClientFactory,
                 )
               : _ConfiguredTuringShell(
                   config: config,
                   authStorage: widget.authStorage,
                   onSettingsChanged: _reloadConfig,
-                  onActiveRelayClientChanged: (client) =>
-                      _activeRelayClient = client,
+                  onActiveRelayClientChanged: (client, relayConfig) {
+                    _activeRelayClient = client;
+                    _activeRelayConfig = client == null ? null : relayConfig;
+                  },
                   apiFactory: widget.apiFactory,
                   eventSourceFactory: widget.eventSourceFactory,
                   blindRelayClientFactory: widget.blindRelayClientFactory,
@@ -133,22 +157,37 @@ class _TuringAppState extends State<TuringApp> {
     );
   }
 
-  TuringApi _buildPairingApi({
+  Future<TuringApi> _buildPairingApi({
     required String baseUrl,
     TuringTlsConfig? tlsConfig,
-  }) {
+  }) async {
     final override = widget.apiFactory;
     if (override != null) {
       return override(baseUrl: baseUrl, apiKey: '');
     }
-    final relay = _cachedBlindRelay;
+    BlindRelayConfig? relay;
+    if (widget.authStorage is BlindRelayStorage) {
+      try {
+        relay = await (widget.authStorage as BlindRelayStorage)
+            .readBlindRelayConfig();
+      } catch (error) {
+        throw TuringApiException(
+          code: 'relay_config_unavailable',
+          message: 'Could not read saved Private Relay configuration: $error',
+        );
+      }
+    }
     if (relay != null && relay.enabled) {
+      final reusable =
+          _activeRelayClient != null && _activeRelayConfig == relay
+          ? _activeRelayClient
+          : null;
       return _buildBlindRelayGrpcApi(
         baseUrl: baseUrl,
         apiKey: '',
         tlsConfig: tlsConfig,
         relayConfig: relay,
-        sharedClient: _activeRelayClient,
+        sharedClient: reusable,
         clientFactory: widget.blindRelayClientFactory,
       );
     }
@@ -198,7 +237,6 @@ class _TuringAppState extends State<TuringApp> {
             .readBlindRelayConfig();
       } catch (_) {}
     }
-    _cachedBlindRelay = blindRelay;
 
     final backendUrl = await widget.authStorage.readBackendUrl();
     final apiKey = await widget.authStorage.readApiKey();
@@ -336,6 +374,7 @@ class _TuringAppState extends State<TuringApp> {
         backgroundColor: palette.surface,
         foregroundColor: palette.text,
         surfaceTintColor: Colors.transparent,
+        systemOverlayStyle: _systemOverlayStyle(palette),
         scrolledUnderElevation: 0,
         elevation: 0,
         centerTitle: false,
@@ -552,6 +591,7 @@ class _TuringAppState extends State<TuringApp> {
               disabledBackgroundColor: palette.raised,
               disabledForegroundColor: palette.textMuted,
               elevation: 0,
+              minimumSize: const Size(48, 48),
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
@@ -572,6 +612,7 @@ class _TuringAppState extends State<TuringApp> {
         style: OutlinedButton.styleFrom(
           foregroundColor: palette.text,
           side: BorderSide(color: palette.border, width: 1.25),
+          minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
@@ -601,6 +642,19 @@ class _TuringAppState extends State<TuringApp> {
           side: BorderSide(color: palette.border),
         ),
       ),
+    );
+  }
+}
+
+class _LaunchSplashScaffold extends StatelessWidget {
+  const _LaunchSplashScaffold();
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
+    return Scaffold(
+      backgroundColor: palette.background,
+      body: const Center(child: TuringMark(size: 56)),
     );
   }
 }
@@ -665,7 +719,8 @@ class _ConfiguredTuringShell extends StatefulWidget {
   final _ClientConfig config;
   final ClientAuthStorage authStorage;
   final VoidCallback onSettingsChanged;
-  final ValueChanged<BlindRelayClient?>? onActiveRelayClientChanged;
+  final void Function(BlindRelayClient? client, BlindRelayConfig? config)?
+  onActiveRelayClientChanged;
   final TuringApiFactory? apiFactory;
   final TuringEventSourceFactory? eventSourceFactory;
   final BlindRelayClient Function(BlindRelayConfig)? blindRelayClientFactory;
@@ -832,7 +887,10 @@ class _ConfiguredTuringShellState extends State<_ConfiguredTuringShell> {
       context,
       authStorage: widget.authStorage,
       initialBackendUrl: widget.config.backendUrl,
+      initialDisplayName: widget.config.pairedDevice?.displayName ?? '',
       initialTlsConfig: widget.config.tlsConfig,
+      activeRelayConfig: widget.config.blindRelay,
+      isRevokedRepair: _deviceAuthStatus.value == DeviceAuthStatus.revoked,
       apiFactory: widget.pairingApiFactory,
     );
     if (credential != null && mounted) {
@@ -858,7 +916,7 @@ class _ConfiguredTuringShellState extends State<_ConfiguredTuringShell> {
       old.statusListenable.removeListener(_onRelayStatusChanged);
       _relayClient = null;
     }
-    widget.onActiveRelayClientChanged?.call(null);
+    widget.onActiveRelayClientChanged?.call(null, null);
     _blindRelayStatus.value = const BlindRelayStatus();
   }
 
@@ -918,7 +976,7 @@ class _ConfiguredTuringShellState extends State<_ConfiguredTuringShell> {
         clientFactory: widget.blindRelayClientFactory,
         onCreatedClient: (relayClient) {
           _relayClient = relayClient;
-          widget.onActiveRelayClientChanged?.call(relayClient);
+          widget.onActiveRelayClientChanged?.call(relayClient, relayConfig);
           relayClient.statusListenable.addListener(_onRelayStatusChanged);
           _blindRelayStatus.value = relayClient.status;
         },

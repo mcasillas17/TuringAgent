@@ -14,6 +14,7 @@ import '../../networking/device_auth_controller.dart';
 import '../../networking/tls_config.dart';
 import '../../ui/widgets/turing_mark.dart';
 import '../chat/model_provider_selector.dart';
+import '../setup/setup_widgets.dart';
 import '../workspace/provider_section_header.dart';
 import 'database_security_section.dart';
 import 'device_pairing_sheet.dart';
@@ -109,6 +110,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   LocalEnginesConfig _localEnginesConfig = const LocalEnginesConfig();
   PairedDeviceIdentity? _pairedDevice;
   TuringTlsConfig? _loadedTlsConfig;
+  BlindRelayConfig? _loadedRelayConfig;
   bool _saving = false;
   bool _testing = false;
   bool _obscureApiKey = true;
@@ -168,9 +170,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
-    final body = SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-      child: Center(
+    final body = SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+        child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
           child: Column(
@@ -246,15 +250,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: 14),
                     TextField(
                       controller: _backendUrl,
-                      decoration: const InputDecoration(
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      textInputAction: TextInputAction.next,
+                      style: kSetupMonoStyle.copyWith(color: palette.text),
+                      decoration: InputDecoration(
                         labelText: 'Backend URL',
-                        hintText: 'http://localhost:3000',
+                        hintText: hubUrlHintForPlatform(
+                          Theme.of(context).platform,
+                        ),
                       ),
                       keyboardType: TextInputType.url,
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _apiKey,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: _saving ? null : (_) => unawaited(_save()),
+                      style: kSetupMonoStyle.copyWith(color: palette.text),
                       decoration: InputDecoration(
                         labelText: 'API key',
                         suffixIcon: IconButton(
@@ -301,6 +316,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             TextField(
                               key: const Key('settings-tls-fingerprint'),
                               controller: _tlsFingerprint,
+                              autocorrect: false,
+                              enableSuggestions: false,
                               decoration: const InputDecoration(
                                 labelText: 'Certificate SHA-256 fingerprint',
                                 hintText: 'sha256:aa:bb:cc:...',
@@ -310,6 +327,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             TextField(
                               key: const Key('settings-tls-ca-pem'),
                               controller: _tlsCaPem,
+                              autocorrect: false,
+                              enableSuggestions: false,
                               minLines: 3,
                               maxLines: 5,
                               decoration: const InputDecoration(
@@ -438,30 +457,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 10,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      alignment: WrapAlignment.spaceBetween,
                       children: [
-                        Expanded(
-                          child: Text(
-                            'Model providers',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
+                        Text(
+                          'Model providers',
+                          style: Theme.of(context).textTheme.titleMedium,
                         ),
-                        Flexible(
-                          child: ModelProviderSelector(
-                            value: _modelProvider,
-                            localEngineLabel: _localEngine?.label,
-                            localEngines: _localEnginesConfig.engines,
-                            defaultLocalEngineId:
-                                _localEnginesConfig.defaultEngineId,
-                            selectedLocalEngineId: _selectedLocalEngineId,
-                            onChanged: (value) => setState(() {
-                              _modelProvider = value;
-                            }),
-                            onLocalEngineChanged: (engineId) => setState(() {
-                              _modelProvider = localModelProvider;
-                              _selectedLocalEngineId = engineId;
-                            }),
-                          ),
+                        ModelProviderSelector(
+                          value: _modelProvider,
+                          localEngineLabel: _localEngine?.label,
+                          localEngines: _localEnginesConfig.engines,
+                          defaultLocalEngineId:
+                              _localEnginesConfig.defaultEngineId,
+                          selectedLocalEngineId: _selectedLocalEngineId,
+                          onChanged: (value) => setState(() {
+                            _modelProvider = value;
+                          }),
+                          onLocalEngineChanged: (engineId) => setState(() {
+                            _modelProvider = localModelProvider;
+                            _selectedLocalEngineId = engineId;
+                          }),
                         ),
                       ],
                     ),
@@ -516,42 +535,54 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   valueListenable: ThemeLogic().mode,
                   builder: (context, mode, _) {
                     final isDark = mode == ThemeMode.dark;
-                    return Row(
+                    return Wrap(
+                      spacing: 12,
+                      runSpacing: 10,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      alignment: WrapAlignment.spaceBetween,
                       children: [
-                        Icon(
-                          Icons.palette_outlined,
-                          size: 16,
-                          color: palette.violet,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Appearance',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: palette.text,
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.palette_outlined,
+                              size: 16,
+                              color: palette.violet,
                             ),
-                          ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Appearance',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: palette.text,
+                              ),
+                            ),
+                          ],
                         ),
-                        _ThemeChoice(
-                          key: const Key('settings-theme-dark'),
-                          label: 'Dark',
-                          icon: Icons.dark_mode_outlined,
-                          selected: isDark,
-                          palette: palette,
-                          onTap: () =>
-                              ThemeLogic().setThemeMode(ThemeMode.dark),
-                        ),
-                        const SizedBox(width: 6),
-                        _ThemeChoice(
-                          key: const Key('settings-theme-light'),
-                          label: 'Light',
-                          icon: Icons.light_mode_outlined,
-                          selected: !isDark,
-                          palette: palette,
-                          onTap: () =>
-                              ThemeLogic().setThemeMode(ThemeMode.light),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _ThemeChoice(
+                              key: const Key('settings-theme-dark'),
+                              label: 'Dark',
+                              icon: Icons.dark_mode_outlined,
+                              selected: isDark,
+                              palette: palette,
+                              onTap: () =>
+                                  ThemeLogic().setThemeMode(ThemeMode.dark),
+                            ),
+                            const SizedBox(width: 8),
+                            _ThemeChoice(
+                              key: const Key('settings-theme-light'),
+                              label: 'Light',
+                              icon: Icons.light_mode_outlined,
+                              selected: !isDark,
+                              palette: palette,
+                              onTap: () =>
+                                  ThemeLogic().setThemeMode(ThemeMode.light),
+                            ),
+                          ],
                         ),
                       ],
                     );
@@ -580,6 +611,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
       ),
+    ),
     );
 
     if (widget.embedded) {
@@ -728,6 +760,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final storage = widget.authStorage;
     TuringTlsConfig? tls;
     PairedDeviceIdentity? paired;
+    BlindRelayConfig? relay;
     if (storage is TlsTrustStorage) {
       try {
         tls = await (storage as TlsTrustStorage).readTlsConfig();
@@ -738,10 +771,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
         paired = await (storage as PairedDeviceStorage).readPairedDevice();
       } catch (_) {}
     }
+    if (storage is BlindRelayStorage) {
+      try {
+        relay = await (storage as BlindRelayStorage).readBlindRelayConfig();
+      } catch (_) {}
+    }
     if (!mounted) return;
     setState(() {
       _loadedTlsConfig = tls;
       _pairedDevice = paired;
+      _loadedRelayConfig = relay;
       if (tls?.certificateFingerprintSha256 != null) {
         _tlsFingerprint.text = tls!.certificateFingerprintSha256!;
         _lastTlsFingerprintText = _tlsFingerprint.text;
@@ -763,11 +802,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } on FormatException {
       currentTls = _loadedTlsConfig;
     }
+    BlindRelayConfig? currentRelay = _loadedRelayConfig;
+    if (widget.authStorage is BlindRelayStorage) {
+      try {
+        currentRelay = await (widget.authStorage as BlindRelayStorage)
+            .readBlindRelayConfig();
+        _loadedRelayConfig = currentRelay;
+      } catch (_) {}
+    }
+    if (!mounted) return;
     final credential = await showDevicePairingDialog(
       context,
       authStorage: widget.authStorage,
       initialBackendUrl: _backendUrl.text.trim(),
+      initialDisplayName: _pairedDevice?.displayName ?? '',
       initialTlsConfig: currentTls,
+      activeRelayConfig: currentRelay,
+      isRevokedRepair: widget.deviceAuthStatus == DeviceAuthStatus.revoked,
       apiFactory: widget.pairingApiFactory,
     );
     if (credential == null || !mounted) return;
@@ -794,6 +845,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _apiKey.text = '';
     });
     widget.onSaved?.call();
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
   }
 
   Widget _buildMobilePairingCard(BuildContext context, AppPalette palette) {
@@ -848,7 +902,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 OutlinedButton.icon(
                   key: const Key('settings-pair-this-device'),
                   onPressed: _openPairThisDevice,
-                  icon: const Icon(Icons.qr_code_2_outlined, size: 16),
+                  icon: const Icon(Icons.phonelink_lock_outlined, size: 17),
                   label: const Text('Pair this device'),
                 )
               else
@@ -1087,7 +1141,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           decoration: BoxDecoration(
             color: palette.raised,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: palette.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1131,65 +1184,68 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        Material(
-          color: isCloudFallback
-              ? palette.warning.withValues(alpha: palette.isDark ? 0.14 : 0.10)
-              : palette.raised,
-          borderRadius: BorderRadius.circular(10),
-          child: InkWell(
-            key: const Key('settings-cloud-openai-compatible'),
-            borderRadius: BorderRadius.circular(10),
-            onTap: () => setState(() {
-              _modelProvider = cloudOpenAiCompatibleProvider;
-            }),
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: isCloudFallback ? palette.warning : palette.border,
-                ),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    isCloudFallback
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked,
-                    size: 18,
-                    color: isCloudFallback
-                        ? palette.warning
-                        : palette.textMuted,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'OpenAI-compatible (global fallback)',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: palette.text,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          'Sends unrouted chats to your backend\'s global '
-                          'OpenAI-compatible endpoint. Requires a destination '
-                          'and data-category confirmation for every send.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 1.4,
-                            color: palette.textMuted,
-                          ),
-                        ),
-                      ],
+        Semantics(
+          selected: isCloudFallback,
+          inMutuallyExclusiveGroup: true,
+          child: Material(
+            color: isCloudFallback
+                ? Color.alphaBlend(
+                    palette.warning.withValues(
+                      alpha: palette.isDark ? 0.16 : 0.10,
                     ),
-                  ),
-                ],
+                    palette.raised,
+                  )
+                : palette.raised,
+            borderRadius: BorderRadius.circular(10),
+            child: InkWell(
+              key: const Key('settings-cloud-openai-compatible'),
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => setState(() {
+                _modelProvider = cloudOpenAiCompatibleProvider;
+              }),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      isCloudFallback
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked,
+                      size: 18,
+                      color: isCloudFallback
+                          ? palette.warning
+                          : palette.textMuted,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'OpenAI-compatible (global fallback)',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: palette.text,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            'Sends unrouted chats to your backend\'s global '
+                            'OpenAI-compatible endpoint. Requires a destination '
+                            'and data-category confirmation for every send.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 1.4,
+                              color: palette.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -1388,89 +1444,93 @@ class _SettingsLocalEngineTile extends StatelessWidget {
       if (engine.maxContextTokens > 0)
         '${formatProviderTokenCount(engine.maxContextTokens)} ctx',
     ];
-    return Material(
-      color: selected
-          ? palette.success.withValues(alpha: palette.isDark ? 0.14 : 0.10)
-          : palette.raised,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        key: Key('settings-local-engine-${engine.engineId}'),
+    return Semantics(
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      enabled: available,
+      child: Material(
+        color: selected
+            ? Color.alphaBlend(
+                palette.success.withValues(alpha: palette.isDark ? 0.16 : 0.10),
+                palette.raised,
+              )
+            : palette.raised,
         borderRadius: BorderRadius.circular(10),
-        onTap: onSelect,
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: selected ? palette.success : palette.border,
-            ),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                available
-                    ? (selected
-                          ? Icons.radio_button_checked
-                          : Icons.radio_button_unchecked)
-                    : Icons.block_outlined,
-                size: 18,
-                color: available
-                    ? (selected ? palette.success : palette.textMuted)
-                    : palette.textMuted.withValues(alpha: 0.65),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          engine.effectiveLabel,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: available ? palette.text : palette.textMuted,
-                          ),
-                        ),
-                        if (available)
-                          _SettingsEngineBadge(
-                            label: 'Ready',
-                            color: palette.success,
-                          )
-                        else
-                          _SettingsEngineBadge(
-                            label: 'Not available',
-                            color: palette.textMuted,
-                          ),
-                        if (available && isDefault)
-                          _SettingsEngineBadge(
-                            label: 'Default',
-                            color: palette.cyan,
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      available
-                          ? (details.isEmpty
-                                ? 'Configured and running locally'
-                                : details.join(' · '))
-                          : engine.setupHint,
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.4,
-                        color: palette.textMuted,
-                      ),
-                    ),
-                  ],
+        child: InkWell(
+          key: Key('settings-local-engine-${engine.engineId}'),
+          borderRadius: BorderRadius.circular(10),
+          onTap: onSelect,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  available
+                      ? (selected
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_unchecked)
+                      : Icons.block_outlined,
+                  size: 18,
+                  color: available
+                      ? (selected ? palette.success : palette.textMuted)
+                      : palette.textMuted.withValues(alpha: 0.65),
                 ),
-              ),
-            ],
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            engine.effectiveLabel,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: available
+                                  ? palette.text
+                                  : palette.textMuted,
+                            ),
+                          ),
+                          if (available)
+                            _SettingsEngineBadge(
+                              label: 'Ready',
+                              color: palette.success,
+                            )
+                          else
+                            _SettingsEngineBadge(
+                              label: 'Not available',
+                              color: palette.textMuted,
+                            ),
+                          if (available && isDefault)
+                            _SettingsEngineBadge(
+                              label: 'Default',
+                              color: palette.cyan,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        available
+                            ? (details.isEmpty
+                                  ? 'Configured and running locally'
+                                  : details.join(' · '))
+                            : engine.setupHint,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.4,
+                          color: palette.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1486,10 +1546,15 @@ class _SettingsEngineBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
+    final fill = Color.alphaBlend(
+      color.withValues(alpha: palette.isDark ? 0.12 : 0.08),
+      palette.surface,
+    );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
+        color: fill,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
@@ -1591,26 +1656,29 @@ class _ThemeChoice extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  icon,
-                  size: 15,
-                  color: selected ? palette.brand : palette.textMuted,
-                ),
-                const SizedBox(width: 7),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                    color: selected ? palette.text : palette.textMuted,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    icon,
+                    size: 16,
+                    color: selected ? palette.brand : palette.textMuted,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 7),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                      color: selected ? palette.text : palette.textMuted,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

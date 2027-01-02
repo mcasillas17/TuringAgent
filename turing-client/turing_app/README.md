@@ -34,7 +34,7 @@ or production mobile support.
 | agent-delegation | shipped | Outbound A2A v1.0 client (`A2A-001`), opt-in loopback inbound A2A v1.0 server (`A2A-002`), remote-model specialists under per-task child egress consent, and orchestrator-brokered specialist requests (`AGT-004` `team.ask` with flow-taint and cycle/depth/tree budgets) are implemented; vendor product-conversation access remains separate. |
 | github-tools | shipped | Connected GitHub credentials have issue/file read tools and approval-gated issue comments. |
 | other-integration-tools | shipped | Google Workspace (Gmail, Calendar, Drive with product-separated OAuth scopes), Microsoft 365 (Outlook, Calendar, OneDrive under Entra ID), Slack workspace account (strictly isolated from the Slack DM Channel Gateway), Mail (IMAP over TLS), Calendar (CalDAV with ETags), and Notion (shared pages) are shipped under user-owned OAuth (`INT-002`), reversible local imports (`CON-003`), shared connector lifecycle (`CON-004`), `MEM-017` sensitivity, approval previews, and per-run egress consent; earlier-release rows without current tool consent stay inert for explicit local revoke/remove. |
-| mobile-client | shipped | MOB-001: Android/iOS client packaging (`dev.turingagent.app`, release `INTERNET`, Android `network_security_config.xml` + `allowBackup="false"`, strict iOS ATS), non-loopback `https://` enforcement, custom CA PEM / SHA-256 certificate pinning, on-device RFC 8032 Ed25519 SEC-001 pairing, short-lived token rotation, revocation recovery, `WidgetsBindingObserver` resume resync, compact viewport tests (`360×780`, `390×844`, `740×360`), and Android debug APK CI build/pre-release (`.github/workflows/android-debug-apk.yml`). Android release distribution signing keys, iOS CI builds, manual physical-device sign-off, and private hub reachability (`MOB-002`) remain separate. |
+| mobile-client | shipped | MOB-001: Android/iOS client packaging (`dev.turingagent.app`, release `INTERNET`, Android `network_security_config.xml` + `allowBackup="false"`, predictive back + edge-to-edge + Beyond Void/Earth-1610 splash, strict iOS ATS), non-loopback `https://` enforcement, custom CA PEM / SHA-256 certificate pinning, native mobile-first `SetupFlowScreen`, on-device RFC 8032 Ed25519 SEC-001 pairing, short-lived token rotation, revocation recovery, `WidgetsBindingObserver` resume resync, compact viewport tests (`360×780`, `390×844`, `740×360`), and split-per-ABI AOT debug-signed Android sideload APK CI builds/pre-releases (`.github/workflows/android-debug-apk.yml`). Android release distribution signing keys, iOS CI builds, manual physical-device sign-off, and private hub reachability (`MOB-002`) remain separate. |
 | mobile-reachability | shipped | `SEC-001` per-device Ed25519 identity and opt-in TLS/mTLS, `MOB-001` mobile client packaging/pairing, `cmd/turing-relay` (`serve` + `edge-proxy`), the opt-in orchestrator blind-relay hub bridge (`TURING_BLIND_RELAY_ENABLED`), and the native pure-Dart Flutter blind-relay client transport (`BlindRelayClient`, `BlindRelayGrpcChannel`, opt-in `BlindRelayStorage`, Settings **Private relay (MOB-002)** card, and shell outage/revoked banners with verified Go↔Dart interop vectors) are shipped while Compose remains loopback-only (`127.0.0.1`) by default. |
 <!-- status-guard:end -->
 
@@ -56,10 +56,11 @@ Implemented in the client:
   background-resume resync for active chats, sessions, and Needs-you attention.
   Android release builds still use debug signing keys in `build.gradle.kts`
   until distribution keys are configured; `.github/workflows/android-debug-apk.yml`
-  builds with per-build `--build-name`/`--build-number` versioning
-  (`<base>-debug.<run>+<run>`) and publishes a new per-build debug APK pre-release
-  (`android-debug-v<version>-b<run>-<sha>`) on each matching `main` build while
-  `ci.yml` builds Linux desktop alongside Flutter unit/widget tests.
+  builds AOT split-per-ABI release APKs (`arm64-v8a`, `armeabi-v7a`, `x86_64`)
+  with per-build `--build-name`/`--build-number` versioning
+  (`<base>-debug.<run>+<run>`) and publishes a new per-build debug-signed
+  pre-release (`android-debug-v<version>-b<run>-<sha>`) on each matching `main`
+  build while `ci.yml` builds Linux desktop alongside Flutter unit/widget tests.
 - Backend URL, API key, live `HealthService` connection test, TLS trust
   settings, paired device identity, and model provider settings stored through
   secure client storage.
@@ -156,23 +157,27 @@ Android and iOS client packaging (`dev.turingagent.app`), non-loopback
 pairing/token rotation/revocation recovery, and lifecycle resume resync are
 shipped (`MOB-001`, verified in automated platform, TLS, Ed25519, and
 compact-viewport widget tests; `.github/workflows/android-debug-apk.yml` builds
-and publishes `turing-agent-android-debug.apk` + `.sha256` as a new per-build
-GitHub pre-release (`android-debug-v<version>-b<run>-<sha>`), while
-Android release distribution signing keys, iOS CI builds, and manual
-physical-device hardware sign-off remain separate).
+and publishes split-per-ABI AOT release APKs
+`turing-agent-android-{arm64-v8a,armeabi-v7a,x86_64}.apk` + `.sha256` signed
+with an ephemeral CI debug key as a new per-build GitHub pre-release
+(`android-debug-v<version>-b<run>-<sha>`), while Android release distribution
+signing keys, iOS CI builds, and manual physical-device hardware sign-off remain
+separate).
 
-### Android debug APK
+### Android sideload APKs (release build, debug-signed)
 
-Download `turing-agent-android-debug.apk` and `turing-agent-android-debug.apk.sha256`
-from the newest `android-debug-v*` GitHub pre-release:
+Download `turing-agent-android-arm64-v8a.apk` (recommended for Pixel and modern
+64-bit ARM phones; `armeabi-v7a` and `x86_64` splits are also published — check
+`adb shell getprop ro.product.cpu.abilist`) and its `.sha256` checksum from the
+newest `android-debug-v*` GitHub pre-release:
 
 ```bash
-sha256sum -c turing-agent-android-debug.apk.sha256
+sha256sum -c turing-agent-android-arm64-v8a.apk.sha256
 # First install:
-adb install turing-agent-android-debug.apk
-# Updating over an earlier CI debug build (ephemeral CI debug keys differ across
-# runs, so uninstalling first is required and removes local app data & pairing):
-adb uninstall dev.turingagent.app && adb install turing-agent-android-debug.apk
+adb install turing-agent-android-arm64-v8a.apk
+# Updating over an earlier CI sideload build (ephemeral CI debug keys differ
+# across runs, so uninstalling first is required and removes local app data & pairing):
+adb uninstall dev.turingagent.app && adb install turing-agent-android-arm64-v8a.apk
 ```
 
 Private hub reachability (`MOB-002`) is shipped end-to-end:
@@ -198,19 +203,22 @@ flutter analyze
 flutter test
 ```
 
-## Backend Settings Flow
+## Backend Settings & First-Run Setup Flow
 
-On first launch, or when saved credentials are missing, the app opens `SettingsScreen`.
+On first launch, or when saved credentials are missing, the app opens
+`SetupFlowScreen`:
 
-Enter:
+- On **Android / iOS**, setup leads with **Pair this device** (one-time
+  pairing bundle paste or manual entry over TLS), with guided **Private Relay**
+  (3-step end-to-end encrypted relay setup) and **Direct URL & API key** routes.
+- On **desktop**, setup defaults to **Direct URL & API key** (`http://localhost:3000`
+  and the client API key printed by `./turing connect`) alongside pairing and
+  Private Relay options.
 
-- **Backend URL**: `http://localhost:3000` on the backend host (or the configured
-  loopback port).
-- **API key**: the client API key printed by the backend initialization flow.
-
-After saving, `TuringApp` reloads stored settings and opens `ResponsiveShell`.
-Settings remains available from the sidebar, rather than as a workspace
-destination, so the backend URL or API key can be updated later.
+After pairing or saving credentials, `TuringApp` reloads stored settings and
+opens `ResponsiveShell`. `SettingsScreen` remains available from the sidebar,
+rather than as a workspace destination, so connection, pairing, Private Relay,
+appearance, and provider settings can be updated later.
 
 When the backend reports its local engine and model, Settings names them,
 for example "Local runs on this machine: ds4 serving deepseek-chat". The

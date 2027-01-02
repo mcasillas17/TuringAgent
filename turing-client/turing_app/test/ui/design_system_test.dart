@@ -11,6 +11,7 @@ import 'package:turing_flutter_app/constants/app_colors.dart';
 import 'package:turing_flutter_app/features/approvals/approval_card.dart';
 import 'package:turing_flutter_app/features/chat/chat_screen.dart';
 import 'package:turing_flutter_app/features/chat/markdown_style.dart';
+import 'package:turing_flutter_app/features/setup/setup_flow_screen.dart';
 import 'package:turing_flutter_app/features/workspace/team_section.dart';
 import 'package:turing_flutter_app/features/workspace/workspace_pages.dart';
 import 'package:turing_flutter_app/l10n/app_localizations_delegates.dart';
@@ -519,7 +520,7 @@ void main() {
         await tester.pumpAndSettle();
 
         final theme = Theme.of(
-          tester.element(find.text('Project Turing Settings')),
+          tester.element(find.byType(SetupFlowScreen)),
         );
         final switchTheme = theme.switchTheme;
         final checkboxTheme = theme.checkboxTheme;
@@ -1369,7 +1370,9 @@ void main() {
         // Boot loaded persisted light mode via attachStorage.
         expect(ThemeLogic().mode.value, ThemeMode.light);
 
-        // Settings connection test probes health and closes the temporary client.
+        // Enter direct connection setup and verify health probe closes client.
+        await tester.tap(find.byKey(const Key('setup-open-direct')));
+        await tester.pumpAndSettle();
         await tester.enterText(
           find.ancestor(
             of: find.text('Backend URL'),
@@ -1403,6 +1406,8 @@ void main() {
             },
           ),
         );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('setup-open-direct')));
         await tester.pumpAndSettle();
         await tester.enterText(
           find.ancestor(
