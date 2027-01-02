@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:turing_flutter_app/logic/theme_logic.dart';
 
 void main() {
   group('Android production packaging', () {
@@ -137,6 +138,97 @@ void main() {
             ),
           );
         }
+      },
+    );
+
+    test(
+      'MainActivity registers Android 12+ splash night-mode channel and manifest preserves uiMode configChanges',
+      () {
+        final manifest = File(
+          'android/app/src/main/AndroidManifest.xml',
+        ).readAsStringSync();
+        final configChanges = RegExp(
+          r'android:configChanges="([^"]+)"',
+        ).firstMatch(manifest);
+        expect(configChanges, isNotNull);
+        expect(
+          configChanges!.group(1)!.split('|'),
+          contains('uiMode'),
+          reason:
+              'uiMode must remain in configChanges so setApplicationNightMode '
+              'does not recreate MainActivity while running',
+        );
+
+        final activity = File(
+          'android/app/src/main/kotlin/dev/turingagent/app/MainActivity.kt',
+        ).readAsStringSync();
+        expect(
+          activity,
+          matches(
+            RegExp(
+              'THEME_CHANNEL\\s*=\\s*"${RegExp.escape(ThemeLogic.systemThemeChannelName)}"',
+            ),
+          ),
+        );
+        expect(
+          activity,
+          matches(
+            RegExp(
+              'METHOD_SET_APPLICATION_NIGHT_MODE\\s*=\\s*"${RegExp.escape(ThemeLogic.setApplicationNightModeMethod)}"',
+            ),
+          ),
+        );
+        expect(
+          activity,
+          matches(RegExp(r'ARG_MODE\s*=\s*"mode"')),
+        );
+        expect(
+          activity,
+          contains('super.configureFlutterEngine(flutterEngine)'),
+        );
+        expect(
+          activity,
+          matches(RegExp(r'channel\.setMethodCallHandler\s*\{')),
+        );
+        expect(
+          activity,
+          matches(RegExp(r'"dark"\s*->\s*UiModeManager\.MODE_NIGHT_YES')),
+        );
+        expect(
+          activity,
+          matches(RegExp(r'"light"\s*->\s*UiModeManager\.MODE_NIGHT_NO')),
+        );
+        expect(
+          activity,
+          matches(RegExp(r'"system"\s*->\s*UiModeManager\.MODE_NIGHT_AUTO')),
+        );
+        expect(
+          activity,
+          matches(
+            RegExp(
+              r'if\s*\(\s*Build\.VERSION\.SDK_INT\s*<\s*Build\.VERSION_CODES\.S\s*\)\s*\{\s*result\.success\(false\)\s*return@setMethodCallHandler\s*\}',
+            ),
+          ),
+          reason:
+              'Android < 12 (API < 31) must short-circuit to false before '
+              'calling UiModeManager.setApplicationNightMode',
+        );
+        expect(
+          activity,
+          contains('uiModeManager.setApplicationNightMode(nightMode)'),
+        );
+        expect(
+          activity,
+          matches(RegExp(r'catch\s*\(\s*\w+\s*:\s*RuntimeException\s*\)')),
+        );
+        expect(
+          activity,
+          matches(
+            RegExp(
+              r'override fun cleanUpFlutterEngine\([\s\S]*?themeChannel\?\.setMethodCallHandler\(null\)[\s\S]*?super\.cleanUpFlutterEngine\(flutterEngine\)',
+            ),
+          ),
+        );
       },
     );
   });
