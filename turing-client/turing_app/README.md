@@ -214,6 +214,17 @@ On first launch, or when saved credentials are missing, the app opens
 - On **desktop**, setup defaults to **Direct URL & API key** (`http://localhost:3000`
   and the client API key printed by `./turing connect`) alongside pairing and
   Private Relay options.
+- **Adaptive & foldable layout (`840dp` & hinge posture):** compact viewports
+  (`< 840dp`) present a single-column welcome canvas with full-screen sub-routes,
+  while wide viewports (`>= 840dp`) present a two-column workbench. On foldable
+  devices reporting separating display features via
+  `MediaQuery.displayFeaturesOf(context)`, `SetupFlowScreen`, `SetupRelayScreen`,
+  and `SetupConfirmationView` align strictly beside vertical book-mode hinges or
+  above/below horizontal tabletop folds without straddling the seam (collapsing
+  the top viewing pane in place when the soft keyboard opens in tabletop mode).
+  Unsubmitted direct-connection and pairing drafts plus active path selection
+  are lifted in memory across compact/wide and posture transitions and cleared
+  on setup completion or widget disposal.
 
 After pairing or saving credentials, `TuringApp` reloads stored settings and
 opens `ResponsiveShell`. `SettingsScreen` remains available from the sidebar,
