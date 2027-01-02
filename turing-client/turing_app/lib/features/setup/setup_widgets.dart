@@ -627,62 +627,72 @@ class _SetupConfirmationViewState extends State<SetupConfirmationView>
       ),
     );
 
-    return Scaffold(
-      backgroundColor: palette.background,
-      body: SpiderVerseBackdrop(
-        child: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(28),
-              child: FadeTransition(
-                opacity: fade,
-                child: ScaleTransition(
-                  scale: scale,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const TuringMark(size: 56),
-                      const SizedBox(height: 16),
-                      Icon(
-                        Icons.check_circle_rounded,
-                        size: 28,
-                        color: palette.success,
+    final confirmationBody = Padding(
+      key: const Key('setup-confirmation-content'),
+      padding: const EdgeInsets.all(28),
+      child: FadeTransition(
+        opacity: fade,
+        child: ScaleTransition(
+          scale: scale,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const TuringMark(size: 56),
+              const SizedBox(height: 16),
+              Icon(
+                Icons.check_circle_rounded,
+                size: 28,
+                color: palette.success,
+              ),
+              const SizedBox(height: 12),
+              Semantics(
+                liveRegion: true,
+                container: true,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      widget.title,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.25,
+                        color: palette.text,
                       ),
-                      const SizedBox(height: 12),
-                      Semantics(
-                        liveRegion: true,
-                        container: true,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              widget.title,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -0.25,
-                                color: palette.text,
-                              ),
-                            ),
-                            if (widget.subtitle.isNotEmpty) ...[
-                              const SizedBox(height: 6),
-                              Text(
-                                widget.subtitle,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  color: palette.textMuted,
-                                ),
-                              ),
-                            ],
-                          ],
+                    ),
+                    if (widget.subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        widget.subtitle,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          color: palette.textMuted,
                         ),
                       ),
                     ],
-                  ),
+                  ],
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    return Scaffold(
+      backgroundColor: palette.background,
+      body: SpiderVerseBackdrop(
+        child: DisplayFeatureSubScreen(
+          // Anchor in the right sub-screen (LTR) / left sub-screen (RTL) for
+          // vertical hinges, and the top viewing sub-screen (dy = 0) for
+          // horizontal tabletop folds.
+          anchorPoint: isRtl ? Offset.zero : const Offset(double.maxFinite, 0),
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(child: confirmationBody),
             ),
           ),
         ),

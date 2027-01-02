@@ -10,6 +10,7 @@ import '../../networking/auth_storage.dart';
 import '../../networking/tls_config.dart';
 import '../settings/readiness_panel.dart';
 import '../settings/settings_screen.dart';
+import 'setup_drafts.dart';
 import 'setup_widgets.dart';
 
 /// Result returned when a direct URL + API key connection succeeds during
@@ -29,6 +30,8 @@ class SetupConnectionScreen extends StatefulWidget {
     this.initialTlsConfig,
     this.testConnection,
     this.testConnectionWithTls,
+    this.draft,
+    this.onSavingChanged,
   });
 
   final ClientAuthStorage authStorage;
@@ -36,6 +39,8 @@ class SetupConnectionScreen extends StatefulWidget {
   final TuringTlsConfig? initialTlsConfig;
   final BackendConnectionTester? testConnection;
   final BackendTlsConnectionTester? testConnectionWithTls;
+  final SetupDirectDraft? draft;
+  final ValueChanged<bool>? onSavingChanged;
 
   @override
   State<SetupConnectionScreen> createState() => _SetupConnectionScreenState();
@@ -45,6 +50,12 @@ class _SetupConnectionScreenState extends State<SetupConnectionScreen> {
   final GlobalKey<SetupConnectionFormState> _formKey = GlobalKey();
   bool _saving = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _error = widget.draft?.formError;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -75,8 +86,12 @@ class _SetupConnectionScreenState extends State<SetupConnectionScreen> {
             initialTlsConfig: widget.initialTlsConfig,
             testConnection: widget.testConnection,
             testConnectionWithTls: widget.testConnectionWithTls,
+            draft: widget.draft,
             showInlineActionBar: false,
-            onSavingChanged: (busy) => setState(() => _saving = busy),
+            onSavingChanged: (busy) {
+              setState(() => _saving = busy);
+              widget.onSavingChanged?.call(busy);
+            },
             onErrorChanged: (err) => setState(() => _error = err),
             onConnected: (result) {
               if (mounted) {
@@ -101,6 +116,7 @@ class SetupConnectionForm extends StatefulWidget {
     this.initialTlsConfig,
     this.testConnection,
     this.testConnectionWithTls,
+    this.draft,
     this.showInlineActionBar = true,
     this.nestedInSurface = false,
     this.onSavingChanged,
@@ -113,6 +129,7 @@ class SetupConnectionForm extends StatefulWidget {
   final TuringTlsConfig? initialTlsConfig;
   final BackendConnectionTester? testConnection;
   final BackendTlsConnectionTester? testConnectionWithTls;
+  final SetupDirectDraft? draft;
   final bool showInlineActionBar;
   final bool nestedInSurface;
   final ValueChanged<bool>? onSavingChanged;
@@ -128,36 +145,40 @@ class SetupConnectionFormState extends State<SetupConnectionForm> {
   final TextEditingController _tlsFingerprint = TextEditingController();
   final TextEditingController _tlsCaPem = TextEditingController();
 
+  SetupDirectDraft? _ownedDraft;
+  SetupDirectDraft get _draft => widget.draft ?? _ownedDraft!;
+
   bool _initializedDefaults = false;
-  bool _obscureApiKey = true;
-  bool _tlsExpanded = false;
+  bool _syncingControllers = false;
   bool _saving = false;
   bool _testing = false;
   int _healthCheckGeneration = 0;
-  String _lastUrlText = '';
-  String _lastApiKeyText = '';
-  String _lastTlsFingerprintText = '';
-  String _lastTlsCaPemText = '';
-  BackendHealth? _healthResult;
-  String? _healthError;
-  String? _formError;
+  String? _lastReportedError;
 
   @override
   void initState() {
     super.initState();
-    _tlsFingerprint.text =
-        widget.initialTlsConfig?.certificateFingerprintSha256 ?? '';
-    _tlsCaPem.text = widget.initialTlsConfig?.trustedCaPem ?? '';
-    _tlsExpanded =
-        _tlsFingerprint.text.trim().isNotEmpty ||
-        _tlsCaPem.text.trim().isNotEmpty;
-    _lastTlsFingerprintText = _tlsFingerprint.text;
-    _lastTlsCaPemText = _tlsCaPem.text;
+    if (widget.draft == null) {
+      _ownedDraft = SetupDirectDraft();
+    }
+    if (!_draft.tlsInitialized) {
+      final pin = widget.initialTlsConfig?.certificateFingerprintSha256 ?? '';
+      final pem = widget.initialTlsConfig?.trustedCaPem ?? '';
+      _draft.tlsFingerprint = pin;
+      _draft.tlsCaPem = pem;
+      if (!_draft.userToggledTls) {
+        _draft.tlsExpanded = pin.trim().isNotEmpty || pem.trim().isNotEmpty;
+      }
+      _draft.tlsInitialized = true;
+    }
+    _syncControllersFromDraft();
+    _lastReportedError = _draft.formError;
 
     _backendUrl.addListener(_invalidateHealthBadge);
     _apiKey.addListener(_invalidateHealthBadge);
     _tlsFingerprint.addListener(_invalidateHealthBadge);
     _tlsCaPem.addListener(_invalidateHealthBadge);
+    _draft.addListener(_onDraftChanged);
   }
 
   @override
@@ -165,24 +186,44 @@ class SetupConnectionFormState extends State<SetupConnectionForm> {
     super.didChangeDependencies();
     if (_initializedDefaults) return;
     _initializedDefaults = true;
+    if (_draft.backendUrlInitialized) return;
+
     final platform = Theme.of(context).platform;
     final supplied = widget.initialBackendUrl?.trim() ?? '';
+    var resolved = '';
     if (supplied.isNotEmpty) {
       final parsed = Uri.tryParse(supplied);
       final isLoopback =
           parsed != null && TuringTlsConfig.isLoopbackHost(parsed.host);
       if (!isLoopback || !isMobilePlatform(platform)) {
-        _backendUrl.text = supplied;
+        resolved = supplied;
       }
     } else {
-      _backendUrl.text = defaultDirectUrlForPlatform(platform);
+      resolved = defaultDirectUrlForPlatform(platform);
     }
-    _lastUrlText = _backendUrl.text;
-    _lastApiKeyText = _apiKey.text;
+    _draft.backendUrl = resolved;
+    _draft.backendUrlInitialized = true;
+    _syncControllersFromDraft();
+  }
+
+  @override
+  void didUpdateWidget(SetupConnectionForm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.draft != widget.draft) {
+      (oldWidget.draft ?? _ownedDraft)?.removeListener(_onDraftChanged);
+      if (widget.draft == null && _ownedDraft == null) {
+        _ownedDraft = SetupDirectDraft();
+      }
+      _draft.addListener(_onDraftChanged);
+      _syncControllersFromDraft();
+      _notifyErrorIfChanged();
+      setState(() {});
+    }
   }
 
   @override
   void dispose() {
+    _draft.removeListener(_onDraftChanged);
     _backendUrl.removeListener(_invalidateHealthBadge);
     _apiKey.removeListener(_invalidateHealthBadge);
     _tlsFingerprint.removeListener(_invalidateHealthBadge);
@@ -191,42 +232,88 @@ class SetupConnectionFormState extends State<SetupConnectionForm> {
     _apiKey.dispose();
     _tlsFingerprint.dispose();
     _tlsCaPem.dispose();
+    _ownedDraft?.close();
     super.dispose();
   }
 
+  static void _setText(TextEditingController controller, String value) {
+    if (controller.text == value) return;
+    controller.value = TextEditingValue(
+      text: value,
+      selection: TextSelection.collapsed(offset: value.length),
+    );
+  }
+
+  void _syncControllersFromDraft() {
+    _syncingControllers = true;
+    try {
+      _setText(_backendUrl, _draft.backendUrl);
+      _setText(_apiKey, _draft.apiKey);
+      _setText(_tlsFingerprint, _draft.tlsFingerprint);
+      _setText(_tlsCaPem, _draft.tlsCaPem);
+    } finally {
+      _syncingControllers = false;
+    }
+  }
+
+  void _notifyErrorIfChanged() {
+    if (_lastReportedError == _draft.formError) return;
+    _lastReportedError = _draft.formError;
+    widget.onErrorChanged?.call(_draft.formError);
+  }
+
+  void _onDraftChanged() {
+    if (!mounted) return;
+    _syncControllersFromDraft();
+    _notifyErrorIfChanged();
+    setState(() {});
+  }
+
   void _invalidateHealthBadge() {
+    if (_syncingControllers) return;
     final nextUrl = _backendUrl.text;
     final nextKey = _apiKey.text;
     final nextPin = _tlsFingerprint.text;
     final nextCa = _tlsCaPem.text;
-    if (nextUrl == _lastUrlText &&
-        nextKey == _lastApiKeyText &&
-        nextPin == _lastTlsFingerprintText &&
-        nextCa == _lastTlsCaPemText) {
+    final urlChanged = nextUrl != _draft.backendUrl;
+    final keyChanged = nextKey != _draft.apiKey;
+    final pinChanged = nextPin != _draft.tlsFingerprint;
+    final caChanged = nextCa != _draft.tlsCaPem;
+    if (!urlChanged && !keyChanged && !pinChanged && !caChanged) {
       return;
     }
-    _lastUrlText = nextUrl;
-    _lastApiKeyText = nextKey;
-    _lastTlsFingerprintText = nextPin;
-    _lastTlsCaPemText = nextCa;
     _healthCheckGeneration++;
-    if (_testing ||
-        _healthResult != null ||
-        _healthError != null ||
-        _formError != null) {
-      setState(() {
-        _testing = false;
-        _healthResult = null;
-        _healthError = null;
-        _formError = null;
-      });
-      widget.onErrorChanged?.call(null);
+
+    _draft.backendUrl = nextUrl;
+    if (urlChanged) {
+      _draft.backendUrlInitialized = true;
+      _draft.userEditedUrl = true;
+    }
+    _draft.apiKey = nextKey;
+    _draft.tlsFingerprint = nextPin;
+    _draft.tlsCaPem = nextCa;
+    if (pinChanged || caChanged) {
+      _draft.tlsInitialized = true;
+      _draft.userEditedTls = true;
+    }
+
+    final hadStatus =
+        _testing ||
+        _draft.healthResult != null ||
+        _draft.healthError != null ||
+        _draft.formError != null;
+    if (hadStatus) {
+      _testing = false;
+      _draft.healthResult = null;
+      _draft.healthError = null;
+      _draft.formError = null;
+      _draft.notifyChanged();
     }
   }
 
   void _setError(String? message) {
-    setState(() => _formError = message);
-    widget.onErrorChanged?.call(message);
+    _draft.formError = message;
+    _draft.notifyChanged();
   }
 
   void _setSaving(bool busy) {
@@ -257,19 +344,17 @@ class SetupConnectionFormState extends State<SetupConnectionForm> {
     final key = _apiKey.text.trim();
     final generation = ++_healthCheckGeneration;
     if (url.isEmpty || key.isEmpty) {
-      setState(() {
-        _healthResult = null;
-        _healthError = 'Enter both a backend URL and API key first.';
-      });
+      _draft.healthResult = null;
+      _draft.healthError = 'Enter both a backend URL and API key first.';
+      _draft.notifyChanged();
       return;
     }
     try {
       TuringTlsConfig.validateBackendUrl(url);
     } on FormatException catch (error) {
-      setState(() {
-        _healthResult = null;
-        _healthError = error.message;
-      });
+      _draft.healthResult = null;
+      _draft.healthError = error.message;
+      _draft.notifyChanged();
       return;
     }
     TuringTlsConfig? tlsConfig;
@@ -280,20 +365,18 @@ class SetupConnectionFormState extends State<SetupConnectionForm> {
           certificateFingerprintSha256: _tlsFingerprint.text,
         );
       } on FormatException catch (error) {
-        setState(() {
-          _healthResult = null;
-          _healthError = error.message;
-          _tlsExpanded = true;
-        });
+        _draft.healthResult = null;
+        _draft.healthError = error.message;
+        _draft.tlsExpanded = true;
+        _draft.notifyChanged();
         return;
       }
     }
 
-    setState(() {
-      _testing = true;
-      _healthResult = null;
-      _healthError = null;
-    });
+    _testing = true;
+    _draft.healthResult = null;
+    _draft.healthError = null;
+    _draft.notifyChanged();
     try {
       final result = tlsTester != null
           ? await tlsTester(
@@ -306,22 +389,22 @@ class SetupConnectionFormState extends State<SetupConnectionForm> {
       if (result.ok) {
         HapticFeedback.mediumImpact();
       }
-      setState(() {
-        _healthResult = result;
-        _testing = false;
-      });
+      _testing = false;
+      _draft.healthResult = result;
+      _draft.healthError = null;
+      _draft.notifyChanged();
     } on TuringApiException catch (error) {
       if (!mounted || generation != _healthCheckGeneration) return;
-      setState(() {
-        _healthError = 'Connection failed: ${error.message}';
-        _testing = false;
-      });
+      _testing = false;
+      _draft.healthResult = null;
+      _draft.healthError = 'Connection failed: ${error.message}';
+      _draft.notifyChanged();
     } on Exception catch (error) {
       if (!mounted || generation != _healthCheckGeneration) return;
-      setState(() {
-        _healthError = 'Connection failed: $error';
-        _testing = false;
-      });
+      _testing = false;
+      _draft.healthResult = null;
+      _draft.healthError = 'Connection failed: $error';
+      _draft.notifyChanged();
     }
   }
 
@@ -353,7 +436,7 @@ class SetupConnectionFormState extends State<SetupConnectionForm> {
       if (error.message.toLowerCase().contains('certificate') ||
           error.message.toLowerCase().contains('pem') ||
           error.message.toLowerCase().contains('fingerprint')) {
-        setState(() => _tlsExpanded = true);
+        _draft.tlsExpanded = true;
       }
       _setError(error.message);
       return;
@@ -468,7 +551,7 @@ class SetupConnectionFormState extends State<SetupConnectionForm> {
           key: const Key('setup-direct-api-key'),
           controller: _apiKey,
           enabled: !_saving,
-          obscureText: _obscureApiKey,
+          obscureText: _draft.obscureApiKey,
           autocorrect: false,
           enableSuggestions: false,
           textInputAction: TextInputAction.done,
@@ -490,11 +573,15 @@ class SetupConnectionFormState extends State<SetupConnectionForm> {
                   ),
                 ),
                 IconButton(
-                  tooltip: _obscureApiKey ? 'Show API key' : 'Hide API key',
-                  onPressed: () =>
-                      setState(() => _obscureApiKey = !_obscureApiKey),
+                  tooltip: _draft.obscureApiKey
+                      ? 'Show API key'
+                      : 'Hide API key',
+                  onPressed: () {
+                    _draft.obscureApiKey = !_draft.obscureApiKey;
+                    _draft.notifyChanged();
+                  },
                   icon: Icon(
-                    _obscureApiKey
+                    _draft.obscureApiKey
                         ? Icons.visibility_outlined
                         : Icons.visibility_off_outlined,
                     size: 19,
@@ -515,8 +602,12 @@ class SetupConnectionFormState extends State<SetupConnectionForm> {
               iconColor: palette.cyan,
               statusLabel: _hasTlsTrust ? 'Pinned' : null,
               statusColor: palette.success,
-              expanded: _tlsExpanded,
-              onToggle: () => setState(() => _tlsExpanded = !_tlsExpanded),
+              expanded: _draft.tlsExpanded,
+              onToggle: () {
+                _draft.tlsExpanded = !_draft.tlsExpanded;
+                _draft.userToggledTls = true;
+                _draft.notifyChanged();
+              },
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -594,26 +685,26 @@ class SetupConnectionFormState extends State<SetupConnectionForm> {
               ),
             ],
           ),
-          if (_healthResult != null) ...[
+          if (_draft.healthResult != null) ...[
             const SizedBox(height: 10),
             SetupInlineBanner(
-              message: _describeHealth(_healthResult!),
-              tone: _healthResult!.ok
+              message: _describeHealth(_draft.healthResult!),
+              tone: _draft.healthResult!.ok
                   ? SetupBannerTone.success
                   : SetupBannerTone.error,
             ),
           ],
-          if (_healthError != null) ...[
+          if (_draft.healthError != null) ...[
             const SizedBox(height: 10),
             SetupInlineBanner(
-              message: _healthError!,
+              message: _draft.healthError!,
               tone: SetupBannerTone.error,
             ),
           ],
-          if (_healthResult != null &&
-              _healthResult!.components.isNotEmpty) ...[
+          if (_draft.healthResult != null &&
+              _draft.healthResult!.components.isNotEmpty) ...[
             const SizedBox(height: 12),
-            ReadinessPanel(health: _healthResult!),
+            ReadinessPanel(health: _draft.healthResult!),
           ],
         ],
         if (widget.showInlineActionBar)
@@ -623,7 +714,7 @@ class SetupConnectionFormState extends State<SetupConnectionForm> {
             primaryIcon: Icons.link_rounded,
             busy: _saving,
             busyLabel: 'Connecting…',
-            errorMessage: _formError,
+            errorMessage: _draft.formError,
             onPrimaryPressed: submit,
             embedded: true,
           ),

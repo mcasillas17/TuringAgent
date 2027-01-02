@@ -12,6 +12,7 @@ import '../../networking/auth_storage.dart';
 import '../../networking/blind_relay_crypto.dart';
 import '../../networking/device_auth_controller.dart';
 import '../../networking/tls_config.dart';
+import '../setup/setup_drafts.dart';
 import '../setup/setup_widgets.dart';
 
 const int _maxPairingDeviceNameBytes = 128;
@@ -47,6 +48,7 @@ Future<PairedDeviceCredential?> showDevicePairingDialog(
   bool isRevokedRepair = false,
   PairingApiFactory? apiFactory,
   ValueChanged<BlindRelayPublicIdentity>? onRelayBundleDetected,
+  SetupPairingDraft? draft,
 }) {
   final isCompact = MediaQuery.sizeOf(context).width < kSetupWideBreakpoint;
   if (isCompact) {
@@ -62,6 +64,7 @@ Future<PairedDeviceCredential?> showDevicePairingDialog(
           isRevokedRepair: isRevokedRepair,
           apiFactory: apiFactory,
           onRelayBundleDetected: onRelayBundleDetected,
+          draft: draft,
           presentation: DevicePairingPresentation.fullScreen,
         ),
       ),
@@ -79,6 +82,7 @@ Future<PairedDeviceCredential?> showDevicePairingDialog(
       isRevokedRepair: isRevokedRepair,
       apiFactory: apiFactory,
       onRelayBundleDetected: onRelayBundleDetected,
+      draft: draft,
       presentation: DevicePairingPresentation.dialog,
     ),
   );
@@ -101,6 +105,7 @@ class DevicePairingDialog extends StatefulWidget {
     this.onRelayBundleDetected,
     this.onPaired,
     this.onBusyChanged,
+    this.draft,
     this.presentation = DevicePairingPresentation.dialog,
   });
 
@@ -114,6 +119,7 @@ class DevicePairingDialog extends StatefulWidget {
   final ValueChanged<BlindRelayPublicIdentity>? onRelayBundleDetected;
   final ValueChanged<PairedDeviceCredential>? onPaired;
   final ValueChanged<bool>? onBusyChanged;
+  final SetupPairingDraft? draft;
   final DevicePairingPresentation presentation;
 
   @override
@@ -122,24 +128,19 @@ class DevicePairingDialog extends StatefulWidget {
 
 class _DevicePairingDialogState extends State<DevicePairingDialog> {
   final TextEditingController _bundle = TextEditingController();
-  late final TextEditingController _backendUrl;
-  late final TextEditingController _displayName;
+  final TextEditingController _backendUrl = TextEditingController();
+  final TextEditingController _displayName = TextEditingController();
   final TextEditingController _challengeId = TextEditingController();
   final TextEditingController _pairingCode = TextEditingController();
   final TextEditingController _challengeNonce = TextEditingController();
-  late final TextEditingController _tlsFingerprint;
-  late final TextEditingController _tlsCaPem;
+  final TextEditingController _tlsFingerprint = TextEditingController();
+  final TextEditingController _tlsCaPem = TextEditingController();
 
-  bool _obscureCode = true;
-  bool _manualExpanded = false;
-  bool _tlsExpanded = false;
-  bool _bundleLoaded = false;
-  bool _needsDedicatedHubUrl = false;
-  bool _deviceNameEditedByUser = false;
+  SetupPairingDraft? _ownedDraft;
+  SetupPairingDraft get _draft => widget.draft ?? _ownedDraft!;
+
+  bool _syncingControllers = false;
   bool _pairing = false;
-  String? _error;
-  String? _bundleFeedback;
-  BlindRelayPublicIdentity? _detectedRelayHubBundle;
 
   bool get _nestedInBorderedSurface =>
       widget.presentation != DevicePairingPresentation.fullScreen;
@@ -147,22 +148,67 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
   @override
   void initState() {
     super.initState();
-    _backendUrl = TextEditingController(text: widget.initialBackendUrl);
-    _displayName = TextEditingController(text: widget.initialDisplayName);
-    _deviceNameEditedByUser = widget.initialDisplayName.trim().isNotEmpty;
-    _tlsFingerprint = TextEditingController(
-      text: widget.initialTlsConfig?.certificateFingerprintSha256 ?? '',
-    );
-    _tlsCaPem = TextEditingController(
-      text: widget.initialTlsConfig?.trustedCaPem ?? '',
-    );
-    _tlsExpanded =
-        _tlsFingerprint.text.trim().isNotEmpty ||
-        _tlsCaPem.text.trim().isNotEmpty;
+    if (widget.draft == null) {
+      _ownedDraft = SetupPairingDraft();
+    }
+    if (!_draft.backendUrlInitialized) {
+      _draft.backendUrl = widget.initialBackendUrl;
+      _draft.backendUrlInitialized = true;
+    }
+    if (!_draft.displayNameInitialized) {
+      _draft.displayName = widget.initialDisplayName;
+      _draft.deviceNameEditedByUser =
+          widget.initialDisplayName.trim().isNotEmpty;
+      _draft.displayNameInitialized = true;
+    }
+    if (!_draft.tlsInitialized) {
+      final pin = widget.initialTlsConfig?.certificateFingerprintSha256 ?? '';
+      final pem = widget.initialTlsConfig?.trustedCaPem ?? '';
+      _draft.tlsFingerprint = pin;
+      _draft.tlsCaPem = pem;
+      if (!_draft.userToggledTls) {
+        _draft.tlsExpanded = pin.trim().isNotEmpty || pem.trim().isNotEmpty;
+      }
+      _draft.tlsInitialized = true;
+    }
+    _syncControllersFromDraft();
+
+    _bundle.addListener(_onTextFieldsChanged);
+    _backendUrl.addListener(_onTextFieldsChanged);
+    _displayName.addListener(_onTextFieldsChanged);
+    _challengeId.addListener(_onTextFieldsChanged);
+    _pairingCode.addListener(_onTextFieldsChanged);
+    _challengeNonce.addListener(_onTextFieldsChanged);
+    _tlsFingerprint.addListener(_onTextFieldsChanged);
+    _tlsCaPem.addListener(_onTextFieldsChanged);
+    _draft.addListener(_onDraftChanged);
+  }
+
+  @override
+  void didUpdateWidget(DevicePairingDialog oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.draft != widget.draft) {
+      (oldWidget.draft ?? _ownedDraft)?.removeListener(_onDraftChanged);
+      if (widget.draft == null && _ownedDraft == null) {
+        _ownedDraft = SetupPairingDraft();
+      }
+      _draft.addListener(_onDraftChanged);
+      _syncControllersFromDraft();
+      setState(() {});
+    }
   }
 
   @override
   void dispose() {
+    _draft.removeListener(_onDraftChanged);
+    _bundle.removeListener(_onTextFieldsChanged);
+    _backendUrl.removeListener(_onTextFieldsChanged);
+    _displayName.removeListener(_onTextFieldsChanged);
+    _challengeId.removeListener(_onTextFieldsChanged);
+    _pairingCode.removeListener(_onTextFieldsChanged);
+    _challengeNonce.removeListener(_onTextFieldsChanged);
+    _tlsFingerprint.removeListener(_onTextFieldsChanged);
+    _tlsCaPem.removeListener(_onTextFieldsChanged);
     _bundle.dispose();
     _backendUrl.dispose();
     _displayName.dispose();
@@ -171,7 +217,62 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
     _challengeNonce.dispose();
     _tlsFingerprint.dispose();
     _tlsCaPem.dispose();
+    _ownedDraft?.close();
     super.dispose();
+  }
+
+  static void _setText(TextEditingController controller, String value) {
+    if (controller.text == value) return;
+    controller.value = TextEditingValue(
+      text: value,
+      selection: TextSelection.collapsed(offset: value.length),
+    );
+  }
+
+  void _syncControllersFromDraft() {
+    _syncingControllers = true;
+    try {
+      _setText(_bundle, _draft.bundle);
+      _setText(_backendUrl, _draft.backendUrl);
+      _setText(_displayName, _draft.displayName);
+      _setText(_challengeId, _draft.challengeId);
+      _setText(_pairingCode, _draft.pairingCode);
+      _setText(_challengeNonce, _draft.challengeNonce);
+      _setText(_tlsFingerprint, _draft.tlsFingerprint);
+      _setText(_tlsCaPem, _draft.tlsCaPem);
+    } finally {
+      _syncingControllers = false;
+    }
+  }
+
+  void _onDraftChanged() {
+    if (!mounted) return;
+    _syncControllersFromDraft();
+    setState(() {});
+  }
+
+  void _onTextFieldsChanged() {
+    if (_syncingControllers) return;
+    final urlChanged = _backendUrl.text != _draft.backendUrl;
+    final pinChanged = _tlsFingerprint.text != _draft.tlsFingerprint;
+    final caChanged = _tlsCaPem.text != _draft.tlsCaPem;
+    _draft
+      ..bundle = _bundle.text
+      ..backendUrl = _backendUrl.text
+      ..displayName = _displayName.text
+      ..challengeId = _challengeId.text
+      ..pairingCode = _pairingCode.text
+      ..challengeNonce = _challengeNonce.text
+      ..tlsFingerprint = _tlsFingerprint.text
+      ..tlsCaPem = _tlsCaPem.text;
+    if (urlChanged) {
+      _draft.backendUrlInitialized = true;
+      _draft.userEditedUrl = true;
+    }
+    if (pinChanged || caChanged) {
+      _draft.tlsInitialized = true;
+      _draft.userEditedTls = true;
+    }
   }
 
   bool get _hasActiveRelay => widget.activeRelayConfig?.enabled == true;
@@ -181,7 +282,9 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
       _tlsCaPem.text.trim().isNotEmpty;
 
   bool get _showDedicatedHubUrlField =>
-      _bundleLoaded && _needsDedicatedHubUrl && !_manualExpanded;
+      _draft.bundleLoaded &&
+      _draft.needsDedicatedHubUrl &&
+      !_draft.manualExpanded;
 
   Future<void> _pasteFromClipboard() async {
     if (_pairing) return;
@@ -190,13 +293,13 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
     final raw = data?.text?.trim() ?? '';
     if (raw.isEmpty) {
       HapticFeedback.lightImpact();
-      setState(() {
-        _error =
+      _draft
+        ..error =
             'Clipboard is empty. Copy the pairing bundle on your desktop hub '
-            'first, or enter details manually below.';
-        _bundleFeedback = null;
-        _detectedRelayHubBundle = null;
-      });
+            'first, or enter details manually below.'
+        ..bundleFeedback = null
+        ..detectedRelayHubBundle = null
+        ..notifyChanged();
       return;
     }
     _bundle.text = raw;
@@ -206,11 +309,11 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
   void _applyBundle() {
     final raw = _bundle.text.trim();
     if (raw.isEmpty) {
-      setState(() {
-        _error = 'Paste a JSON pairing bundle from your hub first.';
-        _bundleFeedback = null;
-        _detectedRelayHubBundle = null;
-      });
+      _draft
+        ..error = 'Paste a JSON pairing bundle from your hub first.'
+        ..bundleFeedback = null
+        ..detectedRelayHubBundle = null
+        ..notifyChanged();
       return;
     }
     _applyBundleText(raw);
@@ -221,45 +324,51 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
     try {
       final parsed = DevicePairingBundle.parseJsonString(raw);
       HapticFeedback.mediumImpact();
-      setState(() {
-        if (parsed.backendUrl != null) {
-          final bundleUri = Uri.tryParse(parsed.backendUrl!);
-          final isBundleLoopback =
-              bundleUri != null &&
-              TuringTlsConfig.isLoopbackHost(bundleUri.host);
-          // On Android/iOS, never import a desktop loopback address from the
-          // bundle even when the field is empty. On desktop, preserve an
-          // already-typed remote URL rather than clobbering it with localhost.
-          final allowImportUrl =
-              !isBundleLoopback || (!mobile && _backendUrl.text.trim().isEmpty);
-          if (allowImportUrl) {
-            _backendUrl.text = parsed.backendUrl!;
-          }
+      if (parsed.backendUrl != null) {
+        final bundleUri = Uri.tryParse(parsed.backendUrl!);
+        final isBundleLoopback =
+            bundleUri != null &&
+            TuringTlsConfig.isLoopbackHost(bundleUri.host);
+        // On Android/iOS, never import a desktop loopback address from the
+        // bundle even when the field is empty. On desktop, preserve an
+        // already-typed remote URL rather than clobbering it with localhost.
+        final allowImportUrl =
+            !isBundleLoopback || (!mobile && _draft.backendUrl.trim().isEmpty);
+        if (allowImportUrl) {
+          _draft.backendUrl = parsed.backendUrl!;
+          _draft.backendUrlInitialized = true;
+          _draft.userEditedUrl = true;
         }
-        _challengeId.text = parsed.challengeId;
-        _pairingCode.text = parsed.pairingCode;
-        _challengeNonce.text = parsed.challengeNonceBase64Url;
-        if (parsed.displayName != null &&
-            (!_deviceNameEditedByUser || _displayName.text.trim().isEmpty)) {
-          _displayName.text = parsed.displayName!;
-          _deviceNameEditedByUser = false;
-        }
-        if (parsed.tlsFingerprintSha256 != null) {
-          _tlsFingerprint.text = parsed.tlsFingerprintSha256!;
-          _tlsExpanded = true;
-        }
-        if (parsed.tlsCaPem != null) {
-          _tlsCaPem.text = parsed.tlsCaPem!;
-          _tlsExpanded = true;
-        }
-        _bundleLoaded = true;
-        _needsDedicatedHubUrl = _backendUrl.text.trim().isEmpty;
-        _error = null;
-        _detectedRelayHubBundle = null;
-        _bundleFeedback = _needsDedicatedHubUrl
-            ? 'Pairing bundle loaded. Add your hub HTTPS URL, then tap Pair device.'
-            : 'Pairing bundle loaded. Review and tap Pair device.';
-      });
+      }
+      _draft.challengeId = parsed.challengeId;
+      _draft.pairingCode = parsed.pairingCode;
+      _draft.challengeNonce = parsed.challengeNonceBase64Url;
+      if (parsed.displayName != null &&
+          (!_draft.deviceNameEditedByUser ||
+              _draft.displayName.trim().isEmpty)) {
+        _draft.displayName = parsed.displayName!;
+        _draft.deviceNameEditedByUser = false;
+      }
+      if (parsed.tlsFingerprintSha256 != null) {
+        _draft.tlsFingerprint = parsed.tlsFingerprintSha256!;
+        _draft.tlsInitialized = true;
+        _draft.userEditedTls = true;
+        _draft.tlsExpanded = true;
+      }
+      if (parsed.tlsCaPem != null) {
+        _draft.tlsCaPem = parsed.tlsCaPem!;
+        _draft.tlsInitialized = true;
+        _draft.userEditedTls = true;
+        _draft.tlsExpanded = true;
+      }
+      _draft.bundleLoaded = true;
+      _draft.needsDedicatedHubUrl = _draft.backendUrl.trim().isEmpty;
+      _draft.error = null;
+      _draft.detectedRelayHubBundle = null;
+      _draft.bundleFeedback = _draft.needsDedicatedHubUrl
+          ? 'Pairing bundle loaded. Add your hub HTTPS URL, then tap Pair device.'
+          : 'Pairing bundle loaded. Review and tap Pair device.';
+      _draft.notifyChanged();
     } on FormatException catch (error) {
       // Check if the user pasted a `turing-relay export-pub` hub bundle by
       // mistake so we can offer a one-tap handoff to Private Relay setup.
@@ -270,26 +379,26 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
         relayBundle = null;
       }
       HapticFeedback.lightImpact();
-      setState(() {
-        _bundleFeedback = null;
-        _detectedRelayHubBundle = relayBundle;
-        _error = relayBundle != null
+      _draft
+        ..bundleFeedback = null
+        ..detectedRelayHubBundle = relayBundle
+        ..error = relayBundle != null
             ? 'That looks like a Private Relay hub bundle, not a device '
                   'pairing bundle.'
-            : error.message;
-      });
+            : error.message
+        ..notifyChanged();
     }
   }
 
   void _resetBundleToPasteAgain() {
     HapticFeedback.selectionClick();
-    setState(() {
-      _bundleLoaded = false;
-      _needsDedicatedHubUrl = false;
-      _bundleFeedback = null;
-      _error = null;
-      _detectedRelayHubBundle = null;
-    });
+    _draft
+      ..bundleLoaded = false
+      ..needsDedicatedHubUrl = false
+      ..bundleFeedback = null
+      ..error = null
+      ..detectedRelayHubBundle = null
+      ..notifyChanged();
   }
 
   void _setPairing(bool value) {
@@ -304,11 +413,11 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
         ? _displayName.text.trim()
         : defaultDeviceNameForPlatform(platform);
 
-    setState(() {
-      _setPairing(true);
-      _error = null;
-      _detectedRelayHubBundle = null;
-    });
+    _setPairing(true);
+    _draft
+      ..error = null
+      ..detectedRelayHubBundle = null
+      ..notifyChanged();
     try {
       final nonce = DevicePairingBundle.decodeNonceBase64Url(
         _challengeNonce.text,
@@ -337,25 +446,25 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
     } on FormatException catch (error) {
       if (!mounted) return;
       HapticFeedback.lightImpact();
-      setState(() {
-        _error = error.message;
-        _revealFieldForValidationError(error.message);
-      });
+      _draft.error = error.message;
+      _revealFieldForValidationError(error.message);
+      _draft.notifyChanged();
     } on TuringApiException catch (error) {
       if (!mounted) return;
       HapticFeedback.lightImpact();
-      setState(() {
-        _error = _describePairingError(error);
-        if ((error.code == 'unavailable' ||
-                error.code == 'deadline_exceeded') &&
-            !_needsDedicatedHubUrl) {
-          _manualExpanded = true;
-        }
-      });
+      _draft.error = _describePairingError(error);
+      if ((error.code == 'unavailable' ||
+              error.code == 'deadline_exceeded') &&
+          !_draft.needsDedicatedHubUrl) {
+        _draft.manualExpanded = true;
+      }
+      _draft.notifyChanged();
     } catch (error) {
       if (!mounted) return;
       HapticFeedback.lightImpact();
-      setState(() => _error = 'Could not pair this device: $error');
+      _draft
+        ..error = 'Could not pair this device: $error'
+        ..notifyChanged();
     } finally {
       if (mounted) {
         setState(() => _setPairing(false));
@@ -368,14 +477,14 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
     if (lower.contains('certificate') ||
         lower.contains('pem') ||
         lower.contains('fingerprint')) {
-      _tlsExpanded = true;
+      _draft.tlsExpanded = true;
       return;
     }
     if (lower.contains('hub url') ||
         lower.contains('challenge') ||
         lower.contains('pairing code') ||
         lower.contains('nonce')) {
-      _manualExpanded = true;
+      _draft.manualExpanded = true;
     }
   }
 
@@ -426,12 +535,17 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
   }
 
   Widget? _buildErrorAction(BuildContext context) {
-    final relayBundle = _detectedRelayHubBundle;
+    final relayBundle = _draft.detectedRelayHubBundle;
     final callback = widget.onRelayBundleDetected;
     if (relayBundle == null || callback == null) return null;
     return TextButton.icon(
       key: const Key('pair-handoff-relay'),
       onPressed: () {
+        _draft
+          ..bundle = ''
+          ..error = null
+          ..detectedRelayHubBundle = null
+          ..notifyChanged();
         if (widget.presentation != DevicePairingPresentation.embedded &&
             Navigator.of(context).canPop()) {
           Navigator.of(context).pop(null);
@@ -453,7 +567,7 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
       duration: duration,
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeOutCubic,
-      child: _bundleLoaded
+      child: _draft.bundleLoaded
           ? _buildLoadedBundleSummary(context, palette)
           : _buildPasteBundlePrompt(context, palette),
     );
@@ -561,7 +675,7 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  _bundleFeedback ?? 'Pairing bundle loaded.',
+                  _draft.bundleFeedback ?? 'Pairing bundle loaded.',
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
@@ -653,7 +767,7 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
               ? TextInputAction.next
               : TextInputAction.done,
           onChanged: (value) {
-            _deviceNameEditedByUser = value.trim().isNotEmpty;
+            _draft.deviceNameEditedByUser = value.trim().isNotEmpty;
           },
           onSubmitted: _pairing || _showDedicatedHubUrlField
               ? null
@@ -702,9 +816,11 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
                 title: 'Enter details manually',
                 icon: Icons.edit_note_outlined,
                 iconColor: palette.violet,
-                expanded: _manualExpanded,
-                onToggle: () =>
-                    setState(() => _manualExpanded = !_manualExpanded),
+                expanded: _draft.manualExpanded,
+                onToggle: () {
+                  _draft.manualExpanded = !_draft.manualExpanded;
+                  _draft.notifyChanged();
+                },
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -717,7 +833,7 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
                       enableSuggestions: false,
                       textInputAction: TextInputAction.next,
                       onChanged: (_) {
-                        if (_bundleLoaded) setState(() {});
+                        if (_draft.bundleLoaded) setState(() {});
                       },
                       style: kSetupMonoStyle.copyWith(color: palette.text),
                       decoration: InputDecoration(
@@ -750,7 +866,7 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
                       key: const Key('pair-pairing-code'),
                       controller: _pairingCode,
                       enabled: !_pairing,
-                      obscureText: _obscureCode,
+                      obscureText: _draft.obscureCode,
                       autocorrect: false,
                       enableSuggestions: false,
                       textInputAction: TextInputAction.next,
@@ -762,17 +878,19 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
                         labelText: 'Pairing code',
                         hintText: 'tpc_...',
                         suffixIcon: IconButton(
-                          tooltip: _obscureCode
+                          tooltip: _draft.obscureCode
                               ? 'Show pairing code'
                               : 'Hide pairing code',
                           icon: Icon(
-                            _obscureCode
+                            _draft.obscureCode
                                 ? Icons.visibility_outlined
                                 : Icons.visibility_off_outlined,
                             size: 19,
                           ),
-                          onPressed: () =>
-                              setState(() => _obscureCode = !_obscureCode),
+                          onPressed: () {
+                            _draft.obscureCode = !_draft.obscureCode;
+                            _draft.notifyChanged();
+                          },
                         ),
                       ),
                     ),
@@ -806,8 +924,12 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
                 iconColor: palette.cyan,
                 statusLabel: _hasTlsTrust ? 'Pinned' : null,
                 statusColor: palette.success,
-                expanded: _tlsExpanded,
-                onToggle: () => setState(() => _tlsExpanded = !_tlsExpanded),
+                expanded: _draft.tlsExpanded,
+                onToggle: () {
+                  _draft.tlsExpanded = !_draft.tlsExpanded;
+                  _draft.userToggledTls = true;
+                  _draft.notifyChanged();
+                },
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -891,7 +1013,7 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
               primaryIcon: Icons.phonelink_lock_outlined,
               busy: _pairing,
               busyLabel: 'Pairing device…',
-              errorMessage: _error,
+              errorMessage: _draft.error,
               errorAction: _buildErrorAction(context),
               onPrimaryPressed: _submit,
             ),
@@ -913,7 +1035,7 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
             primaryIcon: Icons.phonelink_lock_outlined,
             busy: _pairing,
             busyLabel: 'Pairing device…',
-            errorMessage: _error,
+            errorMessage: _draft.error,
             errorAction: _buildErrorAction(context),
             onPrimaryPressed: _submit,
             embedded: true,
@@ -945,10 +1067,10 @@ class _DevicePairingDialogState extends State<DevicePairingDialog> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _buildFormFields(context, palette),
-                if (_error != null) ...[
+                if (_draft.error != null) ...[
                   const SizedBox(height: 12),
                   SetupInlineBanner(
-                    message: _error!,
+                    message: _draft.error!,
                     tone: SetupBannerTone.error,
                     action: _buildErrorAction(context),
                   ),

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
@@ -10,8 +11,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:turing_flutter_app/app.dart';
 import 'package:turing_flutter_app/features/settings/device_pairing_sheet.dart';
 import 'package:turing_flutter_app/features/settings/private_relay_section.dart';
+import 'package:turing_flutter_app/features/setup/setup_connection_screen.dart';
 import 'package:turing_flutter_app/features/setup/setup_flow_screen.dart';
+import 'package:turing_flutter_app/features/setup/setup_foldable_posture.dart';
 import 'package:turing_flutter_app/features/setup/setup_relay_screen.dart';
+import 'package:turing_flutter_app/features/setup/setup_widgets.dart';
 import 'package:turing_flutter_app/l10n/app_localizations_delegates.dart';
 import 'package:turing_flutter_app/l10n/generated/app_localizations.dart';
 import 'package:turing_flutter_app/models/agent_descriptor.dart';
@@ -62,12 +66,20 @@ class _FullSetupStorage
   BlindRelayConfig? blindRelay;
   Duration relayReadDelay = Duration.zero;
   bool failRelayRead = false;
+  Completer<void>? saveGate;
+  bool failSave = false;
 
   @override
   Future<void> save({
     required String backendUrl,
     required String apiKey,
   }) async {
+    if (saveGate != null) {
+      await saveGate!.future;
+    }
+    if (failSave) {
+      throw StateError('disk full');
+    }
     this.backendUrl = backendUrl;
     this.apiKey = apiKey;
   }
@@ -151,9 +163,20 @@ class _SetupFakeApi extends TuringApi
         NoSessionLifecycleApi,
         NoSkillsApi,
         NoTeamApi,
-        NoTelemetryApi {
+        NoTelemetryApi
+    implements BackendHealthApi {
   String? pairedDisplayName;
   String? pairedChallengeId;
+  Completer<void>? pairingGate;
+  Object? pairingError;
+  BackendHealth healthResponse = const BackendHealth(
+    ok: true,
+    version: '1.2.3',
+    schemaVersion: '0067',
+  );
+
+  @override
+  Future<BackendHealth> checkHealth() async => healthResponse;
 
   @override
   Future<PairedDeviceCredential> completePairing({
@@ -163,6 +186,12 @@ class _SetupFakeApi extends TuringApi
     required Uint8List publicKey,
     required Uint8List signature,
   }) async {
+    if (pairingGate != null) {
+      await pairingGate!.future;
+    }
+    if (pairingError != null) {
+      throw pairingError!;
+    }
     pairedChallengeId = challengeId;
     pairedDisplayName = displayName;
     return PairedDeviceCredential(
@@ -906,6 +935,1369 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('Could not reach the hub'), findsOneWidget);
       expect(find.byKey(const Key('pair-hub-url')), findsOneWidget);
+    },
+  );
+
+  group('SetupFoldablePosture', () {
+    test(
+      'distinguishes separating hinge/fold postures, ignores cutouts, and falls back when a pane is too small',
+      () {
+        // Physical vertical hinge is separating even when flat.
+        final flatHinge = SetupFoldablePosture.resolve(
+          displayFeatures: const [
+            DisplayFeature(
+              bounds: Rect.fromLTWH(340, 0, 20, 840),
+              type: DisplayFeatureType.hinge,
+              state: DisplayFeatureState.postureFlat,
+            ),
+          ],
+          viewportSize: const Size(900, 840),
+        );
+        expect(flatHinge.kind, SetupPostureKind.book);
+        expect(flatHinge.firstPaneExtent, 340);
+        expect(flatHinge.seamExtent, 20);
+        expect(flatHinge.secondPaneExtent, 540);
+
+        // Zero-width vertical fold separates in half-opened book posture only.
+        final halfOpenFold = SetupFoldablePosture.resolve(
+          displayFeatures: const [
+            DisplayFeature(
+              bounds: Rect.fromLTWH(420, 0, 0, 900),
+              type: DisplayFeatureType.fold,
+              state: DisplayFeatureState.postureHalfOpened,
+            ),
+          ],
+          viewportSize: const Size(840, 900),
+        );
+        expect(halfOpenFold.kind, SetupPostureKind.book);
+        expect(halfOpenFold.firstPaneExtent, 420);
+        expect(halfOpenFold.seamExtent, 0);
+        expect(halfOpenFold.secondPaneExtent, 420);
+
+        final flatFold = SetupFoldablePosture.resolve(
+          displayFeatures: const [
+            DisplayFeature(
+              bounds: Rect.fromLTWH(420, 0, 0, 900),
+              type: DisplayFeatureType.fold,
+              state: DisplayFeatureState.postureFlat,
+            ),
+          ],
+          viewportSize: const Size(840, 900),
+        );
+        expect(flatFold.kind, SetupPostureKind.continuous);
+
+        // Horizontal half-opened fold resolves to tabletop; a physically short
+        // bottom pane (< 200dp) falls back to continuous.
+        final tabletop = SetupFoldablePosture.resolve(
+          displayFeatures: const [
+            DisplayFeature(
+              bounds: Rect.fromLTWH(0, 380, 840, 0),
+              type: DisplayFeatureType.fold,
+              state: DisplayFeatureState.postureHalfOpened,
+            ),
+          ],
+          viewportSize: const Size(840, 800),
+        );
+        expect(tabletop.kind, SetupPostureKind.tabletop);
+        expect(tabletop.firstPaneExtent, 380);
+        expect(tabletop.seamExtent, 0);
+        expect(tabletop.secondPaneExtent, 420);
+
+        final tooShortBottomPane = SetupFoldablePosture.resolve(
+          displayFeatures: const [
+            DisplayFeature(
+              bounds: Rect.fromLTWH(0, 380, 840, 0),
+              type: DisplayFeatureType.fold,
+              state: DisplayFeatureState.postureHalfOpened,
+            ),
+          ],
+          viewportSize: const Size(840, 520),
+        );
+        expect(tooShortBottomPane.kind, SetupPostureKind.continuous);
+
+        // Camera cutouts never trigger split postures.
+        final cutoutOnly = SetupFoldablePosture.resolve(
+          displayFeatures: const [
+            DisplayFeature(
+              bounds: Rect.fromLTWH(410, 0, 20, 840),
+              type: DisplayFeatureType.cutout,
+              state: DisplayFeatureState.unknown,
+            ),
+          ],
+          viewportSize: const Size(840, 840),
+        );
+        expect(cutoutOnly.kind, SetupPostureKind.continuous);
+      },
+    );
+  });
+
+  testWidgets(
+    'vertical foldable hinge and half-opened fold separate setup panes strictly without straddling the seam',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      // Pixel Fold-style dual-pane at 2x DPR (logical 864x900) with 24dp hinge
+      // at logical x = [420, 444] (FlutterView.displayFeatures bounds are in
+      // logical pixels), plus font_scale 1.3.
+      tester.view.devicePixelRatio = 2.0;
+      tester.view.physicalSize = const Size(1728, 1800);
+      tester.view.displayFeatures = const [
+        DisplayFeature(
+          bounds: Rect.fromLTWH(420, 0, 24, 900),
+          type: DisplayFeatureType.hinge,
+          state: DisplayFeatureState.postureHalfOpened,
+        ),
+      ];
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+        tester.view.reset();
+        tester.platformDispatcher.clearTextScaleFactorTestValue();
+      });
+
+      final storage = _FullSetupStorage();
+      await tester.pumpWidget(
+        TuringApp(
+          authStorage: storage,
+          apiFactory: ({required baseUrl, required apiKey}) => _SetupFakeApi(),
+          eventSourceFactory: ({required baseUrl, required apiKey}) =>
+              _NoopEventSource(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final primaryRect = tester.getRect(
+        find.byKey(const Key('setup-posture-primary-pane')),
+      );
+      final gapRect = tester.getRect(
+        find.byKey(const Key('setup-posture-hinge-gap')),
+      );
+      final secondaryRect = tester.getRect(
+        find.byKey(const Key('setup-posture-secondary-pane')),
+      );
+      expect(primaryRect.right, lessThanOrEqualTo(420.0));
+      expect(gapRect.left, 420.0);
+      expect(gapRect.right, 444.0);
+      expect(secondaryRect.left, greaterThanOrEqualTo(444.0));
+
+      // Verify controls inside each pane respect the hinge and 48dp minimum.
+      final railDirect = tester.getRect(
+        find.byKey(const Key('setup-rail-direct')),
+      );
+      final railPair = tester.getRect(
+        find.byKey(const Key('settings-pair-this-device')),
+      );
+      final themeBtn = tester.getRect(
+        find.byKey(const Key('setup-theme-toggle')),
+      );
+      final pasteBtn = tester.getRect(
+        find.byKey(const Key('pair-paste-clipboard')),
+      );
+      final pairSubmit = tester.getRect(find.byKey(const Key('pair-submit')));
+
+      expect(railDirect.right, lessThanOrEqualTo(420.0));
+      expect(railPair.right, lessThanOrEqualTo(420.0));
+      expect(themeBtn.right, lessThanOrEqualTo(420.0));
+      expect(railDirect.height, greaterThanOrEqualTo(48.0));
+      expect(railPair.height, greaterThanOrEqualTo(48.0));
+      expect(themeBtn.height, greaterThanOrEqualTo(48.0));
+
+      expect(pasteBtn.left, greaterThanOrEqualTo(444.0));
+      expect(pairSubmit.left, greaterThanOrEqualTo(444.0));
+      expect(pasteBtn.height, greaterThanOrEqualTo(48.0));
+      expect(pairSubmit.height, greaterThanOrEqualTo(48.0));
+
+      // Also verify a sub-840dp dual-screen width (logical 768x900) with a
+      // zero-width half-opened vertical fold still separates around x = 384,
+      // while flipping that fold to flat returns to continuous layout.
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(768, 900);
+      tester.view.displayFeatures = const [
+        DisplayFeature(
+          bounds: Rect.fromLTWH(384, 0, 0, 900),
+          type: DisplayFeatureType.fold,
+          state: DisplayFeatureState.postureHalfOpened,
+        ),
+      ];
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        tester
+            .getRect(find.byKey(const Key('setup-posture-primary-pane')))
+            .right,
+        lessThanOrEqualTo(384.0),
+      );
+      expect(
+        tester
+            .getRect(find.byKey(const Key('setup-posture-secondary-pane')))
+            .left,
+        greaterThanOrEqualTo(384.0),
+      );
+
+      // Unfolded flat on a wide flexible screen returns to continuous wide
+      // workbench (no artificial hinge-gap split).
+      tester.view.physicalSize = const Size(920, 840);
+      tester.view.displayFeatures = const [
+        DisplayFeature(
+          bounds: Rect.fromLTWH(460, 0, 0, 840),
+          type: DisplayFeatureType.fold,
+          state: DisplayFeatureState.postureFlat,
+        ),
+      ];
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('setup-posture-hinge-gap')), findsNothing);
+      expect(find.byKey(const Key('setup-rail-direct')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'horizontal tabletop fold places brand/selector above the fold and active form below without straddling',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(840, 820);
+      tester.view.displayFeatures = const [
+        DisplayFeature(
+          bounds: Rect.fromLTWH(0, 390, 840, 16),
+          type: DisplayFeatureType.hinge,
+          state: DisplayFeatureState.postureHalfOpened,
+        ),
+      ];
+      addTearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+        tester.view.reset();
+      });
+
+      final storage = _FullSetupStorage();
+      await tester.pumpWidget(
+        TuringApp(
+          authStorage: storage,
+          apiFactory: ({required baseUrl, required apiKey}) => _SetupFakeApi(),
+          eventSourceFactory: ({required baseUrl, required apiKey}) =>
+              _NoopEventSource(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final topRect = tester.getRect(
+        find.byKey(const Key('setup-posture-primary-pane')),
+      );
+      final gapRect = tester.getRect(
+        find.byKey(const Key('setup-posture-hinge-gap')),
+      );
+      final bottomRect = tester.getRect(
+        find.byKey(const Key('setup-posture-secondary-pane')),
+      );
+      expect(topRect.bottom, lessThanOrEqualTo(390.0));
+      expect(gapRect.top, 390.0);
+      expect(gapRect.bottom, 406.0);
+      expect(bottomRect.top, greaterThanOrEqualTo(406.0));
+
+      final directOption = tester.getRect(
+        find.byKey(const Key('setup-rail-direct')),
+      );
+      expect(directOption.bottom, lessThanOrEqualTo(390.0));
+      expect(directOption.height, greaterThanOrEqualTo(48.0));
+
+      // Switch to Direct path in top pane; form renders cleanly in bottom pane.
+      await tester.tap(find.byKey(const Key('setup-rail-direct')));
+      await tester.pumpAndSettle();
+      final urlRect = tester.getRect(find.byKey(const Key('setup-direct-url')));
+      expect(urlRect.top, greaterThanOrEqualTo(406.0));
+
+      await tester.enterText(
+        find.byKey(const Key('setup-direct-url')),
+        'https://tabletop-hub.ts.net:3000',
+      );
+      await tester.enterText(
+        find.byKey(const Key('setup-direct-api-key')),
+        'tabletop-key',
+      );
+      await tester.ensureVisible(find.byKey(const Key('setup-direct-connect')));
+      await tester.tap(find.byKey(const Key('setup-direct-connect')));
+      await tester.pumpAndSettle();
+
+      expect(storage.backendUrl, 'https://tabletop-hub.ts.net:3000');
+      expect(storage.apiKey, 'tabletop-key');
+      expect(find.byType(ResponsiveShell), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'SetupConfirmationView avoids straddling a vertical physical hinge',
+    (tester) async {
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(864, 900);
+      tester.view.displayFeatures = const [
+        DisplayFeature(
+          bounds: Rect.fromLTWH(420, 0, 24, 900),
+          type: DisplayFeatureType.hinge,
+          state: DisplayFeatureState.postureHalfOpened,
+        ),
+      ];
+      addTearDown(tester.view.reset);
+
+      var finished = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SetupConfirmationView(
+            title: 'Connected to Turing',
+            subtitle: 'hub.ts.net:3000',
+            onFinished: () => finished = true,
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final contentRect = tester.getRect(
+        find.byKey(const Key('setup-confirmation-content')),
+      );
+      const hingeRect = Rect.fromLTWH(420, 0, 24, 900);
+      expect(contentRect.overlaps(hingeRect), isFalse);
+      expect(contentRect.left, greaterThanOrEqualTo(444.0));
+
+      await tester.pumpAndSettle();
+      expect(finished, isTrue);
+    },
+  );
+
+  testWidgets(
+    'Direct setup draft (URL, API key, TLS fields, active path) survives compact <-> wide & book transitions',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(412, 915);
+      addTearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+        tester.view.reset();
+      });
+
+      final pin = 'ab' * 32;
+      final storage = _FullSetupStorage();
+      await tester.pumpWidget(
+        TuringApp(
+          authStorage: storage,
+          apiFactory: ({required baseUrl, required apiKey}) => _SetupFakeApi(),
+          eventSourceFactory: ({required baseUrl, required apiKey}) =>
+              _NoopEventSource(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Open compact Direct connection route and fill all fields including TLS.
+      await tester.tap(find.byKey(const Key('setup-open-direct')));
+      await tester.pumpAndSettle();
+      expect(find.byType(SetupConnectionScreen), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const Key('setup-direct-url')),
+        'https://fold-direct.ts.net:3000',
+      );
+      await tester.enterText(
+        find.byKey(const Key('setup-direct-api-key')),
+        'fold-secret-1',
+      );
+      await tester.ensureVisible(
+        find.byKey(const Key('settings-tls-expansion')),
+      );
+      await tester.tap(find.byKey(const Key('settings-tls-expansion')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('settings-tls-fingerprint')),
+        'sha256:$pin',
+      );
+      await tester.enterText(
+        find.byKey(const Key('settings-tls-ca-pem')),
+        '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----',
+      );
+      await tester.pump();
+
+      // Unfold directly into book posture while the compact route is open:
+      // compact modal hands off cleanly to inline book workbench on Direct path.
+      tester.view.physicalSize = const Size(864, 900);
+      tester.view.displayFeatures = const [
+        DisplayFeature(
+          bounds: Rect.fromLTWH(420, 0, 24, 900),
+          type: DisplayFeatureType.hinge,
+          state: DisplayFeatureState.postureHalfOpened,
+        ),
+      ];
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      expect(find.byType(SetupConnectionScreen), findsNothing);
+      expect(find.byKey(const Key('setup-posture-hinge-gap')), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('setup-direct-url')))
+            .controller
+            ?.text,
+        'https://fold-direct.ts.net:3000',
+      );
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('setup-direct-api-key')))
+            .controller
+            ?.text,
+        'fold-secret-1',
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('settings-tls-fingerprint')),
+            )
+            .controller
+            ?.text,
+        'sha256:$pin',
+      );
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('settings-tls-ca-pem')))
+            .controller
+            ?.text,
+        '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----',
+      );
+
+      // Fold back to compact (< 840dp), reopen Direct, edit API key, go back,
+      // and unfold to wide continuous (>= 840dp): draft stays intact throughout.
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.displayFeatures = const [];
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('setup-open-direct')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('setup-open-direct')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('setup-direct-url')))
+            .controller
+            ?.text,
+        'https://fold-direct.ts.net:3000',
+      );
+      await tester.enterText(
+        find.byKey(const Key('setup-direct-api-key')),
+        'fold-secret-2',
+      );
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+
+      tester.view.physicalSize = const Size(960, 840);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('setup-direct-url')))
+            .controller
+            ?.text,
+        'https://fold-direct.ts.net:3000',
+      );
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('setup-direct-api-key')))
+            .controller
+            ?.text,
+        'fold-secret-2',
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('settings-tls-fingerprint')),
+            )
+            .controller
+            ?.text,
+        'sha256:$pin',
+      );
+    },
+  );
+
+  testWidgets(
+    'Pairing draft, bundle state, cleared desktop URL, and active Relay path survive wide <-> compact <-> tabletop transitions',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(960, 840);
+      addTearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+        tester.view.reset();
+      });
+
+      final storage = _FullSetupStorage();
+      final api = _SetupFakeApi();
+      await tester.pumpWidget(
+        TuringApp(
+          authStorage: storage,
+          apiFactory: ({required baseUrl, required apiKey}) => api,
+          eventSourceFactory: ({required baseUrl, required apiKey}) =>
+              _NoopEventSource(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Intentionally clear the desktop localhost default; resizing across
+      // 840dp must NOT refill http://localhost:3000.
+      await tester.enterText(find.byKey(const Key('setup-direct-url')), '');
+      await tester.pump();
+      tester.view.physicalSize = const Size(600, 840);
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(960, 840);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('setup-direct-url')))
+            .controller
+            ?.text,
+        isEmpty,
+      );
+
+      // 2. Active Private Relay path selection survives wide -> compact -> wide.
+      await tester.tap(find.byKey(const Key('setup-open-relay')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('setup-launch-relay')), findsOneWidget);
+      tester.view.physicalSize = const Size(600, 840);
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(960, 840);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('setup-launch-relay')), findsOneWidget);
+
+      // 3. Switch to Pair path, apply bundle + custom device name + TLS pin,
+      // shrink to compact, reopen Pair, then unfold into tabletop posture.
+      await tester.tap(find.byKey(const Key('settings-pair-this-device')));
+      await tester.pumpAndSettle();
+
+      final nonce = Uint8List.fromList(List.filled(32, 0x22));
+      final pin = 'cd' * 32;
+      final bundle = DevicePairingBundle(
+        backendUrl: 'https://pair-fold.ts.net:3000',
+        challengeId: 'dch_fold_preserve',
+        pairingCode: 'tpc_fold_preserve',
+        challengeNonce: nonce,
+        tlsFingerprintSha256: pin,
+      );
+      await tester.enterText(
+        find.byKey(const Key('pair-bundle-input')),
+        bundle.toJsonString(),
+      );
+      await tester.ensureVisible(find.byKey(const Key('pair-apply-bundle')));
+      await tester.tap(find.byKey(const Key('pair-apply-bundle')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('pair-device-name')),
+        'Fold Studio',
+      );
+      await tester.ensureVisible(
+        find.byKey(const Key('pair-manual-expansion')),
+      );
+      await tester.tap(find.byKey(const Key('pair-manual-expansion')));
+      await tester.pumpAndSettle();
+
+      // Shrink to compact (< 840dp) and open full-screen pairing route.
+      tester.view.physicalSize = const Size(412, 915);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings-pair-this-device')));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Pairing bundle loaded'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('pair-device-name')))
+            .controller
+            ?.text,
+        'Fold Studio',
+      );
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('pair-challenge-id')))
+            .controller
+            ?.text,
+        'dch_fold_preserve',
+      );
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('pair-tls-fingerprint')))
+            .controller
+            ?.text,
+        pin,
+      );
+
+      // Unfold directly into tabletop posture: hands off cleanly and submits.
+      tester.view.physicalSize = const Size(840, 820);
+      tester.view.displayFeatures = const [
+        DisplayFeature(
+          bounds: Rect.fromLTWH(0, 380, 840, 0),
+          type: DisplayFeatureType.fold,
+          state: DisplayFeatureState.postureHalfOpened,
+        ),
+      ];
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('setup-posture-hinge-gap')), findsOneWidget);
+      expect(find.textContaining('Pairing bundle loaded'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('pair-device-name')))
+            .controller
+            ?.text,
+        'Fold Studio',
+      );
+
+      await tester.ensureVisible(find.byKey(const Key('pair-submit')));
+      await tester.tap(find.byKey(const Key('pair-submit')));
+      await tester.pumpAndSettle();
+
+      expect(api.pairedChallengeId, 'dch_fold_preserve');
+      expect(api.pairedDisplayName, 'Fold Studio');
+      expect(storage.backendUrl, 'https://pair-fold.ts.net:3000');
+      expect(storage.tlsConfig?.certificateFingerprintSha256, pin);
+      expect(find.byType(ResponsiveShell), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'unfolding while a compact Direct submission is in flight keeps the route alive until save finishes',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(412, 915);
+      addTearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+        tester.view.reset();
+      });
+
+      final gate = Completer<void>();
+      final storage = _FullSetupStorage()..saveGate = gate;
+      await tester.pumpWidget(
+        TuringApp(
+          authStorage: storage,
+          apiFactory: ({required baseUrl, required apiKey}) => _SetupFakeApi(),
+          eventSourceFactory: ({required baseUrl, required apiKey}) =>
+              _NoopEventSource(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('setup-open-direct')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('setup-direct-url')),
+        'https://inflight.ts.net:3000',
+      );
+      await tester.enterText(
+        find.byKey(const Key('setup-direct-api-key')),
+        'inflight-key',
+      );
+      await tester.tap(find.byKey(const Key('setup-direct-connect')));
+      await tester.pump();
+
+      // Unfold mid-save: busy compact route must NOT be prematurely popped.
+      tester.view.physicalSize = const Size(960, 840);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(SetupConnectionScreen), findsOneWidget);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(storage.backendUrl, 'https://inflight.ts.net:3000');
+      expect(storage.apiKey, 'inflight-key');
+      expect(find.byType(ResponsiveShell), findsOneWidget);
+    },
+  );
+
+  for (final width in const [412.0, 840.0]) {
+    testWidgets(
+      'opening the soft keyboard in tabletop posture keeps setup-direct-url mounted, focused, and typing at width ${width.toInt()}',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.physicalSize = Size(width, 880);
+        tester.view.displayFeatures = [
+          DisplayFeature(
+            bounds: Rect.fromLTWH(0, 440, width, 0),
+            type: DisplayFeatureType.fold,
+            state: DisplayFeatureState.postureHalfOpened,
+          ),
+        ];
+        addTearDown(() {
+          debugDefaultTargetPlatformOverride = null;
+          tester.view.reset();
+        });
+
+        final storage = _FullSetupStorage();
+        await tester.pumpWidget(
+          TuringApp(
+            authStorage: storage,
+            apiFactory: ({required baseUrl, required apiKey}) =>
+                _SetupFakeApi(),
+            eventSourceFactory: ({required baseUrl, required apiKey}) =>
+                _NoopEventSource(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('setup-rail-direct')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('setup-direct-url')));
+        await tester.pumpAndSettle();
+
+        final editableBefore = tester.widget<EditableText>(
+          find.descendant(
+            of: find.byKey(const Key('setup-direct-url')),
+            matching: find.byType(EditableText),
+          ),
+        );
+        expect(editableBefore.focusNode.hasFocus, isTrue);
+
+        // Simulate a 300dp Android soft keyboard leaving only 140dp below y=440.
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        // Field stays mounted, keeps focus, and continues accepting input.
+        expect(find.byKey(const Key('setup-direct-url')), findsOneWidget);
+        final editableDuringIme = tester.widget<EditableText>(
+          find.descendant(
+            of: find.byKey(const Key('setup-direct-url')),
+            matching: find.byType(EditableText),
+          ),
+        );
+        expect(editableDuringIme.focusNode.hasFocus, isTrue);
+
+        await tester.enterText(
+          find.byKey(const Key('setup-direct-url')),
+          'https://ime-tabletop.ts.net:3000',
+        );
+        await tester.pump();
+        expect(
+          tester
+              .widget<TextField>(find.byKey(const Key('setup-direct-url')))
+              .controller
+              ?.text,
+          'https://ime-tabletop.ts.net:3000',
+        );
+
+        // Dismissing the keyboard restores exact tabletop separation.
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(
+          tester
+              .getRect(find.byKey(const Key('setup-posture-primary-pane')))
+              .bottom,
+          lessThanOrEqualTo(440.0),
+        );
+        expect(
+          tester
+              .getRect(find.byKey(const Key('setup-posture-secondary-pane')))
+              .top,
+          greaterThanOrEqualTo(440.0),
+        );
+      },
+    );
+  }
+
+  testWidgets(
+    'folding wide -> compact during an in-flight Direct submit still completes setup and surfaces failure errors',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(960, 840);
+      addTearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+        tester.view.reset();
+      });
+
+      // Part 1: In-flight Direct submit fails after folding to compact ->
+      // error remains visible, then user navigates back to compact welcome.
+      final failGate = Completer<void>();
+      final storage = _FullSetupStorage()
+        ..saveGate = failGate
+        ..failSave = true;
+      await tester.pumpWidget(
+        TuringApp(
+          authStorage: storage,
+          apiFactory: ({required baseUrl, required apiKey}) => _SetupFakeApi(),
+          eventSourceFactory: ({required baseUrl, required apiKey}) =>
+              _NoopEventSource(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('setup-direct-url')),
+        'https://wide-fold.ts.net:3000',
+      );
+      await tester.enterText(
+        find.byKey(const Key('setup-direct-api-key')),
+        'wide-fold-key',
+      );
+      await tester.tap(find.byKey(const Key('setup-direct-connect')));
+      await tester.pump();
+
+      // Fold from wide (960) to compact (412) mid-save. System back while
+      // busy must keep the retained form mounted.
+      tester.view.physicalSize = const Size(412, 915);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('setup-direct-connect')), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.byKey(const Key('setup-direct-connect')), findsOneWidget);
+
+      failGate.complete();
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Could not save connection settings'),
+        findsOneWidget,
+      );
+
+      // Once idle, system back returns to compact welcome (not exiting the app)
+      // and reopening Direct retains the entered draft.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('setup-open-direct')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('setup-open-direct')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('setup-direct-url')))
+            .controller
+            ?.text,
+        'https://wide-fold.ts.net:3000',
+      );
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+
+      // Part 2: Unfold back to wide, retry with a succeeding gated save, fold
+      // to compact mid-save, and verify setup finishes into ResponsiveShell.
+      tester.view.physicalSize = const Size(960, 840);
+      await tester.pumpAndSettle();
+      final okGate = Completer<void>();
+      storage
+        ..failSave = false
+        ..saveGate = okGate;
+      await tester.tap(find.byKey(const Key('setup-direct-connect')));
+      await tester.pump();
+
+      tester.view.physicalSize = const Size(412, 915);
+      await tester.pump();
+      okGate.complete();
+      await tester.pumpAndSettle();
+
+      expect(storage.backendUrl, 'https://wide-fold.ts.net:3000');
+      expect(storage.apiKey, 'wide-fold-key');
+      expect(find.byType(ResponsiveShell), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'in-flight Pair submit survives wide -> book -> compact posture changes and completes setup',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(960, 840);
+      addTearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+        tester.view.reset();
+      });
+
+      final pairGate = Completer<void>();
+      final api = _SetupFakeApi()..pairingGate = pairGate;
+      final storage = _FullSetupStorage();
+      await tester.pumpWidget(
+        TuringApp(
+          authStorage: storage,
+          apiFactory: ({required baseUrl, required apiKey}) => api,
+          eventSourceFactory: ({required baseUrl, required apiKey}) =>
+              _NoopEventSource(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final bundle = DevicePairingBundle(
+        backendUrl: 'https://pair-inflight.ts.net:3000',
+        challengeId: 'dch_inflight_pair',
+        pairingCode: 'tpc_inflight_pair',
+        challengeNonce: Uint8List.fromList(List.filled(32, 0x41)),
+        displayName: 'Pixel Fold',
+      );
+      await tester.enterText(
+        find.byKey(const Key('pair-bundle-input')),
+        bundle.toJsonString(),
+      );
+      await tester.ensureVisible(find.byKey(const Key('pair-apply-bundle')));
+      await tester.tap(find.byKey(const Key('pair-apply-bundle')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('pair-submit')));
+      await tester.tap(find.byKey(const Key('pair-submit')));
+      await tester.pump();
+
+      // Transition wide -> book -> compact while pairing RPC is still in flight.
+      tester.view.physicalSize = const Size(864, 900);
+      tester.view.displayFeatures = const [
+        DisplayFeature(
+          bounds: Rect.fromLTWH(420, 0, 24, 900),
+          type: DisplayFeatureType.hinge,
+          state: DisplayFeatureState.postureHalfOpened,
+        ),
+      ];
+      await tester.pump();
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.displayFeatures = const [];
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+
+      pairGate.complete();
+      await tester.pumpAndSettle();
+
+      expect(api.pairedChallengeId, 'dch_inflight_pair');
+      expect(storage.apiKey, 'tdt_setup_token');
+      expect(find.byType(ResponsiveShell), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'failed compact Direct and Pair submits hand off to wide workbench after unfolding with error intact',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(412, 915);
+      addTearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+        tester.view.reset();
+      });
+
+      final directGate = Completer<void>();
+      final pairGate = Completer<void>();
+      final storage = _FullSetupStorage()
+        ..saveGate = directGate
+        ..failSave = true;
+      final api = _SetupFakeApi()
+        ..pairingGate = pairGate
+        ..pairingError = const TuringApiException(
+          code: 'unauthenticated',
+          message: 'expired challenge',
+        );
+
+      await tester.pumpWidget(
+        TuringApp(
+          authStorage: storage,
+          apiFactory: ({required baseUrl, required apiKey}) => api,
+          eventSourceFactory: ({required baseUrl, required apiKey}) =>
+              _NoopEventSource(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Direct compact submit fails after unfolding -> hands off with error.
+      await tester.tap(find.byKey(const Key('setup-open-direct')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('setup-direct-url')),
+        'https://fail-handoff.ts.net:3000',
+      );
+      await tester.enterText(
+        find.byKey(const Key('setup-direct-api-key')),
+        'bad-key',
+      );
+      await tester.tap(find.byKey(const Key('setup-direct-connect')));
+      await tester.pump();
+
+      tester.view.physicalSize = const Size(960, 840);
+      await tester.pump();
+      expect(find.byType(SetupConnectionScreen), findsOneWidget);
+
+      directGate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(SetupConnectionScreen), findsNothing);
+      expect(
+        find.textContaining('Could not save connection settings'),
+        findsOneWidget,
+      );
+
+      // 2. Fold back to compact, trigger failing Pair submit, unfold mid-RPC
+      // -> hands off to wide workbench with pairing error intact.
+      tester.view.physicalSize = const Size(412, 915);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings-pair-this-device')));
+      await tester.pumpAndSettle();
+      final bundle = DevicePairingBundle(
+        backendUrl: 'https://pair-fail.ts.net:3000',
+        challengeId: 'dch_fail_handoff',
+        pairingCode: 'tpc_fail_handoff',
+        challengeNonce: Uint8List.fromList(List.filled(32, 0x42)),
+      );
+      await tester.enterText(
+        find.byKey(const Key('pair-bundle-input')),
+        bundle.toJsonString(),
+      );
+      await tester.tap(find.byKey(const Key('pair-apply-bundle')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('pair-submit')));
+      await tester.pump();
+
+      tester.view.physicalSize = const Size(960, 840);
+      await tester.pump();
+      expect(
+        tester.widget<DevicePairingDialog>(find.byType(DevicePairingDialog)).presentation,
+        DevicePairingPresentation.fullScreen,
+      );
+
+      pairGate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('setup-rail-direct')), findsOneWidget);
+      expect(
+        find.textContaining('Pairing verification failed'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'saved URL and TLS pin hydration never clobbers user edits, never reopens collapsed TLS, and never throws during build',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(412, 915);
+      addTearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+        tester.view.reset();
+      });
+
+      final savedPin = 'ef' * 32;
+      final editedPin = '12' * 32;
+      final storage = _FullSetupStorage()
+        ..backendUrl = 'https://saved.example:3000'
+        ..tlsConfig = TuringTlsConfig(certificateFingerprintSha256: savedPin);
+
+      await tester.pumpWidget(
+        TuringApp(
+          authStorage: storage,
+          apiFactory: ({required baseUrl, required apiKey}) => _SetupFakeApi(),
+          eventSourceFactory: ({required baseUrl, required apiKey}) =>
+              _NoopEventSource(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Open compact Direct route: hydrated saved URL & expanded TLS pin.
+      await tester.tap(find.byKey(const Key('setup-open-direct')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('setup-direct-url')))
+            .controller
+            ?.text,
+        'https://saved.example:3000',
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('settings-tls-fingerprint')),
+            )
+            .controller
+            ?.text,
+        savedPin,
+      );
+
+      // Edit URL & TLS pin, then explicitly collapse the TLS disclosure tile.
+      await tester.enterText(
+        find.byKey(const Key('setup-direct-url')),
+        'https://user-edited.example:3000',
+      );
+      await tester.enterText(
+        find.byKey(const Key('settings-tls-fingerprint')),
+        'sha256:$editedPin',
+      );
+      await tester.tap(find.byKey(const Key('settings-tls-expansion')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('settings-tls-fingerprint')), findsNothing);
+
+      // Trigger MediaQuery rebuilds (viewInsets + compact resize) while compact
+      // route is open: must NOT throw setState-during-build or reopen TLS.
+      tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(430, 915);
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('settings-tls-fingerprint')), findsNothing);
+
+      // Unfold to wide: edited URL wins and TLS stays collapsed; expanding it
+      // reveals the edited pin (not the saved pin).
+      tester.view.physicalSize = const Size(960, 840);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('setup-direct-url')))
+            .controller
+            ?.text,
+        'https://user-edited.example:3000',
+      );
+      expect(find.byKey(const Key('settings-tls-fingerprint')), findsNothing);
+      await tester.tap(find.byKey(const Key('settings-tls-expansion')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const Key('settings-tls-fingerprint')),
+            )
+            .controller
+            ?.text,
+        'sha256:$editedPin',
+      );
+
+      // Also verify Pair draft respects collapsed TLS & user edits across
+      // compact -> MediaQuery changes -> wide.
+      tester.view.physicalSize = const Size(412, 915);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings-pair-this-device')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('pair-tls-fingerprint')))
+            .controller
+            ?.text,
+        savedPin,
+      );
+      await tester.enterText(
+        find.byKey(const Key('pair-tls-fingerprint')),
+        'sha256:$editedPin',
+      );
+      await tester.tap(find.byKey(const Key('pair-tls-expansion')));
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = FakeViewPadding.zero;
+      tester.view.physicalSize = const Size(960, 840);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('pair-tls-fingerprint')), findsNothing);
+      await tester.tap(find.byKey(const Key('pair-tls-expansion')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('pair-tls-fingerprint')))
+            .controller
+            ?.text,
+        'sha256:$editedPin',
+      );
+    },
+  );
+
+  testWidgets(
+    'Direct health check result and validation error survive wide -> compact -> wide resize',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(960, 840);
+      addTearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+        tester.view.reset();
+      });
+
+      final storage = _FullSetupStorage();
+      await tester.pumpWidget(
+        TuringApp(
+          authStorage: storage,
+          apiFactory: ({required baseUrl, required apiKey}) => _SetupFakeApi(),
+          eventSourceFactory: ({required baseUrl, required apiKey}) =>
+              _NoopEventSource(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Trigger validation error on empty API key, resize across 840dp.
+      await tester.tap(find.byKey(const Key('setup-direct-connect')));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Enter both a hub URL and an API key'),
+        findsOneWidget,
+      );
+      tester.view.physicalSize = const Size(600, 840);
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(960, 840);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Enter both a hub URL and an API key'),
+        findsOneWidget,
+      );
+
+      // Enter key, run Test connection, resize across 840dp -> green badge stays.
+      await tester.enterText(
+        find.byKey(const Key('setup-direct-api-key')),
+        'health-key',
+      );
+      await tester.tap(find.byKey(const Key('settings-test-connection')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Connected · 1.2.3'), findsOneWidget);
+
+      tester.view.physicalSize = const Size(600, 840);
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(960, 840);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Connected · 1.2.3'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Private Relay wizard avoids straddling vertical book hinge and horizontal tabletop fold with IME',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(864, 900);
+      tester.view.displayFeatures = const [
+        DisplayFeature(
+          bounds: Rect.fromLTWH(420, 0, 24, 900),
+          type: DisplayFeatureType.hinge,
+          state: DisplayFeatureState.postureHalfOpened,
+        ),
+      ];
+      addTearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+        tester.view.reset();
+      });
+
+      final storage = _FullSetupStorage();
+      await tester.pumpWidget(
+        TuringApp(
+          authStorage: storage,
+          apiFactory: ({required baseUrl, required apiKey}) => _SetupFakeApi(),
+          eventSourceFactory: ({required baseUrl, required apiKey}) =>
+              _NoopEventSource(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('setup-open-relay')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('setup-launch-relay')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(SetupRelayScreen), findsOneWidget);
+
+      const hingeRect = Rect.fromLTWH(420, 0, 24, 900);
+      final urlRect = tester.getRect(find.byKey(const Key('relay-url-field')));
+      final continueRect = tester.getRect(
+        find.byKey(const Key('relay-step1-continue')),
+      );
+      expect(urlRect.overlaps(hingeRect), isFalse);
+      expect(urlRect.left, greaterThanOrEqualTo(444.0));
+      expect(continueRect.overlaps(hingeRect), isFalse);
+      expect(continueRect.left, greaterThanOrEqualTo(444.0));
+
+      // Rotate wizard into tabletop posture and open soft keyboard: focus and
+      // entered text stay alive without straddling or overflowing.
+      await tester.enterText(
+        find.byKey(const Key('relay-url-field')),
+        'https://relay.fold.example',
+      );
+      tester.view.physicalSize = const Size(840, 820);
+      tester.view.displayFeatures = const [
+        DisplayFeature(
+          bounds: Rect.fromLTWH(0, 390, 840, 16),
+          type: DisplayFeatureType.hinge,
+          state: DisplayFeatureState.postureHalfOpened,
+        ),
+      ];
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getRect(find.byKey(const Key('relay-url-field'))).top,
+        greaterThanOrEqualTo(406.0),
+      );
+
+      await tester.tap(find.byKey(const Key('relay-url-field')));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('relay-url-field')))
+            .controller
+            ?.text,
+        'https://relay.fold.example',
+      );
+    },
+  );
+
+  testWidgets(
+    'SetupConfirmationView tabletop placement and RTL book posture keep panes strictly off the seam',
+    (tester) async {
+      // 1. Tabletop confirmation stays strictly above horizontal fold.
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(840, 820);
+      tester.view.displayFeatures = const [
+        DisplayFeature(
+          bounds: Rect.fromLTWH(0, 390, 840, 16),
+          type: DisplayFeatureType.hinge,
+          state: DisplayFeatureState.postureHalfOpened,
+        ),
+      ];
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SetupConfirmationView(
+            title: 'Paired as Pixel Fold',
+            subtitle: 'hub.ts.net:3000',
+            onFinished: () {},
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      final confirmRect = tester.getRect(
+        find.byKey(const Key('setup-confirmation-content')),
+      );
+      expect(
+        confirmRect.overlaps(const Rect.fromLTWH(0, 390, 840, 16)),
+        isFalse,
+      );
+      expect(confirmRect.bottom, lessThanOrEqualTo(390.0));
+      await tester.pumpAndSettle();
+
+      // 2. RTL book posture places primary rail pane on the right and active
+      // form pane on the left without crossing hinge [420, 444].
+      tester.view.physicalSize = const Size(864, 900);
+      tester.view.displayFeatures = const [
+        DisplayFeature(
+          bounds: Rect.fromLTWH(420, 0, 24, 900),
+          type: DisplayFeatureType.hinge,
+          state: DisplayFeatureState.postureHalfOpened,
+        ),
+      ];
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: SetupFlowScreen(
+              authStorage: _FullSetupStorage(),
+              onSetupCompleted: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        tester
+            .getRect(find.byKey(const Key('setup-posture-secondary-pane')))
+            .right,
+        lessThanOrEqualTo(420.0),
+      );
+      expect(
+        tester
+            .getRect(find.byKey(const Key('setup-posture-primary-pane')))
+            .left,
+        greaterThanOrEqualTo(444.0),
+      );
     },
   );
 }
